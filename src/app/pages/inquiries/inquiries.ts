@@ -1,6 +1,7 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { switchMap } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
 
@@ -166,16 +167,40 @@ import { NotificationService } from '../../core/services/notification.service';
 
       <!-- Create Inquiry Modal -->
       <div *ngIf="showCreateInquiryModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-md p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/90 space-y-4">
+        <div class="w-full max-w-lg p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/90 max-h-[90vh] overflow-y-auto space-y-4">
           <h3 class="font-bold text-lg border-b border-slate-800 pb-3">Record New Inquiry</h3>
           
           <form (ngSubmit)="onCreateInquiry()" class="space-y-4 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-slate-400 mb-1">Company Name</label>
+                <input type="text" [(ngModel)]="newInquiryCompany" name="newInquiryCompany" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Contact Person</label>
+                <input type="text" [(ngModel)]="newInquiryCustomerName" name="newInquiryCustomerName" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-slate-400 mb-1">Mobile</label>
+                <input type="text" [(ngModel)]="newInquiryMobile" name="newInquiryMobile" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Email</label>
+                <input type="email" [(ngModel)]="newInquiryEmail" name="newInquiryEmail" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+              </div>
+            </div>
+
             <div>
-              <label class="block text-slate-400 mb-1">Select Customer</label>
-              <select [(ngModel)]="newInquiryCustomerId" name="newInquiryCustomerId" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
-                <option value="" disabled>Choose customer...</option>
-                <option *ngFor="let c of customers()" [value]="c.id">{{ c.company_name }} ({{ c.name }})</option>
-              </select>
+              <label class="block text-slate-400 mb-1">GST Number</label>
+              <input type="text" [(ngModel)]="newInquiryGST" name="newInquiryGST" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+            </div>
+
+            <div>
+              <label class="block text-slate-400 mb-1">Address</label>
+              <textarea [(ngModel)]="newInquiryAddress" name="newInquiryAddress" rows="3" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none"></textarea>
             </div>
 
             <div>
@@ -208,12 +233,16 @@ export class InquiriesComponent implements OnInit {
   private readonly notification = inject(NotificationService);
 
   inquiries = signal<any[]>([]);
-  customers = signal<any[]>([]);
   calculations = signal<any | null>(null);
 
   // Inquiry form variables
   showCreateInquiryModal = signal<boolean>(false);
-  newInquiryCustomerId = '';
+  newInquiryCompany = '';
+  newInquiryCustomerName = '';
+  newInquiryMobile = '';
+  newInquiryEmail = '';
+  newInquiryGST = '';
+  newInquiryAddress = '';
   newInquirySource = 'Manual';
   newInquiryNotes = '';
 
@@ -234,7 +263,6 @@ export class InquiriesComponent implements OnInit {
 
   ngOnInit() {
     this.loadInquiries();
-    this.loadCustomers();
   }
 
   loadInquiries() {
@@ -244,34 +272,71 @@ export class InquiriesComponent implements OnInit {
     });
   }
 
-  loadCustomers() {
-    this.api.get<any>('customers').subscribe({
-      next: res => this.customers.set(res.customers),
-      error: err => console.error(err)
-    });
-  }
-
   onCreateInquiry() {
-    if (!this.newInquiryCustomerId) {
-      this.notification.error('Please select a customer.');
+    const companyName = this.newInquiryCompany.trim();
+    const customerName = this.newInquiryCustomerName.trim();
+    const mobile = this.newInquiryMobile.trim();
+    if (!companyName || !customerName || !mobile) {
+      this.notification.error('Please fill in customer company, name, and mobile.');
       return;
     }
 
-    const payload = {
-      customer_id: this.newInquiryCustomerId,
-      source: this.newInquirySource,
-      notes: this.newInquiryNotes
+    const customerPayload = {
+      name: customerName,
+      company_name: companyName,
+      mobile,
+      email: this.newInquiryEmail,
+      gst_number: this.newInquiryGST,
+      address: this.newInquiryAddress,
+      outstanding_amount: 0.00
     };
 
-    this.api.post<any>('inquiries', payload).subscribe({
+    this.api.post<any>('customers', customerPayload).pipe(
+      switchMap(customerResponse => {
+        const customerId = customerResponse?.id ?? customerResponse?.customer?.id;
+        if (customerId) {
+          return this.api.post<any>('inquiries', {
+            customer_id: customerId,
+            source: this.newInquirySource,
+            notes: this.newInquiryNotes
+          });
+        }
+
+        return this.api.get<any>('customers', { search: mobile }).pipe(
+          switchMap(customersResponse => {
+            const createdCustomer = customersResponse?.customers?.find((c: any) => c.mobile === mobile || c.name === customerName || c.company_name === companyName);
+            if (!createdCustomer?.id) {
+              throw new Error('Customer created without an id.');
+            }
+
+            return this.api.post<any>('inquiries', {
+              customer_id: createdCustomer.id,
+              source: this.newInquirySource,
+              notes: this.newInquiryNotes
+            });
+          })
+        );
+      })
+    ).subscribe({
       next: () => {
-        this.notification.success('Inquiry registered successfully!');
+        this.notification.success('Customer created and inquiry registered successfully!');
         this.showCreateInquiryModal.set(false);
         this.loadInquiries();
-        this.newInquiryNotes = '';
+        this.resetInquiryForm();
       },
-      error: () => this.notification.error('Failed to register inquiry.')
+      error: err => this.notification.error(err?.error?.message || 'Failed to create customer or register inquiry.')
     });
+  }
+
+  resetInquiryForm() {
+    this.newInquiryCompany = '';
+    this.newInquiryCustomerName = '';
+    this.newInquiryMobile = '';
+    this.newInquiryEmail = '';
+    this.newInquiryGST = '';
+    this.newInquiryAddress = '';
+    this.newInquirySource = 'Manual';
+    this.newInquiryNotes = '';
   }
 
   triggerUpload(inquiryId: string) {

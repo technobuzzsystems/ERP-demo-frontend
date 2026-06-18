@@ -141,11 +141,11 @@ interface ProfitResponse {
                 <tr *ngFor="let job of data()?.jobs" class="border-b border-slate-800/40 hover:bg-slate-800/10">
                   <td class="py-3 font-semibold text-emerald-500">{{ job.job_number }}</td>
                   <td class="py-3 font-semibold text-slate-300">{{ job.company_name }}</td>
-                  <td class="py-3 text-right">₹{{ job.revenue?.toFixed(2) }}</td>
-                  <td class="py-3 text-right text-rose-400">₹{{ job.cost?.toFixed(2) }}</td>
+                  <td class="py-3 text-right">₹{{ job.revenue.toFixed(2) }}</td>
+                  <td class="py-3 text-right text-rose-400">₹{{ job.cost.toFixed(2) }}</td>
                   <td class="py-3 text-right font-bold text-emerald-400">
-                    ₹{{ job.profit?.toFixed(2) }}
-                    <span class="text-[10px] text-slate-500 font-medium">({{ job.margin_percentage?.toFixed(1) }}%)</span>
+                    ₹{{ job.profit.toFixed(2) }}
+                    <span class="text-[10px] text-slate-500 font-medium">({{ job.margin_percentage.toFixed(1) }}%)</span>
                   </td>
                 </tr>
                 <tr *ngIf="!data()?.jobs?.length">

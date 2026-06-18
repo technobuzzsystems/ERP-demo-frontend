@@ -58,8 +58,8 @@ import { RouterLink } from '@angular/router';
           <!-- Specs Info -->
           <div class="space-y-1.5 text-xs">
             <div class="flex justify-between">
-              <span class="text-slate-400">Company:</span>
-              <span class="font-semibold text-slate-200 truncate max-w-[150px]">{{ card.customer?.company_name }}</span>
+              <span class="text-slate-400">Customer:</span>
+              <span class="font-semibold text-slate-200 truncate max-w-[150px]">{{ card.customer?.name || card.customer?.company_name }}</span>
             </div>
             <div class="flex justify-between">
               <span class="text-slate-400">Material / Thickness:</span>
@@ -105,18 +105,34 @@ import { RouterLink } from '@angular/router';
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="block text-slate-400 mb-1">Select Customer</label>
-                <select [(ngModel)]="formCustomerId" (change)="onCustomerSelect()" name="formCustomerId" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
-                  <option value="" disabled>Choose customer...</option>
-                  <option *ngFor="let c of customers()" [value]="c.id">{{ c.company_name }}</option>
-                </select>
+                <div class="flex gap-2">
+                  <select [(ngModel)]="formCustomerId" (change)="onCustomerSelect()" name="formCustomerId" required class="min-w-0 flex-1 p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                    <option value="" disabled>Choose customer...</option>
+                    <option *ngFor="let c of customers()" [value]="c.id">{{ c.name || c.company_name }}</option>
+                  </select>
+                  <button type="button"
+                          (click)="showCreateCustomerModal.set(true)"
+                          class="h-10 w-10 shrink-0 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-lg leading-none"
+                          title="Register new customer">
+                    +
+                  </button>
+                </div>
               </div>
 
               <div>
-                <label class="block text-slate-400 mb-1">Select Approved Drawing</label>
-                <select [(ngModel)]="formDrawingId" name="formDrawingId" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
-                  <option value="" disabled>Choose drawing...</option>
-                  <option *ngFor="let d of drawings()" [value]="d.id">{{ d.filename }} (v{{ d.version }})</option>
-                </select>
+                <label class="block text-slate-400 mb-1">Select Drawing</label>
+                <div class="flex gap-2">
+                  <select [(ngModel)]="formDrawingId" name="formDrawingId" class="min-w-0 flex-1 p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                    <option value="">Choose drawing...</option>
+                    <option *ngFor="let d of drawings()" [value]="d.id">{{ d.filename }} (v{{ d.version }})</option>
+                  </select>
+                  <button type="button"
+                          (click)="triggerJobCardDrawingUpload()"
+                          class="h-10 w-10 shrink-0 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-lg leading-none"
+                          title="Upload drawing">
+                    +
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -152,7 +168,7 @@ import { RouterLink } from '@angular/router';
                 </select>
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Laser Operator Name</label>
+                <label class="block text-slate-400 mb-1">Machine Operator Name</label>
                 <input type="text" [(ngModel)]="formOperator" name="formOperator" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
               </div>
             </div>
@@ -227,6 +243,54 @@ import { RouterLink } from '@angular/router';
         </div>
       </div>
 
+      <input type="file" id="jobCardDrawingFileInput" (change)="onJobCardDrawingSelected($event)" class="hidden" accept=".dxf,.dwg,.pdf,.png,.jpg,.jpeg">
+
+      <!-- Register Customer Modal -->
+      <div *ngIf="showCreateCustomerModal()" class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div class="w-full max-w-lg p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/95 max-h-[90vh] overflow-y-auto space-y-4">
+          <h3 class="font-bold text-lg border-b border-slate-800 pb-3">Register New Customer</h3>
+          
+          <form (ngSubmit)="onCreateCustomer()" class="space-y-4 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-slate-400 mb-1">Company Name</label>
+                <input type="text" [(ngModel)]="newCompany" name="newCompany" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Contact Person</label>
+                <input type="text" [(ngModel)]="newName" name="newName" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-slate-400 mb-1">Mobile</label>
+                <input type="text" [(ngModel)]="newMobile" name="newMobile" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Email</label>
+                <input type="email" [(ngModel)]="newEmail" name="newEmail" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-slate-400 mb-1">GST Number</label>
+              <input type="text" [(ngModel)]="newGST" name="newGST" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+            </div>
+
+            <div>
+              <label class="block text-slate-400 mb-1">Address</label>
+              <textarea [(ngModel)]="newAddress" name="newAddress" rows="3" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none"></textarea>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-3">
+              <button type="button" (click)="showCreateCustomerModal.set(false)" class="px-4 py-2 border border-slate-800 rounded-lg hover:bg-slate-900 font-semibold">Cancel</button>
+              <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Save</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
     </div>
   `
 })
@@ -239,6 +303,7 @@ export class JobCardsComponent implements OnInit {
   drawings = signal<any[]>([]);
 
   showCreateModal = signal<boolean>(false);
+  showCreateCustomerModal = signal<boolean>(false);
   activeTab = signal<string>('all');
 
   statusTabs = ['all', 'Pending', 'Cutting', 'Bending', 'QC', 'Dispatch', 'Invoiced', 'Completed'];
@@ -266,6 +331,16 @@ export class JobCardsComponent implements OnInit {
   formPONo = '';
   formBillingDate = '';
 
+  // New customer fields
+  newCompany = '';
+  newName = '';
+  newMobile = '';
+  newEmail = '';
+  newGST = '';
+  newAddress = '';
+
+  activeDrawingUploadCustomerId: string | null = null;
+
   ngOnInit() {
     this.loadJobCards();
     this.loadCustomers();
@@ -286,19 +361,69 @@ export class JobCardsComponent implements OnInit {
     });
   }
 
+  onCreateCustomer() {
+    if (!this.newCompany || !this.newName || !this.newMobile) {
+      this.notification.error('Please fill in all required customer fields.');
+      return;
+    }
+
+    const payload = {
+      name: this.newName,
+      company_name: this.newCompany,
+      mobile: this.newMobile,
+      email: this.newEmail,
+      gst_number: this.newGST,
+      address: this.newAddress,
+      outstanding_amount: 0.00
+    };
+
+    this.api.post<any>('customers', payload).subscribe({
+      next: res => {
+        const createdCompany = this.newCompany;
+        const createdMobile = this.newMobile;
+        const customer = res?.customer ?? res;
+        const customerId = customer?.id;
+
+        this.notification.success('Customer registered successfully!');
+        this.showCreateCustomerModal.set(false);
+        this.resetCustomerForm();
+
+        this.api.get<any>('customers').subscribe({
+          next: customersRes => {
+            this.customers.set(customersRes.customers);
+            const selectedCustomerId = customerId ?? customersRes.customers.find((c: any) => c.company_name === createdCompany && c.mobile === createdMobile)?.id;
+            if (selectedCustomerId) {
+              this.formCustomerId = selectedCustomerId;
+              this.onCustomerSelect();
+            }
+          },
+          error: () => this.notification.error('Customer created, but failed to refresh customer list.')
+        });
+      },
+      error: () => this.notification.error('Error registering customer.')
+    });
+  }
+
+  resetCustomerForm() {
+    this.newCompany = '';
+    this.newName = '';
+    this.newMobile = '';
+    this.newEmail = '';
+    this.newGST = '';
+    this.newAddress = '';
+  }
+
   onCustomerSelect() {
     // Load drawings for this customer that are approved
     this.api.get<any[]>('inquiries').subscribe({
       next: res => {
-        // Filter inquiries by selected customer and map out approved drawings
+        // Filter inquiries by selected customer and map out drawings
         const customerInquiries = res.filter(inq => inq.customer_id === this.formCustomerId);
         const list: any[] = [];
         customerInquiries.forEach(inq => {
           if (inq.drawings) {
             inq.drawings.forEach((d: any) => {
-              if (d.is_approved) {
-                list.push(d);
-              }
+              list.push(d);
             });
           }
         });
@@ -309,6 +434,99 @@ export class JobCardsComponent implements OnInit {
           this.formDrawingId = '';
         }
       }
+    });
+  }
+
+  triggerJobCardDrawingUpload() {
+    if (!this.formCustomerId) {
+      this.notification.error('Please select a customer before uploading a drawing.');
+      return;
+    }
+
+    this.activeDrawingUploadCustomerId = this.formCustomerId;
+    const input = document.getElementById('jobCardDrawingFileInput') as HTMLInputElement;
+    if (input) {
+      input.value = '';
+      input.click();
+    }
+  }
+
+  onJobCardDrawingSelected(event: any) {
+    const file = event.target.files[0];
+    if (!file || !this.activeDrawingUploadCustomerId) return;
+
+    this.api.get<any[]>('inquiries').subscribe({
+      next: inquiries => {
+        const existingInquiry = inquiries.find(inq => inq.customer_id === this.activeDrawingUploadCustomerId);
+        if (existingInquiry?.id) {
+          this.uploadJobCardDrawing(file, existingInquiry.id);
+          return;
+        }
+
+        this.api.post<any>('inquiries', {
+          customer_id: this.activeDrawingUploadCustomerId,
+          source: 'Manual',
+          notes: 'Drawing uploaded while generating job card.'
+        }).subscribe({
+          next: inquiryResponse => {
+            const inquiryId = inquiryResponse?.id ?? inquiryResponse?.inquiry?.id;
+            if (inquiryId) {
+              this.uploadJobCardDrawing(file, inquiryId);
+              return;
+            }
+
+            this.api.get<any[]>('inquiries').subscribe({
+              next: refreshedInquiries => {
+                const createdInquiry = refreshedInquiries.find(inq => inq.customer_id === this.activeDrawingUploadCustomerId);
+                if (!createdInquiry?.id) {
+                  this.notification.error('Failed to create inquiry for drawing upload.');
+                  return;
+                }
+                this.uploadJobCardDrawing(file, createdInquiry.id);
+              },
+              error: () => this.notification.error('Failed to load new inquiry for drawing upload.')
+            });
+          },
+          error: () => this.notification.error('Failed to create inquiry for drawing upload.')
+        });
+      },
+      error: () => this.notification.error('Failed to load customer inquiries.')
+    });
+  }
+
+  uploadJobCardDrawing(file: File, inquiryId: string) {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('inquiry_id', inquiryId);
+    formData.append('filename', file.name);
+    formData.append('file_type', file.name.split('.').pop()?.toUpperCase() || 'PDF');
+    formData.append('version', '1');
+
+    this.api.uploadFile<any>('inquiries/drawings/upload', formData).subscribe({
+      next: res => {
+        const uploadedDrawing = res?.drawing ?? res;
+        this.notification.success('Drawing uploaded successfully!');
+        this.refreshDrawingsAndSelect(file.name, uploadedDrawing?.id);
+        this.activeDrawingUploadCustomerId = null;
+      },
+      error: () => this.notification.error('Drawing upload failed.')
+    });
+  }
+
+  refreshDrawingsAndSelect(filename: string, drawingId?: string) {
+    this.api.get<any[]>('inquiries').subscribe({
+      next: res => {
+        const customerInquiries = res.filter(inq => inq.customer_id === this.formCustomerId);
+        const list: any[] = [];
+        customerInquiries.forEach(inq => {
+          if (inq.drawings) {
+            inq.drawings.forEach((d: any) => list.push(d));
+          }
+        });
+        this.drawings.set(list);
+        this.formDrawingId = drawingId || list.find(d => d.filename === filename)?.id || list[0]?.id || '';
+      },
+      error: () => this.notification.error('Drawing uploaded, but failed to refresh drawing list.')
     });
   }
 
