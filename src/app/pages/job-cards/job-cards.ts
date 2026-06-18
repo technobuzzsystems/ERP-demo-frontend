@@ -1,0 +1,359 @@
+import { Component, inject, signal, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ApiService } from '../../core/services/api.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { RouterLink } from '@angular/router';
+
+@Component({
+  selector: 'app-job-cards',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink],
+  template: `
+    <div class="space-y-6">
+      
+      <!-- Title -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-bold">Job Cards Register</h2>
+          <p class="text-xs text-slate-400">Generate shopfloor job cards, assign cutting operators, bending, and print sheets.</p>
+        </div>
+        <button (click)="showCreateModal.set(true)" 
+                class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg flex items-center gap-2">
+          <span>📋</span> Generate Job Card
+        </button>
+      </div>
+
+      <!-- Filters/Tabs -->
+      <div class="flex gap-2 overflow-x-auto pb-2 border-b border-slate-200 dark:border-slate-800 text-xs">
+        <button *ngFor="let tab of statusTabs" 
+                (click)="onTabChange(tab)"
+                [class]="activeTab() === tab ? 'border-b-2 border-emerald-500 text-emerald-500 font-bold' : 'text-slate-400 hover:text-slate-200'"
+                class="px-4 py-2 capitalize transition-all whitespace-nowrap">
+          {{ tab }}
+        </button>
+      </div>
+
+      <!-- Job Cards Grid List -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        <div *ngFor="let card of jobCards()" 
+             class="p-5 rounded-2xl glass-panel border border-white/5 shadow-sm space-y-4 hover:shadow-lg transition-all relative overflow-hidden">
+          
+          <!-- Top badge and sequential JC ID -->
+          <div class="flex justify-between items-center">
+            <h4 class="font-bold text-sm text-emerald-500">{{ card.job_number }}</h4>
+            <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded-lg"
+                  [ngClass]="{
+                    'bg-slate-500/10 text-slate-400 border border-slate-500/20': card.status === 'Pending',
+                    'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20': card.status === 'Cutting',
+                    'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20': card.status === 'Bending',
+                    'bg-amber-500/10 text-amber-400 border border-amber-500/20': card.status === 'QC',
+                    'bg-purple-500/10 text-purple-400 border border-purple-500/20': card.status === 'Dispatch',
+                    'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20': card.status === 'Invoiced' || card.status === 'Completed'
+                  }">
+              {{ card.status }}
+            </span>
+          </div>
+
+          <!-- Specs Info -->
+          <div class="space-y-1.5 text-xs">
+            <div class="flex justify-between">
+              <span class="text-slate-400">Company:</span>
+              <span class="font-semibold text-slate-200 truncate max-w-[150px]">{{ card.customer?.company_name }}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Material / Thickness:</span>
+              <span class="font-semibold text-slate-200">{{ card.material_name }} / {{ card.thickness_mm }}mm</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Gas:</span>
+              <span class="font-semibold text-slate-200">{{ card.gas_type }}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Bending:</span>
+              <span class="font-semibold text-slate-200">{{ card.bending_required ? 'Yes (' + card.bending_operator + ')' : 'No' }}</span>
+            </div>
+          </div>
+
+          <!-- Action buttons -->
+          <div class="flex gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <a [routerLink]="['/job-cards', card.id]" 
+               class="flex-1 text-center py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow transition-all">
+              Manage Job
+            </a>
+            <a *ngIf="card.status !== 'Pending'" 
+               [routerLink]="['/production-report', card.id]" 
+               class="px-4 py-2.5 rounded-xl border border-slate-700 hover:bg-slate-800 text-xs font-semibold text-slate-300 transition-all flex items-center justify-center" 
+               title="View CNC Nesting Production Report">
+              📊 Report
+            </a>
+          </div>
+
+        </div>
+
+        <div *ngIf="!jobCards().length" class="col-span-full text-center py-8 text-slate-400">
+          No Job Cards registered in this category.
+        </div>
+      </div>
+
+      <!-- Create Job Card Modal -->
+      <div *ngIf="showCreateModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div class="w-full max-w-2xl p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/90 max-h-[90vh] overflow-y-auto space-y-4">
+          <h3 class="font-bold text-lg border-b border-slate-800 pb-3">Generate Custom Job Card</h3>
+          
+          <form (ngSubmit)="onCreateJobCard()" class="space-y-4 text-xs">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-slate-400 mb-1">Select Customer</label>
+                <select [(ngModel)]="formCustomerId" (change)="onCustomerSelect()" name="formCustomerId" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                  <option value="" disabled>Choose customer...</option>
+                  <option *ngFor="let c of customers()" [value]="c.id">{{ c.company_name }}</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-slate-400 mb-1">Select Approved Drawing</label>
+                <select [(ngModel)]="formDrawingId" name="formDrawingId" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                  <option value="" disabled>Choose drawing...</option>
+                  <option *ngFor="let d of drawings()" [value]="d.id">{{ d.filename }} (v{{ d.version }})</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-slate-400 mb-1">Programmer Name</label>
+                <input type="text" [(ngModel)]="formProgrammer" name="formProgrammer" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Material Name (e.g. MS, SS)</label>
+                <input type="text" [(ngModel)]="formMaterial" name="formMaterial" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Thickness (mm)</label>
+                <input type="number" step="0.01" [(ngModel)]="formThickness" name="formThickness" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-slate-400 mb-1">Gas Type</label>
+                <select [(ngModel)]="formGas" name="formGas" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                  <option value="Oxygen">Oxygen</option>
+                  <option value="Nitrogen">Nitrogen</option>
+                  <option value="Air">Air</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Machine Assign</label>
+                <select [(ngModel)]="formMachineNo" name="formMachineNo" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                  <option [value]="1">Machine No. 1 (3kW)</option>
+                  <option [value]="2">Machine No. 2 (6kW)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Laser Operator Name</label>
+                <input type="text" [(ngModel)]="formOperator" name="formOperator" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+            </div>
+
+            <!-- Bending details -->
+            <div class="p-4 rounded-xl bg-slate-900/60 border border-white/5 space-y-3">
+              <h4 class="font-bold text-slate-300">Bending Process Details</h4>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="flex items-center gap-2 py-2">
+                  <input type="checkbox" [(ngModel)]="formBendingRequired" name="formBendingRequired" id="formBendingRequired" class="w-4 h-4 rounded accent-emerald-500">
+                  <label for="formBendingRequired" class="text-slate-300 cursor-pointer">Bending Required</label>
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">Bending Operator Name</label>
+                  <input type="text" [(ngModel)]="formBendingOperator" name="formBendingOperator" [disabled]="!formBendingRequired" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none disabled:opacity-50">
+                </div>
+                <div class="flex items-center gap-2 py-2">
+                  <input type="checkbox" [(ngModel)]="formBendingDrawingAttached" name="formBendingDrawingAttached" [disabled]="!formBendingRequired" id="formBendingDrawingAttached" class="w-4 h-4 rounded accent-emerald-500 disabled:opacity-50">
+                  <label for="formBendingDrawingAttached" class="text-slate-300 cursor-pointer disabled:opacity-50">Bending Drawing Attached</label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quantities specifications -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-slate-400 mb-1">Job Qty Required</label>
+                <input type="number" [(ngModel)]="formQtyJob" name="formQtyJob" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Bending Stroke Required</label>
+                <input type="number" [(ngModel)]="formQtyBending" name="formQtyBending" [disabled]="!formBendingRequired" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none disabled:opacity-50">
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Welding Qty Required</label>
+                <input type="number" [(ngModel)]="formQtyWelding" name="formQtyWelding" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Buffing Qty Required</label>
+                <input type="number" [(ngModel)]="formQtyBuffing" name="formQtyBuffing" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+            </div>
+
+            <!-- Billing references (Monochrome prints reference) -->
+            <div class="p-4 rounded-xl bg-slate-900/60 border border-white/5 space-y-3">
+              <h4 class="font-bold text-slate-300">Monochrome Printing References</h4>
+              <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                  <label class="block text-slate-400 mb-1">Customer Challan No.</label>
+                  <input type="text" [(ngModel)]="formChallanNo" name="formChallanNo" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">Our Bill & Challan</label>
+                  <input type="text" [(ngModel)]="formOurBill" name="formOurBill" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">Customer PO No.</label>
+                  <input type="text" [(ngModel)]="formPONo" name="formPONo" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">Date of PO</label>
+                  <input type="date" [(ngModel)]="formBillingDate" name="formBillingDate" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                </div>
+              </div>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-3">
+              <button type="button" (click)="showCreateModal.set(false)" class="px-4 py-2 border border-slate-800 rounded-lg hover:bg-slate-900 font-semibold">Cancel</button>
+              <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Generate</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  `
+})
+export class JobCardsComponent implements OnInit {
+  private readonly api = inject(ApiService);
+  private readonly notification = inject(NotificationService);
+
+  jobCards = signal<any[]>([]);
+  customers = signal<any[]>([]);
+  drawings = signal<any[]>([]);
+
+  showCreateModal = signal<boolean>(false);
+  activeTab = signal<string>('all');
+
+  statusTabs = ['all', 'Pending', 'Cutting', 'Bending', 'QC', 'Dispatch', 'Invoiced', 'Completed'];
+
+  // Form Fields
+  formCustomerId = '';
+  formDrawingId = '';
+  formProgrammer = '';
+  formMaterial = 'MS';
+  formThickness = 1.5;
+  formGas = 'Nitrogen';
+  formMachineNo = 2;
+  formOperator = '';
+  formBendingRequired = false;
+  formBendingDrawingAttached = false;
+  formBendingOperator = '';
+  formQtyJob = 100;
+  formQtyBending = 0;
+  formQtyWelding = 0;
+  formQtyBuffing = 0;
+
+  // Billing refs
+  formChallanNo = '';
+  formOurBill = '';
+  formPONo = '';
+  formBillingDate = '';
+
+  ngOnInit() {
+    this.loadJobCards();
+    this.loadCustomers();
+  }
+
+  loadJobCards() {
+    const status = this.activeTab() === 'all' ? undefined : this.activeTab();
+    this.api.get<any>('job-cards', { status }).subscribe({
+      next: res => this.jobCards.set(res.jobCards),
+      error: err => console.error(err)
+    });
+  }
+
+  loadCustomers() {
+    this.api.get<any>('customers').subscribe({
+      next: res => this.customers.set(res.customers),
+      error: err => console.error(err)
+    });
+  }
+
+  onCustomerSelect() {
+    // Load drawings for this customer that are approved
+    this.api.get<any[]>('inquiries').subscribe({
+      next: res => {
+        // Filter inquiries by selected customer and map out approved drawings
+        const customerInquiries = res.filter(inq => inq.customer_id === this.formCustomerId);
+        const list: any[] = [];
+        customerInquiries.forEach(inq => {
+          if (inq.drawings) {
+            inq.drawings.forEach((d: any) => {
+              if (d.is_approved) {
+                list.push(d);
+              }
+            });
+          }
+        });
+        this.drawings.set(list);
+        if (list.length > 0) {
+          this.formDrawingId = list[0].id;
+        } else {
+          this.formDrawingId = '';
+        }
+      }
+    });
+  }
+
+  onTabChange(tab: string) {
+    this.activeTab.set(tab);
+    this.loadJobCards();
+  }
+
+  onCreateJobCard() {
+    if (!this.formCustomerId) {
+      this.notification.error('Please select a customer.');
+      return;
+    }
+
+    const payload = {
+      customer_id: this.formCustomerId,
+      drawing_id: this.formDrawingId || null,
+      programmer_name: this.formProgrammer,
+      auto_card_drawing: true,
+      with_material: true,
+      material_name: this.formMaterial,
+      thickness_mm: this.formThickness,
+      gas_type: this.formGas,
+      machine_no: this.formMachineNo,
+      machine_operator: this.formOperator,
+      bending_required: this.formBendingRequired,
+      bending_drawing_attached: this.formBendingDrawingAttached,
+      bending_operator: this.formBendingOperator,
+      job_qty_req: this.formQtyJob,
+      bending_stroke_req: this.formQtyBending,
+      welding_qty_req: this.formQtyWelding,
+      buffing_qty_req: this.formQtyBuffing,
+      customer_challan_no: this.formChallanNo,
+      our_bill_challan: this.formOurBill,
+      customer_po_no: this.formPONo,
+      billing_date: this.formBillingDate || null
+    };
+
+    this.api.post<any>('job-cards', payload).subscribe({
+      next: () => {
+        this.notification.success('Job Card generated successfully!');
+        this.showCreateModal.set(false);
+        this.loadJobCards();
+      },
+      error: () => this.notification.error('Failed to generate Job Card.')
+    });
+  }
+}

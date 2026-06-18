@@ -1,0 +1,64 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { tap } from 'rxjs/operators';
+import { Observable } from 'rxjs';
+
+export interface UserProfile {
+  id: string;
+  username: string;
+  email: string;
+  role: string;
+}
+
+export interface LoginResponse {
+  token: string;
+  user: UserProfile;
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class AuthService {
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = 'http://localhost:3000/api/auth';
+
+  currentUser = signal<UserProfile | null>(null);
+  token = signal<string | null>(null);
+
+  constructor() {
+    const savedToken = localStorage.getItem('token');
+    const savedUser = localStorage.getItem('user');
+
+    if (savedToken && savedUser) {
+      this.token.set(savedToken);
+      this.currentUser.set(JSON.parse(savedUser));
+    }
+  }
+
+  isLoggedIn(): boolean {
+    return this.token() !== null;
+  }
+
+  login(credentials: { username: string; password: string }): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(`${this.apiUrl}/login`, credentials).pipe(
+      tap(res => {
+        this.token.set(res.token);
+        this.currentUser.set(res.user);
+        localStorage.setItem('token', res.token);
+        localStorage.setItem('user', JSON.stringify(res.user));
+      })
+    );
+  }
+
+  logout() {
+    this.token.set(null);
+    this.currentUser.set(null);
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+  }
+
+  hasRole(allowedRoles: string[]): boolean {
+    const user = this.currentUser();
+    return user ? allowedRoles.includes(user.role) : false;
+  }
+}

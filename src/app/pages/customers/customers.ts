@@ -1,0 +1,250 @@
+import { Component, inject, signal, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ApiService } from '../../core/services/api.service';
+import { NotificationService } from '../../core/services/notification.service';
+
+@Component({
+  selector: 'app-customers',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  template: `
+    <div class="space-y-6">
+      
+      <!-- Top Title and Create Trigger -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-bold">Customer Management</h2>
+          <p class="text-xs text-slate-400">Add customers, view invoices ledger, and track outstanding collections.</p>
+        </div>
+        <button (click)="showCreateModal.set(true)" 
+                class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center gap-2 self-start sm:self-auto">
+          <span>➕</span> Add Customer
+        </button>
+      </div>
+
+      <!-- Ledger Drawer/Section when customer is selected -->
+      <div *ngIf="selectedCustomerLedger()" class="p-6 rounded-2xl glass-panel border border-emerald-500/20 shadow-md space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <h3 class="font-bold text-base text-emerald-400">Account Ledger: {{ selectedCustomerLedger()?.customer?.company_name }}</h3>
+            <p class="text-xs text-slate-400">Outstanding: ₹{{ selectedCustomerLedger()?.customer?.outstanding_amount }} | Contact: {{ selectedCustomerLedger()?.customer?.mobile }}</p>
+          </div>
+          <button (click)="selectedCustomerLedger.set(null)" class="text-xs text-slate-400 hover:text-white">✕ Close Ledger</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+          <!-- Invoices column -->
+          <div class="space-y-3">
+            <h4 class="font-bold text-slate-300 border-b border-slate-800 pb-1.5 flex justify-between">
+              <span>🧾 Invoices Issued</span>
+              <span class="text-[10px] text-emerald-400 font-medium">Outstanding Debit</span>
+            </h4>
+            <div class="space-y-2 max-h-60 overflow-y-auto">
+              <div *ngFor="let inv of selectedCustomerLedger()?.invoices" class="p-3 bg-zinc-900/40 rounded-xl border border-white/5 flex justify-between items-center">
+                <div>
+                  <p class="font-semibold text-slate-300">{{ inv.invoice_number }}</p>
+                  <p class="text-[10px] text-slate-500">{{ inv.invoice_type }}</p>
+                </div>
+                <div class="text-right">
+                  <p class="font-semibold">₹{{ inv.total_amount }}</p>
+                  <span class="px-1.5 py-0.5 text-[8px] font-bold rounded"
+                        [ngClass]="{
+                          'bg-emerald-500/10 text-emerald-400': inv.status === 'Paid',
+                          'bg-amber-500/10 text-amber-400': inv.status === 'Partially Paid',
+                          'bg-rose-500/10 text-rose-400': inv.status === 'Unpaid'
+                        }">{{ inv.status }}</span>
+                </div>
+              </div>
+              <p *ngIf="!selectedCustomerLedger()?.invoices?.length" class="text-slate-500 text-center py-4">No invoices created.</p>
+            </div>
+          </div>
+
+          <!-- Payments column -->
+          <div class="space-y-3">
+            <h4 class="font-bold text-slate-300 border-b border-slate-800 pb-1.5 flex justify-between">
+              <span>💳 Payments Received</span>
+              <span class="text-[10px] text-teal-400 font-medium">Credit Log</span>
+            </h4>
+            <div class="space-y-2 max-h-60 overflow-y-auto">
+              <div *ngFor="let pay of selectedCustomerLedger()?.payments" class="p-3 bg-zinc-900/40 rounded-xl border border-white/5 flex justify-between items-center">
+                <div>
+                  <p class="font-semibold text-slate-300">₹{{ pay.amount }}</p>
+                  <p class="text-[10px] text-slate-500">{{ pay.payment_mode }} | Ref: {{ pay.reference_no || 'None' }}</p>
+                </div>
+                <p class="text-[10px] text-slate-400">{{ pay.payment_date }}</p>
+              </div>
+              <p *ngIf="!selectedCustomerLedger()?.payments?.length" class="text-slate-500 text-center py-4">No payments recorded.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Customers Directory List -->
+      <div class="p-6 rounded-2xl glass-panel shadow-sm space-y-4">
+        <!-- Search bar -->
+        <div class="max-w-md">
+          <input type="text" 
+                 [(ngModel)]="searchQuery" 
+                 (ngModelChange)="loadCustomers()"
+                 class="w-full px-4 py-3 rounded-xl bg-zinc-900/80 border border-white/10 text-sm outline-none focus:border-emerald-500"
+                 placeholder="🔍 Search customers by name, company, or contact...">
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <th class="py-3 px-3">Company / Client Name</th>
+                <th class="py-3 px-3">GST Number</th>
+                <th class="py-3 px-3">Mobile</th>
+                <th class="py-3 px-3">Email</th>
+                <th class="py-3 px-3">Address</th>
+                <th class="py-3 px-3">Outstanding</th>
+                <th class="py-3 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let c of customers()" class="border-b border-slate-200/50 dark:border-slate-800/30 hover:bg-slate-200/20 dark:hover:bg-slate-800/20 transition-all">
+                <td class="py-4 px-3">
+                  <div class="font-semibold text-slate-200">{{ c.company_name }}</div>
+                  <div class="text-[10px] text-slate-400">{{ c.name }}</div>
+                </td>
+                <td class="py-4 px-3 font-mono">{{ c.gst_number || 'N/A' }}</td>
+                <td class="py-4 px-3">{{ c.mobile }}</td>
+                <td class="py-4 px-3">{{ c.email || 'N/A' }}</td>
+                <td class="py-4 px-3 truncate max-w-[150px]">{{ c.address || 'N/A' }}</td>
+                <td class="py-4 px-3 font-semibold" [ngClass]="c.outstanding_amount > 0 ? 'text-amber-500' : 'text-slate-400'">
+                  ₹{{ c.outstanding_amount }}
+                </td>
+                <td class="py-4 px-3 text-right space-x-2">
+                  <button (click)="viewLedger(c.id)" class="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-500 hover:text-white rounded-lg font-semibold transition-all">
+                    Ledger
+                  </button>
+                </td>
+              </tr>
+              <tr *ngIf="!customers().length">
+                <td colspan="7" class="text-center py-6 text-slate-400">No customers found.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Create Customer Modal -->
+      <div *ngIf="showCreateModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div class="w-full max-w-lg p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/90 max-h-[90vh] overflow-y-auto space-y-4">
+          <h3 class="font-bold text-lg border-b border-slate-800 pb-3">Register New Customer</h3>
+          
+          <form (ngSubmit)="onCreateCustomer()" class="space-y-4 text-xs">
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-slate-400 mb-1">Company Name</label>
+                <input type="text" [(ngModel)]="newCompany" name="newCompany" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Contact Person</label>
+                <input type="text" [(ngModel)]="newName" name="newName" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-slate-400 mb-1">Mobile</label>
+                <input type="text" [(ngModel)]="newMobile" name="newMobile" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Email</label>
+                <input type="email" [(ngModel)]="newEmail" name="newEmail" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-slate-400 mb-1">GST Number</label>
+              <input type="text" [(ngModel)]="newGST" name="newGST" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+            </div>
+
+            <div>
+              <label class="block text-slate-400 mb-1">Address</label>
+              <textarea [(ngModel)]="newAddress" name="newAddress" rows="3" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none"></textarea>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-3">
+              <button type="button" (click)="showCreateModal.set(false)" class="px-4 py-2 border border-slate-800 rounded-lg hover:bg-slate-900 font-semibold">Cancel</button>
+              <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Save</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  `
+})
+export class CustomersComponent implements OnInit {
+  private readonly api = inject(ApiService);
+  private readonly notification = inject(NotificationService);
+
+  customers = signal<any[]>([]);
+  selectedCustomerLedger = signal<any | null>(null);
+  searchQuery = '';
+  showCreateModal = signal<boolean>(false);
+
+  // New customer form variables
+  newCompany = '';
+  newName = '';
+  newMobile = '';
+  newEmail = '';
+  newGST = '';
+  newAddress = '';
+
+  ngOnInit() {
+    this.loadCustomers();
+  }
+
+  loadCustomers() {
+    this.api.get<any>('customers', { search: this.searchQuery }).subscribe({
+      next: res => this.customers.set(res.customers),
+      error: err => console.error(err)
+    });
+  }
+
+  viewLedger(id: string) {
+    this.api.get<any>(`customers/${id}/ledger`).subscribe({
+      next: res => this.selectedCustomerLedger.set(res),
+      error: err => this.notification.error('Failed to load ledger details.')
+    });
+  }
+
+  onCreateCustomer() {
+    if (!this.newCompany || !this.newName || !this.newMobile) {
+      this.notification.error('Please fill in all required fields.');
+      return;
+    }
+
+    const payload = {
+      name: this.newName,
+      company_name: this.newCompany,
+      mobile: this.newMobile,
+      email: this.newEmail,
+      gst_number: this.newGST,
+      address: this.newAddress,
+      outstanding_amount: 0.00
+    };
+
+    this.api.post<any>('customers', payload).subscribe({
+      next: () => {
+        this.notification.success('Customer registered successfully!');
+        this.showCreateModal.set(false);
+        this.loadCustomers();
+        // Clear fields
+        this.newCompany = '';
+        this.newName = '';
+        this.newMobile = '';
+        this.newEmail = '';
+        this.newGST = '';
+        this.newAddress = '';
+      },
+      error: () => this.notification.error('Error registering customer.')
+    });
+  }
+}
