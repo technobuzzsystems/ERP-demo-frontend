@@ -81,12 +81,6 @@ import { RouterLink } from '@angular/router';
                class="flex-1 text-center py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow transition-all">
               Manage Job
             </a>
-            <a *ngIf="card.status !== 'Pending'" 
-               [routerLink]="['/production-report', card.id]" 
-               class="px-4 py-2.5 rounded-xl border border-slate-700 hover:bg-slate-800 text-xs font-semibold text-slate-300 transition-all flex items-center justify-center" 
-               title="View CNC Nesting Production Report">
-              📊 Report
-            </a>
           </div>
 
         </div>

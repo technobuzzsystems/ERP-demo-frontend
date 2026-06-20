@@ -20,7 +20,7 @@ export interface LoginResponse {
 })
 export class AuthService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:3000/api/auth';
+  private readonly apiUrl = '/api/auth';
 
   currentUser = signal<UserProfile | null>(null);
   token = signal<string | null>(null);

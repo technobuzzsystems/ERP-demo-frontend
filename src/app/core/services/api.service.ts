@@ -9,7 +9,7 @@ import { AuthService } from './auth.service';
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly baseUrl = 'http://localhost:3000/api';
+  private readonly baseUrl = '/api';
 
   private getHeaders(): HttpHeaders {
     let headers = new HttpHeaders();
