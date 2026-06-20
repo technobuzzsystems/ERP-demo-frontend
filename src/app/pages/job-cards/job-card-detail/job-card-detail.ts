@@ -101,7 +101,7 @@ import { ActivatedRoute, Router } from '@angular/router';
           </div>
 
           <!-- CNC Nesting Report Upload Panel -->
-          <div *ngIf="jobCard()?.status === 'Cutting' || jobCard()?.status === 'QC'" class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
+          <div *ngIf="jobCard()?.status === 'Cutting'" class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
             <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3 flex items-center gap-2">
               <span>🤖</span> Register CNC Nesting Production Report
             </h3>
@@ -365,7 +365,6 @@ import { ActivatedRoute, Router } from '@angular/router';
               </tbody>
             </table>
           </div>
-
           <!-- Signatures row -->
           <div class="grid grid-cols-3 border-x border-b border-black text-[10px] text-center pt-8 pb-3 font-semibold">
             <div class="px-2">
@@ -445,7 +444,21 @@ export class JobCardDetailComponent implements OnInit {
   nestCuttingPrice = 25.400;
   nestPunchPrice = 4.000;
 
+  parsedNestingParts() {
+    const report = this.jobCard()?.productionReport;
+    if (!report || !report.nesting_layout_data) return [];
+    try {
+      return JSON.parse(report.nesting_layout_data);
+    } catch {
+      return [];
+    }
+  }
+
   ngOnInit() {
+    const viewParam = this.route.snapshot.queryParamMap.get('view');
+    if (viewParam === 'print' || viewParam === 'workbench') {
+      this.activeView.set(viewParam);
+    }
     this.loadJobCard();
   }
 

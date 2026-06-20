@@ -39,45 +39,99 @@ import { RouterLink } from '@angular/router';
         <div *ngFor="let card of jobCards()" 
              class="p-5 rounded-2xl glass-panel border border-white/5 shadow-sm space-y-4 hover:shadow-lg transition-all relative overflow-hidden">
           
-          <!-- Top badge and sequential JC ID -->
-          <div class="flex justify-between items-center">
-            <h4 class="font-bold text-sm text-emerald-500">{{ card.job_number }}</h4>
-            <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded-lg"
-                  [ngClass]="{
-                    'bg-slate-500/10 text-slate-400 border border-slate-500/20': card.status === 'Pending',
-                    'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20': card.status === 'Cutting',
-                    'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20': card.status === 'Bending',
-                    'bg-amber-500/10 text-amber-400 border border-amber-500/20': card.status === 'QC',
-                    'bg-purple-500/10 text-purple-400 border border-purple-500/20': card.status === 'Dispatch',
-                    'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20': card.status === 'Invoiced' || card.status === 'Completed'
-                  }">
-              {{ card.status }}
-            </span>
-          </div>
+          <!-- Card Content wrapper to make it clickable and open report view -->
+          <a [routerLink]="['/job-cards', card.id]" 
+             [queryParams]="{view: 'print'}" 
+             class="block space-y-4 group cursor-pointer text-inherit hover:no-underline">
+            
+            <!-- Top badge and sequential JC ID -->
+            <div class="flex justify-between items-center">
+              <h4 class="font-bold text-sm text-emerald-500 group-hover:text-emerald-400 transition-colors">{{ card.job_number }}</h4>
+              <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded-lg"
+                    [ngClass]="{
+                      'bg-slate-500/10 text-slate-400 border border-slate-500/20': card.status === 'Pending',
+                      'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20': card.status === 'Cutting',
+                      'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20': card.status === 'Bending',
+                      'bg-amber-500/10 text-amber-400 border border-amber-500/20': card.status === 'QC',
+                      'bg-purple-500/10 text-purple-400 border border-purple-500/20': card.status === 'Dispatch',
+                      'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20': card.status === 'Invoiced' || card.status === 'Completed'
+                    }">
+                {{ card.status }}
+              </span>
+            </div>
 
-          <!-- Specs Info -->
-          <div class="space-y-1.5 text-xs">
-            <div class="flex justify-between">
-              <span class="text-slate-400">Customer:</span>
-              <span class="font-semibold text-slate-200 truncate max-w-[150px]">{{ card.customer?.name || card.customer?.company_name }}</span>
+            <!-- Specs Info -->
+            <div class="grid grid-cols-1 gap-2.5 text-xs">
+              <!-- General Info -->
+              <div class="space-y-1.5 pb-2 border-b border-slate-200/5 dark:border-slate-800/40">
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Customer:</span>
+                  <span class="font-semibold text-slate-200 truncate max-w-[170px]" [title]="card.customer?.company_name || card.customer?.name">{{ card.customer?.company_name || card.customer?.name }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Programmer:</span>
+                  <span class="font-semibold text-slate-200">{{ card.programmer_name || 'N/A' }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Drawing File:</span>
+                  <span class="font-semibold text-slate-200 font-mono truncate max-w-[150px]" [title]="card.drawing?.filename">{{ card.drawing?.filename || 'N/A' }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Auto Dwg / Material:</span>
+                  <span class="font-semibold text-slate-200">{{ card.auto_card_drawing ? 'Yes' : 'No' }} / {{ card.with_material ? 'Yes' : 'No' }}</span>
+                </div>
+              </div>
+
+              <!-- Process Specs -->
+              <div class="space-y-1.5 pb-2 border-b border-slate-200/5 dark:border-slate-800/40">
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Material / Thickness:</span>
+                  <span class="font-semibold text-slate-200">{{ card.material_name }} / {{ card.thickness_mm }}mm</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Assist Gas:</span>
+                  <span class="font-semibold text-slate-200">{{ card.gas_type }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Machine / Op:</span>
+                  <span class="font-semibold text-slate-200">M/C No. {{ card.machine_no || 'N/A' }} ({{ card.machine_operator || 'N/A' }})</span>
+                </div>
+              </div>
+
+              <!-- Bending Specs -->
+              <div class="space-y-1.5 pb-2 border-b border-slate-200/5 dark:border-slate-800/40">
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Bending Required:</span>
+                  <span class="font-semibold text-slate-200">{{ card.bending_required ? 'Yes' : 'No' }}</span>
+                </div>
+                <div class="flex justify-between" *ngIf="card.bending_required">
+                  <span class="text-slate-400">Bending Op / Dwg:</span>
+                  <span class="font-semibold text-slate-200">{{ card.bending_operator || 'N/A' }} ({{ card.bending_drawing_attached ? 'Attached' : 'No Dwg' }})</span>
+                </div>
+              </div>
+
+              <!-- Billing & References -->
+              <div class="space-y-1.5">
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Cust Challan / PO:</span>
+                  <span class="font-semibold text-slate-200">{{ card.customer_challan_no || 'N/A' }} / {{ card.customer_po_no || 'N/A' }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Our Bill & Challan:</span>
+                  <span class="font-semibold text-slate-200">{{ card.our_bill_challan || 'N/A' }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">PO Date / Dispatch:</span>
+                  <span class="font-semibold text-slate-200">{{ card.billing_date || 'N/A' }} / {{ card.date_of_dispatch || 'N/A' }}</span>
+                </div>
+              </div>
             </div>
-            <div class="flex justify-between">
-              <span class="text-slate-400">Material / Thickness:</span>
-              <span class="font-semibold text-slate-200">{{ card.material_name }} / {{ card.thickness_mm }}mm</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-400">Gas:</span>
-              <span class="font-semibold text-slate-200">{{ card.gas_type }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-400">Bending:</span>
-              <span class="font-semibold text-slate-200">{{ card.bending_required ? 'Yes (' + card.bending_operator + ')' : 'No' }}</span>
-            </div>
-          </div>
+          </a>
 
           <!-- Action buttons -->
           <div class="flex gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
             <a [routerLink]="['/job-cards', card.id]" 
+               [queryParams]="{view: 'workbench'}"
                class="flex-1 text-center py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow transition-all">
               Manage Job
             </a>
