@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, OnInit, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
@@ -180,7 +180,7 @@ interface POLineItem {
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label class="block text-slate-400 mb-1.5 font-semibold">Select Vendor</label>
-                <select [(ngModel)]="vendorId" name="vendorId" required (ngModelChange)="onVendorChange()"
+                <select [(ngModel)]="vendorId" name="vendorId" required (change)="onVendorChange()"
                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
                   <option value="">Choose Supplier</option>
                   <option *ngFor="let v of vendorsList()" [value]="v.id">{{ v.vendor_name }} ({{ v.vendor_code }})</option>
@@ -199,13 +199,115 @@ interface POLineItem {
             </div>
 
             <div class="space-y-3">
-              <div class="border-b border-slate-900 pb-2">
-                <h4 class="font-bold text-slate-300">Vendor Items</h4>
-                <p class="text-[10px] text-slate-500 mt-1">Items linked to the selected vendor appear below. Remove lines you don't need for this PO only.</p>
+              <div class="border-b border-slate-900 pb-2 flex items-center justify-between">
+                <div>
+                  <h4 class="font-bold text-slate-300">Vendor Items</h4>
+                  <p class="text-[10px] text-slate-500 mt-1">Items linked to the selected vendor appear below. Remove lines you don't need for this PO only.</p>
+                </div>
+                <button *ngIf="vendorId" type="button" (click)="showAddRow.set(true)"
+                        class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/45 text-emerald-450 font-bold text-xs flex items-center gap-1.5 transition-all border border-emerald-500/20">
+                  <span>➕</span> Add Item
+                </button>
+              </div>
+
+              <!-- Temporary New Item Row (Placed above the scrollable list container to avoid clipping) -->
+              <div *ngIf="showAddRow()"
+                   class="p-4 rounded-xl border border-dashed border-emerald-500/35 bg-emerald-950/20 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end relative">
+                <button type="button" (click)="showAddRow.set(false); resetNewItem()"
+                        class="absolute top-2 right-2 text-slate-500 hover:text-slate-400 text-base font-bold" title="Cancel">✕</button>
+
+                <div class="sm:col-span-3 relative item-dropdown-container">
+                  <label class="block text-slate-400 text-[10px] mb-1 font-semibold">Select Item</label>
+                  <div class="relative">
+                    <button type="button" (click)="isDropdownOpen.set(!isDropdownOpen())"
+                            class="w-full p-2 rounded-lg bg-zinc-950 border border-white/10 text-left text-xs text-slate-200 flex justify-between items-center outline-none focus:border-emerald-500 min-h-[38px]">
+                      <span *ngIf="newItem().item_id">
+                        <div class="font-semibold text-slate-200">{{ newItem().item_name }}</div>
+                        <div class="text-[9px] font-mono text-slate-500">{{ newItem().item_code }}</div>
+                      </span>
+                      <span *ngIf="!newItem().item_id" class="text-slate-500">Search & Select Item...</span>
+                      <span class="text-slate-400 text-[10px]">▼</span>
+                    </button>
+
+                    <div *ngIf="isDropdownOpen()" class="absolute z-50 left-0 right-0 mt-1 p-2 rounded-xl bg-slate-900 border border-white/10 shadow-2xl space-y-2 max-h-60 overflow-y-auto">
+                      <input type="text" 
+                             [ngModel]="dropdownSearchQuery()" 
+                             (ngModelChange)="dropdownSearchQuery.set($event)"
+                             name="dropdownSearch"
+                             placeholder="🔍 Search item by name/code..."
+                             class="w-full px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-white/10 text-[11px] outline-none text-slate-200 focus:border-emerald-500"
+                             (click)="$event.stopPropagation()">
+                      
+                      <div class="space-y-0.5 max-h-40 overflow-y-auto">
+                        <button type="button" *ngFor="let item of filteredCatalogItems()" 
+                                (click)="selectDropdownItem(item)"
+                                class="w-full p-2 text-left hover:bg-zinc-800 rounded-lg text-[11px] text-slate-300 hover:text-white transition-all flex flex-col">
+                          <span class="font-semibold">{{ item.item_name }}</span>
+                          <span class="text-[9px] font-mono text-slate-500">{{ item.item_code }}</span>
+                        </button>
+                        <div *ngIf="!filteredCatalogItems().length" class="text-center py-2 text-slate-500 text-[10px]">
+                          No items found
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="sm:col-span-1">
+                  <label class="block text-slate-500 text-[10px] mb-1">Unit</label>
+                  <input type="text" [value]="newItem().unit_short || 'N/A'" readonly
+                         class="w-full p-2 rounded-lg bg-zinc-950 border border-white/5 text-slate-500 text-center text-xs">
+                </div>
+
+                <div class="sm:col-span-1">
+                  <label class="block text-slate-500 text-[10px] mb-1">Quantity</label>
+                  <input type="number" step="1" [(ngModel)]="newItem().quantity" name="new_qty"
+                         (ngModelChange)="calculateNewItemTotals()" required
+                         class="w-full p-2 rounded-lg bg-zinc-900 border border-white/10 text-slate-200 font-mono text-center text-xs">
+                </div>
+
+                <div class="sm:col-span-1.5">
+                  <label class="block text-slate-500 text-[10px] mb-1">Price (₹)</label>
+                  <input type="number" step="0.01" [(ngModel)]="newItem().current_purchase_price" name="new_price"
+                         (ngModelChange)="calculateNewItemTotals()" required
+                         class="w-full p-2 rounded-lg bg-zinc-900 border border-white/10 text-slate-200 font-mono text-right text-xs">
+                </div>
+
+                <div class="sm:col-span-1.5">
+                  <label class="block text-slate-500 text-[10px] mb-1">Default Price</label>
+                  <div class="p-2 text-right font-mono text-slate-500 text-xs">₹{{ newItem().last_purchase_price | number:'1.2-2' }}</div>
+                </div>
+
+                <div class="sm:col-span-1.5">
+                  <label class="block text-slate-500 text-[10px] mb-1">GST</label>
+                  <div *ngIf="newItem().item_has_gst" class="space-y-1">
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                      <input type="checkbox" [(ngModel)]="newItem().gst_applicable" name="new_gst"
+                             (ngModelChange)="calculateNewItemTotals()" class="accent-emerald-500">
+                      <span class="text-emerald-450 font-semibold text-[10px]">GST</span>
+                    </label>
+                    <div *ngIf="newItem().gst_applicable" class="text-[9px] text-slate-400 font-mono">
+                      {{ newItem().gst_percentage }}%
+                    </div>
+                  </div>
+                  <span *ngIf="!newItem().item_has_gst" class="text-slate-600 text-[10px]">No GST</span>
+                </div>
+
+                <div class="sm:col-span-1.5 text-right">
+                  <label class="block text-emerald-405 text-[10px] mb-1 font-bold">Line Total</label>
+                  <div class="font-mono text-xs font-bold text-emerald-450">₹{{ newItem().grand_total | number:'1.2-2' }}</div>
+                </div>
+
+                <div class="sm:col-span-1 text-right">
+                  <button type="button" (click)="addNewItemToLines()"
+                          class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg shadow-md transition-all">
+                    Add
+                  </button>
+                </div>
               </div>
 
               <div class="space-y-3 max-h-72 overflow-y-auto pr-1">
-                <div *ngFor="let item of lineItems; let i = index"
+                <div *ngFor="let item of lineItems(); let i = index"
                      class="p-4 rounded-xl border border-white/5 bg-zinc-900/30 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end relative">
                   <button type="button" (click)="removeLineItem(i)"
                           class="absolute top-2 right-2 text-rose-500 hover:text-rose-400 text-base font-bold" title="Remove from this PO">✕</button>
@@ -267,8 +369,8 @@ interface POLineItem {
                 </div>
               </div>
 
-              <p *ngIf="vendorId && !lineItems.length" class="text-slate-500 text-center py-4">No items linked to this vendor.</p>
-              <p *ngIf="!vendorId" class="text-slate-500 text-center py-4">Select a vendor to load their items.</p>
+              <p *ngIf="vendorId && !lineItems().length && !showAddRow()" class="text-slate-500 text-center py-4">No items added to this PO.</p>
+              <p *ngIf="!vendorId" class="text-slate-500 text-center py-4">Select a vendor to load items.</p>
             </div>
 
             <div class="flex justify-end pt-4 border-t border-slate-900">
@@ -321,7 +423,35 @@ export class PurchaseOrdersComponent implements OnInit {
   vendorId = '';
   poDate = '';
   remarks = '';
-  lineItems: POLineItem[] = [];
+  lineItems = signal<POLineItem[]>([]);
+
+  vendorCatalogItems = signal<any[]>([]);
+  showAddRow = signal<boolean>(false);
+  dropdownSearchQuery = signal<string>('');
+  isDropdownOpen = signal<boolean>(false);
+
+  newItem = signal<POLineItem>({
+    item_id: '',
+    item_name: '',
+    item_code: '',
+    unit_id: '',
+    unit_short: '',
+    quantity: 1,
+    last_purchase_price: 0,
+    current_purchase_price: 0,
+    item_has_gst: false,
+    gst_applicable: false,
+    gst_percentage: 0,
+    cgst_pct: 0,
+    sgst_pct: 0,
+    igst_pct: 0,
+    amount: 0,
+    cgst_amount: 0,
+    sgst_amount: 0,
+    igst_amount: 0,
+    total_gst: 0,
+    grand_total: 0
+  });
 
   totalSubtotal = 0;
   totalGstAmount = 0;
@@ -360,6 +490,109 @@ export class PurchaseOrdersComponent implements OnInit {
     });
   }
 
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent) {
+    const target = event.target as HTMLElement;
+    if (this.isDropdownOpen() && !target.closest('.item-dropdown-container')) {
+      this.isDropdownOpen.set(false);
+    }
+  }
+
+  filteredCatalogItems() {
+    const search = this.dropdownSearchQuery().toLowerCase().trim();
+    const currentItemIds = this.lineItems().map(item => item.item_id);
+    return this.vendorCatalogItems().filter(item => {
+      if (currentItemIds.includes(item.item_id)) {
+        return false;
+      }
+      if (!search) {
+        return true;
+      }
+      return (item.item_name || '').toLowerCase().includes(search) || 
+             (item.item_code || '').toLowerCase().includes(search);
+    });
+  }
+
+  selectDropdownItem(item: any) {
+    const last = parseFloat(item.last_purchase_price) || 0;
+    this.newItem.update(current => {
+      const updated = {
+        ...current,
+        item_id: item.item_id,
+        item_name: item.item_name,
+        item_code: item.item_code,
+        unit_id: item.unit_id,
+        unit_short: item.unit?.short_name || '',
+        last_purchase_price: last,
+        current_purchase_price: last > 0 ? last : 0,
+        item_has_gst: item.gst_applicable,
+        gst_applicable: item.gst_applicable,
+        gst_type: item.gst_type,
+        gst_percentage: parseFloat(item.gst_percentage) || 0,
+        cgst_pct: parseFloat(item.cgst_pct) || 0,
+        sgst_pct: parseFloat(item.sgst_pct) || 0,
+        igst_pct: parseFloat(item.igst_pct) || 0,
+      };
+      this.calculateLineTotalsForLine(updated);
+      return updated;
+    });
+    this.isDropdownOpen.set(false);
+  }
+
+  calculateNewItemTotals() {
+    this.calculateLineTotalsForLine(this.newItem());
+  }
+
+  addNewItemToLines() {
+    const item = this.newItem();
+    if (!item.item_id) {
+      this.notification.error('Please select an item first.');
+      return;
+    }
+    if (item.quantity <= 0) {
+      this.notification.error('Quantity must be greater than 0.');
+      return;
+    }
+    if (item.current_purchase_price < 0) {
+      this.notification.error('Price cannot be negative.');
+      return;
+    }
+
+    this.calculateLineTotalsForLine(item);
+    this.lineItems.update(items => [...items, { ...item }]);
+    this.recomputeHeaderTotals();
+
+    this.resetNewItem();
+    this.showAddRow.set(false);
+  }
+
+  resetNewItem() {
+    this.newItem.set({
+      item_id: '',
+      item_name: '',
+      item_code: '',
+      unit_id: '',
+      unit_short: '',
+      quantity: 1,
+      last_purchase_price: 0,
+      current_purchase_price: 0,
+      item_has_gst: false,
+      gst_applicable: false,
+      gst_percentage: 0,
+      cgst_pct: 0,
+      sgst_pct: 0,
+      igst_pct: 0,
+      amount: 0,
+      cgst_amount: 0,
+      sgst_amount: 0,
+      igst_amount: 0,
+      total_gst: 0,
+      grand_total: 0
+    });
+    this.dropdownSearchQuery.set('');
+    this.isDropdownOpen.set(false);
+  }
+
   openCreateModal() {
     this.isEditMode.set(false);
     this.selectedPOId = null;
@@ -367,7 +600,10 @@ export class PurchaseOrdersComponent implements OnInit {
     this.vendorId = '';
     this.poDate = new Date().toISOString().split('T')[0];
     this.remarks = '';
-    this.lineItems = [];
+    this.lineItems.set([]);
+    this.vendorCatalogItems.set([]);
+    this.resetNewItem();
+    this.showAddRow.set(false);
     this.recomputeHeaderTotals();
     this.showModal.set(true);
   }
@@ -385,7 +621,10 @@ export class PurchaseOrdersComponent implements OnInit {
         this.api.get<any>('items/for-vendor-po', { vendor_id: fullPo.vendor_id }).subscribe({
           next: (catalog) => {
             const catalogItems = catalog.items || [];
-            this.lineItems = (fullPo.items || []).map((itm: any) => {
+            this.vendorCatalogItems.set(catalogItems);
+            this.resetNewItem();
+            this.showAddRow.set(false);
+            this.lineItems.set((fullPo.items || []).map((itm: any) => {
               const cat = catalogItems.find((c: any) => c.item_id === itm.item_id);
               const itemHasGst = cat?.gst_applicable ?? false;
               return {
@@ -411,7 +650,7 @@ export class PurchaseOrdersComponent implements OnInit {
                 total_gst: parseFloat(itm.total_gst),
                 grand_total: parseFloat(itm.grand_total),
               };
-            });
+            }));
             this.recomputeHeaderTotals();
             this.showModal.set(true);
           },
@@ -428,7 +667,10 @@ export class PurchaseOrdersComponent implements OnInit {
 
   onVendorChange() {
     if (!this.vendorId) {
-      this.lineItems = [];
+      this.lineItems.set([])
+      this.vendorCatalogItems.set([]);
+      this.resetNewItem();
+      this.showAddRow.set(false);
       this.recomputeHeaderTotals();
       return;
     }
@@ -441,7 +683,15 @@ export class PurchaseOrdersComponent implements OnInit {
   loadVendorLineItems() {
     this.api.get<any>('items/for-vendor-po', { vendor_id: this.vendorId }).subscribe({
       next: (res) => {
-        this.lineItems = (res.items || []).map((data: any) => this.buildLineFromCatalog(data));
+        const catalog = res.items || [];
+        this.vendorCatalogItems.set(catalog);
+        if (catalog.length > 0) {
+          this.lineItems.set([this.buildLineFromCatalog(catalog[0])]);
+        } else {
+          this.lineItems.set([]);
+        }
+        this.resetNewItem();
+        this.showAddRow.set(false);
         this.recomputeHeaderTotals();
       },
       error: () => this.notification.error('Failed to load vendor items.')
@@ -478,12 +728,12 @@ export class PurchaseOrdersComponent implements OnInit {
   }
 
   removeLineItem(index: number) {
-    this.lineItems.splice(index, 1);
+    this.lineItems.update(items => items.filter((_, i) => i !== index));
     this.recomputeHeaderTotals();
   }
 
   calculateLineTotals(index: number) {
-    this.calculateLineTotalsForLine(this.lineItems[index]);
+    this.calculateLineTotalsForLine(this.lineItems()[index]);
     this.recomputeHeaderTotals();
   }
 
@@ -514,7 +764,7 @@ export class PurchaseOrdersComponent implements OnInit {
     let subtotal = 0;
     let totalGst = 0;
     let grandTotal = 0;
-    for (const line of this.lineItems) {
+    for (const line of this.lineItems()) {
       subtotal += line.amount;
       totalGst += line.total_gst;
       grandTotal += line.grand_total;
@@ -533,13 +783,13 @@ export class PurchaseOrdersComponent implements OnInit {
       this.notification.error('Vendor and PO Date are required.');
       return;
     }
-    if (this.lineItems.length === 0) {
+    if (this.lineItems().length === 0) {
       this.notification.error('At least one line item is required.');
       return;
     }
 
-    for (let i = 0; i < this.lineItems.length; i++) {
-      const line = this.lineItems[i];
+    for (let i = 0; i < this.lineItems().length; i++) {
+      const line = this.lineItems()[i];
       if (line.quantity <= 0) {
         this.notification.error(`Line ${i + 1}: Quantity must be greater than 0.`);
         return;
@@ -554,7 +804,7 @@ export class PurchaseOrdersComponent implements OnInit {
       vendor_id: this.vendorId,
       po_date: this.poDate,
       remarks: this.remarks || null,
-      items: this.lineItems.map((itm) => ({
+      items: this.lineItems().map((itm) => ({
         item_id: itm.item_id,
         quantity: itm.quantity,
         current_purchase_price: itm.current_purchase_price,
