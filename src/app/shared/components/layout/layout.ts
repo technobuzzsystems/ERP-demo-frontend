@@ -29,7 +29,7 @@ import { ThemeService } from '../../../core/services/theme.service';
 
         <!-- Navigation Menu -->
         <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
-          <a *ngFor="let item of menuItems" 
+          <a *ngFor="let item of filteredMenuItems" 
              [routerLink]="item.path" 
              routerLinkActive="bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
              [routerLinkActiveOptions]="{ exact: item.exact }"
@@ -121,14 +121,29 @@ export class LayoutComponent {
 
   sidebarOpen = signal<boolean>(false);
 
-  menuItems = [
-    { label: 'Dashboard', path: '/dashboard', icon: '📊', iconClass: '', exact: true },
-    { label: 'Inquiries', path: '/inquiries', icon: '📩', iconClass: '', exact: false },
-    { label: 'Job Cards', path: '/job-cards', icon: '📋', iconClass: '', exact: false },
-    { label: 'Customers', path: '/customers', icon: '👥', iconClass: '', exact: false },
-    { label: 'Machines', path: '/machines', icon: '⚙️', iconClass: '', exact: false },
-    { label: 'Profit Analysis', path: '/profit-analysis', icon: '💰', iconClass: '', exact: false },
-  ];
+  get filteredMenuItems() {
+    const userRole = this.auth.currentUser()?.role;
+    const baseItems = [
+      { label: 'Dashboard', path: '/dashboard', icon: '📊', iconClass: '', exact: true },
+      { label: 'Inquiries', path: '/inquiries', icon: '📩', iconClass: '', exact: false },
+      { label: 'Job Cards', path: '/job-cards', icon: '📋', iconClass: '', exact: false },
+      { label: 'Customers', path: '/customers', icon: '👥', iconClass: '', exact: false },
+      { label: 'Machines', path: '/machines', icon: '⚙️', iconClass: '', exact: false },
+      { label: 'Profit Analysis', path: '/profit-analysis', icon: '💰', iconClass: '', exact: false },
+    ];
+
+    if (userRole === 'Admin' || userRole === 'PO Manager') {
+      baseItems.push({ label: 'Purchase Orders', path: '/purchase-orders', icon: '🛒', iconClass: '', exact: false });
+    }
+
+    if (userRole === 'Admin') {
+      baseItems.push({ label: 'Unit Master', path: '/units', icon: '📏', iconClass: '', exact: false });
+      baseItems.push({ label: 'Vendor Master', path: '/vendors', icon: '🏭', iconClass: '', exact: false });
+      baseItems.push({ label: 'Item Master', path: '/items', icon: '📦', iconClass: '', exact: false });
+    }
+
+    return baseItems;
+  }
 
   logout() {
     this.auth.logout();

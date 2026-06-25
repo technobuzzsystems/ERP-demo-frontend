@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import { roleGuard } from './core/guards/role.guard';
 
 export const routes: Routes = [
   {
@@ -47,6 +48,26 @@ export const routes: Routes = [
       {
         path: 'profit-analysis',
         loadComponent: () => import('./pages/profit-analysis/profit-analysis').then(m => m.ProfitAnalysisComponent)
+      },
+      {
+        path: 'units',
+        canActivate: [roleGuard(['Admin'])],
+        loadComponent: () => import('./pages/units/units').then(m => m.UnitsComponent)
+      },
+      {
+        path: 'vendors',
+        canActivate: [roleGuard(['Admin'])],
+        loadComponent: () => import('./pages/vendors/vendors').then(m => m.VendorsComponent)
+      },
+      {
+        path: 'items',
+        canActivate: [roleGuard(['Admin'])],
+        loadComponent: () => import('./pages/items/items').then(m => m.ItemsComponent)
+      },
+      {
+        path: 'purchase-orders',
+        canActivate: [roleGuard(['Admin', 'PO Manager'])],
+        loadComponent: () => import('./pages/purchase-orders/purchase-orders').then(m => m.PurchaseOrdersComponent)
       }
     ]
   },

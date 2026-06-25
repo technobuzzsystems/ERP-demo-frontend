@@ -1,6 +1,7 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
 import { RouterLink } from '@angular/router';
 
 interface DashboardStats {
@@ -29,6 +30,12 @@ interface DashboardStats {
           <div class="mt-5 flex gap-3 flex-wrap">
             <a routerLink="/job-cards" class="px-5 py-2.5 bg-white text-emerald-900 rounded-xl font-bold text-xs shadow-md shadow-black/10 active:scale-[0.98] transition-all">📋 View Job Cards</a>
             <a routerLink="/inquiries" class="px-5 py-2.5 bg-emerald-950/40 text-white border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-900/40 transition-all">📩 Manage Inquiries</a>
+            @if (canAccessProcurement()) {
+              <a routerLink="/purchase-orders" class="px-5 py-2.5 bg-emerald-950/40 text-white border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-900/40 transition-all">🛒 Purchase Orders</a>
+            }
+            @if (isAdmin()) {
+              <a routerLink="/vendors" class="px-5 py-2.5 bg-emerald-950/40 text-white border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-900/40 transition-all">🏭 Vendor Master</a>
+            }
           </div>
         </div>
       </div>
@@ -160,9 +167,18 @@ interface DashboardStats {
 })
 export class DashboardComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
 
   stats = signal<DashboardStats | null>(null);
   machines = signal<any[]>([]);
+
+  isAdmin(): boolean {
+    return this.auth.hasRole(['Admin']);
+  }
+
+  canAccessProcurement(): boolean {
+    return this.auth.hasRole(['Admin', 'PO Manager']);
+  }
 
   ngOnInit() {
     this.loadStats();
