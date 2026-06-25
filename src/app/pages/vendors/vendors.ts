@@ -11,7 +11,7 @@ import { NotificationService } from '../../core/services/notification.service';
   imports: [CommonModule, FormsModule],
   template: `
     <!-- Access Control Guard Block -->
-    <div *ngIf="!isAdmin()" class="min-h-[60vh] flex flex-col items-center justify-center text-center p-8 space-y-4">
+    <div *ngIf="!canView()" class="min-h-[60vh] flex flex-col items-center justify-center text-center p-8 space-y-4">
       <div class="w-20 h-20 rounded-full bg-rose-500/10 flex items-center justify-center text-rose-500 text-3xl shadow-lg border border-rose-500/20">
         🔒
       </div>
@@ -22,7 +22,7 @@ import { NotificationService } from '../../core/services/notification.service';
     </div>
 
     <!-- Main Vendor Master Page -->
-    <div *ngIf="isAdmin()" class="space-y-6">
+    <div *ngIf="canView()" class="space-y-6">
       
       <!-- Top Title and Create Trigger -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -30,7 +30,7 @@ import { NotificationService } from '../../core/services/notification.service';
           <h2 class="text-xl font-bold">Vendor Master</h2>
           <p class="text-xs text-slate-400">Manage supplier accounts, contact information, tax codes, and addresses.</p>
         </div>
-        <button (click)="openCreateModal()" 
+        <button *ngIf="isAdmin()" (click)="openCreateModal()" 
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center gap-2 self-start sm:self-auto transition-all">
           <span>➕</span> Register Vendor
         </button>
@@ -58,7 +58,7 @@ import { NotificationService } from '../../core/services/notification.service';
                 <th class="py-3 px-3">GST Number</th>
                 <th class="py-3 px-3">Location (City/State)</th>
                 <th class="py-3 px-3">Status</th>
-                <th class="py-3 px-3 text-right">Actions</th>
+                <th class="py-3 px-3 text-right" *ngIf="isAdmin()">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -84,7 +84,7 @@ import { NotificationService } from '../../core/services/notification.service';
                     {{ v.status }}
                   </span>
                 </td>
-                <td class="py-4 px-3 text-right space-x-2 whitespace-nowrap">
+                <td class="py-4 px-3 text-right space-x-2 whitespace-nowrap" *ngIf="isAdmin()">
                   <button (click)="openEditModal(v)" class="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white rounded-lg font-semibold transition-all">
                     Edit
                   </button>
@@ -178,6 +178,10 @@ export class VendorsComponent implements OnInit {
   private readonly notification = inject(NotificationService);
 
   isAdmin = signal<boolean>(false);
+
+  canView(): boolean {
+    return this.isAdmin() || this.auth.hasRole(['PO Manager']);
+  }
   vendors = signal<any[]>([]);
   searchQuery = '';
 
@@ -199,7 +203,7 @@ export class VendorsComponent implements OnInit {
 
   ngOnInit() {
     this.isAdmin.set(this.auth.hasRole(['Admin']));
-    if (this.isAdmin()) {
+    if (this.canView()) {
       this.loadVendors();
     }
   }

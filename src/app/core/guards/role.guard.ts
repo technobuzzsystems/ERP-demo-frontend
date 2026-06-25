@@ -16,7 +16,23 @@ export const roleGuard = (allowedRoles: string[]) => {
       return true;
     }
 
-    router.navigate(['/dashboard']);
+    if (auth.hasRole(['PO Manager'])) {
+      router.navigate(['/purchase-orders']);
+    } else {
+      router.navigate(['/dashboard']);
+    }
     return false;
   };
+};
+
+export const homeRedirectGuard = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+
+  if (auth.hasRole(['PO Manager'])) {
+    router.navigate(['/purchase-orders'], { replaceUrl: true });
+  } else {
+    router.navigate(['/dashboard'], { replaceUrl: true });
+  }
+  return false;
 };

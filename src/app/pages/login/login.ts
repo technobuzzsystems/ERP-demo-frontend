@@ -91,7 +91,8 @@ export class LoginComponent {
       next: () => {
         this.loading.set(false);
         this.notification.success('Logged in successfully!');
-        this.router.navigate(['/dashboard']);
+        const destination = this.auth.hasRole(['PO Manager']) ? '/purchase-orders' : '/dashboard';
+        this.router.navigate([destination]);
       },
       error: err => {
         this.loading.set(false);

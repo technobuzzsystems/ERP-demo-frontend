@@ -115,10 +115,10 @@ interface POLineItem {
                   <button (click)="viewPODetails(po.id)" class="px-2.5 py-1.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-500 hover:text-white rounded-lg font-semibold transition-all">
                     View
                   </button>
-                  <button *ngIf="isAdmin()" (click)="openEditModal(po)" class="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white rounded-lg font-semibold transition-all">
+                  <button *ngIf="canManagePO()" (click)="openEditModal(po)" class="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white rounded-lg font-semibold transition-all">
                     Edit
                   </button>
-                  <button *ngIf="isAdmin()" (click)="onDeletePO(po.id)" class="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white rounded-lg font-semibold transition-all">
+                  <button *ngIf="canManagePO()" (click)="onDeletePO(po.id)" class="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white rounded-lg font-semibold transition-all">
                     Delete
                   </button>
                 </td>
@@ -384,7 +384,7 @@ export class PurchaseOrdersComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
 
-  isAdmin = signal<boolean>(false);
+  canManagePO = signal<boolean>(false);
   purchaseOrders = signal<any[]>([]);
   vendorsList = signal<any[]>([]);
   itemsList = signal<any[]>([]);
@@ -417,7 +417,7 @@ export class PurchaseOrdersComponent implements OnInit {
   totalGrandTotal = 0;
 
   ngOnInit() {
-    this.isAdmin.set(this.auth.hasRole(['Admin']));
+    this.canManagePO.set(this.auth.hasRole(['Admin', 'PO Manager']));
     this.loadPOs();
     this.loadDropdownData();
   }

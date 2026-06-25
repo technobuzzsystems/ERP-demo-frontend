@@ -1,8 +1,16 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, computed } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
+
+interface MenuItem {
+  label: string;
+  path: string;
+  icon: string;
+  iconClass: string;
+  exact: boolean;
+}
 
 @Component({
   selector: 'app-layout',
@@ -29,7 +37,7 @@ import { ThemeService } from '../../../core/services/theme.service';
 
         <!-- Navigation Menu -->
         <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
-          <a *ngFor="let item of filteredMenuItems" 
+          <a *ngFor="let item of menuItems()" 
              [routerLink]="item.path" 
              routerLinkActive="bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
              [routerLinkActiveOptions]="{ exact: item.exact }"
@@ -121,9 +129,19 @@ export class LayoutComponent {
 
   sidebarOpen = signal<boolean>(false);
 
-  get filteredMenuItems() {
-    const userRole = this.auth.currentUser()?.role;
-    const baseItems = [
+  menuItems = computed(() => this.buildMenuItems(this.auth.currentUser()?.role));
+
+  private buildMenuItems(role?: string): MenuItem[] {
+    if (role === 'PO Manager') {
+      return [
+        { label: 'Purchase Orders', path: '/purchase-orders', icon: '🛒', iconClass: '', exact: false },
+        { label: 'Unit Master', path: '/units', icon: '📏', iconClass: '', exact: false },
+        { label: 'Vendor Master', path: '/vendors', icon: '🏭', iconClass: '', exact: false },
+        { label: 'Item Master', path: '/items', icon: '📦', iconClass: '', exact: false },
+      ];
+    }
+
+    const items: MenuItem[] = [
       { label: 'Dashboard', path: '/dashboard', icon: '📊', iconClass: '', exact: true },
       { label: 'Inquiries', path: '/inquiries', icon: '📩', iconClass: '', exact: false },
       { label: 'Job Cards', path: '/job-cards', icon: '📋', iconClass: '', exact: false },
@@ -132,17 +150,16 @@ export class LayoutComponent {
       { label: 'Profit Analysis', path: '/profit-analysis', icon: '💰', iconClass: '', exact: false },
     ];
 
-    if (userRole === 'Admin' || userRole === 'PO Manager') {
-      baseItems.push({ label: 'Purchase Orders', path: '/purchase-orders', icon: '🛒', iconClass: '', exact: false });
+    if (role === 'Admin') {
+      items.push(
+        { label: 'Purchase Orders', path: '/purchase-orders', icon: '🛒', iconClass: '', exact: false },
+        { label: 'Unit Master', path: '/units', icon: '📏', iconClass: '', exact: false },
+        { label: 'Vendor Master', path: '/vendors', icon: '🏭', iconClass: '', exact: false },
+        { label: 'Item Master', path: '/items', icon: '📦', iconClass: '', exact: false },
+      );
     }
 
-    if (userRole === 'Admin') {
-      baseItems.push({ label: 'Unit Master', path: '/units', icon: '📏', iconClass: '', exact: false });
-      baseItems.push({ label: 'Vendor Master', path: '/vendors', icon: '🏭', iconClass: '', exact: false });
-      baseItems.push({ label: 'Item Master', path: '/items', icon: '📦', iconClass: '', exact: false });
-    }
-
-    return baseItems;
+    return items;
   }
 
   logout() {
