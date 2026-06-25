@@ -86,7 +86,7 @@ import { ActivatedRoute, Router } from '@angular/router';
                 <label class="text-xs text-slate-400 mr-2">Transition Stage:</label>
                 <select [(ngModel)]="workbenchStatus" class="p-2.5 rounded-lg bg-zinc-950 border border-white/10 text-xs text-slate-300 outline-none">
                   <option value="Pending">Pending</option>
-                  <option value="Cutting">Laser Cutting</option>
+                  <option value="Cutting">Cutting</option>
                   <option value="Bending">Bending</option>
                   <option value="QC">Quality Inspection (QC)</option>
                   <option value="Dispatch">Dispatch stage</option>
@@ -243,7 +243,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
           <!-- Document Title Banner -->
           <div class="text-center font-bold border-x border-b border-black py-2.5 uppercase tracking-widest text-sm bg-slate-100">
-            JOB CARD - LASER CUTTING & BENDING
+            JOB CARD - CUTTING & BENDING
           </div>
 
           <!-- Metadata Grid -->

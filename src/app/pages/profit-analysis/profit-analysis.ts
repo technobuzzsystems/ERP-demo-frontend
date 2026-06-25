@@ -92,7 +92,7 @@ interface ProfitResponse {
 
             <div class="space-y-1.5">
               <div class="flex justify-between font-semibold">
-                <span>Laser Cutting Length Fee:</span>
+                <span>Cutting Length Fee:</span>
                 <span class="text-slate-200">₹{{ data()?.summary?.cost_breakdown?.cutting_cost?.toFixed(2) || '0.00' }}</span>
               </div>
               <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">

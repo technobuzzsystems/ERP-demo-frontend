@@ -146,7 +146,7 @@ import { NotificationService } from '../../core/services/notification.service';
             </h4>
             <div class="space-y-1 text-slate-400">
               <div class="flex justify-between"><span>Material Cost:</span><span class="font-semibold text-slate-200">₹{{ calculations()?.material_cost }}</span></div>
-              <div class="flex justify-between"><span>Laser Cutting Cost:</span><span class="font-semibold text-slate-200">₹{{ calculations()?.cutting_cost }}</span></div>
+              <div class="flex justify-between"><span>Cutting Cost:</span><span class="font-semibold text-slate-200">₹{{ calculations()?.cutting_cost }}</span></div>
               <div class="flex justify-between"><span>Bending Press Cost:</span><span class="font-semibold text-slate-200">₹{{ calculations()?.bending_cost }}</span></div>
               <div class="flex justify-between"><span>Machining & Gas Cost:</span><span class="font-semibold text-slate-200">₹{{ calculations()?.machine_cost }}</span></div>
               <div class="flex justify-between"><span>Overhead Costs:</span><span class="font-semibold text-slate-200">₹{{ calculations()?.overhead_cost }}</span></div>
