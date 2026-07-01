@@ -37,7 +37,17 @@ export class AuthService {
   }
 
   isLoggedIn(): boolean {
-    return this.token() !== null;
+    const currentToken = this.token();
+    if (!currentToken) {
+      return false;
+    }
+
+    if (this.isTokenExpired(currentToken)) {
+      this.logout();
+      return false;
+    }
+
+    return true;
   }
 
   login(credentials: { username: string; password: string }): Observable<LoginResponse> {
@@ -61,5 +71,14 @@ export class AuthService {
   hasRole(allowedRoles: string[]): boolean {
     const user = this.currentUser();
     return user ? allowedRoles.includes(user.role) : false;
+  }
+
+  isTokenExpired(token: string): boolean {
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
+    } catch {
+      return true;
+    }
   }
 }

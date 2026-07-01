@@ -1,15 +1,17 @@
-import { Component, inject, signal, computed } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet, NavigationEnd } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
 
 interface MenuItem {
   label: string;
-  path: string;
+  path?: string;
   icon: string;
   iconClass: string;
-  exact: boolean;
+  exact?: boolean;
+  children?: MenuItem[];
 }
 
 @Component({
@@ -22,7 +24,7 @@ interface MenuItem {
       
       <!-- Glassmorphic Sidebar -->
       <aside [class.translate-x-0]="sidebarOpen()" [class.-translate-x-full]="!sidebarOpen()"
-             class="fixed md:static inset-y-0 left-0 z-50 w-64 glass-panel m-4 rounded-2xl shadow-xl transition-all duration-300 md:translate-x-0 flex flex-col overflow-hidden">
+             class="fixed inset-y-0 left-0 z-50 w-64 max-h-[calc(100vh-2rem)] glass-panel m-4 rounded-2xl shadow-xl transition-all duration-300 md:translate-x-0 flex flex-col overflow-hidden">
         
         <!-- Sidebar Logo -->
         <div class="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
@@ -37,14 +39,48 @@ interface MenuItem {
 
         <!-- Navigation Menu -->
         <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
-          <a *ngFor="let item of menuItems()" 
-             [routerLink]="item.path" 
-             routerLinkActive="bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
-             [routerLinkActiveOptions]="{ exact: item.exact }"
-             class="flex items-center gap-4 px-4 py-3 rounded-xl hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-sm group">
-            <span class="text-lg transition-transform group-hover:scale-110" [ngClass]="item.iconClass">{{ item.icon }}</span>
-            <span>{{ item.label }}</span>
-          </a>
+          <ng-container *ngFor="let item of menuItems()">
+            <!-- Collapsible group -->
+            <div *ngIf="item.children; else flatLink">
+              <button type="button"
+                      (click)="toggleGroup(item.label)"
+                      [class.bg-emerald-600]="isGroupActive(item)"
+                      [class.text-white]="isGroupActive(item)"
+                      [class.shadow-md]="isGroupActive(item)"
+                      [class.shadow-emerald-500/20]="isGroupActive(item)"
+                      class="w-full flex items-center justify-between gap-4 px-4 py-3 rounded-xl hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-sm group">
+                <span class="flex items-center gap-4">
+                  <span class="text-lg transition-transform group-hover:scale-110" [ngClass]="item.iconClass">{{ item.icon }}</span>
+                  <span>{{ item.label }}</span>
+                </span>
+                <span class="text-xs transition-transform duration-200"
+                      [class.rotate-90]="isGroupExpanded(item.label)">›</span>
+              </button>
+              <div *ngIf="isGroupExpanded(item.label)" class="ml-4 mt-1 space-y-1 border-l-2 border-emerald-500/20 pl-2">
+                <a *ngFor="let child of item.children"
+                   [routerLink]="child.path"
+                   (click)="closeMobileSidebar()"
+                   routerLinkActive="bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
+                   [routerLinkActiveOptions]="{ exact: child.exact ?? false }"
+                   class="flex items-center gap-3 px-4 py-2.5 rounded-xl hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-sm group">
+                  <span class="text-base transition-transform group-hover:scale-110" [ngClass]="child.iconClass">{{ child.icon }}</span>
+                  <span>{{ child.label }}</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- Flat link -->
+            <ng-template #flatLink>
+              <a [routerLink]="item.path"
+                 (click)="closeMobileSidebar()"
+                 routerLinkActive="bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
+                 [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+                 class="flex items-center gap-4 px-4 py-3 rounded-xl hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-sm group">
+                <span class="text-lg transition-transform group-hover:scale-110" [ngClass]="item.iconClass">{{ item.icon }}</span>
+                <span>{{ item.label }}</span>
+              </a>
+            </ng-template>
+          </ng-container>
         </nav>
 
         <!-- Sidebar Footer -->
@@ -66,7 +102,7 @@ interface MenuItem {
       </aside>
 
       <!-- Main Workspace Area -->
-      <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden p-4 md:p-6">
+      <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden p-4 md:p-6 md:ml-72">
         
         <!-- Header -->
         <header class="w-full flex items-center justify-between mb-6 glass-panel py-3.5 px-6 rounded-2xl shadow-sm">
@@ -122,23 +158,48 @@ interface MenuItem {
     </div>
   `
 })
-export class LayoutComponent {
+export class LayoutComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
+  private routerSub?: Subscription;
 
   sidebarOpen = signal<boolean>(false);
+  expandedGroups = signal<Set<string>>(new Set());
 
   menuItems = computed(() => this.buildMenuItems(this.auth.currentUser()?.role));
 
-  private buildMenuItems(role?: string): MenuItem[] {
-    if (role === 'PO Manager') {
-      return [
-        { label: 'Purchase Orders', path: '/purchase-orders', icon: '🛒', iconClass: '', exact: false },
+  ngOnInit() {
+    this.autoExpandActiveGroup(this.router.url);
+    this.routerSub = this.router.events
+      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+      .subscribe(event => {
+        this.autoExpandActiveGroup(event.urlAfterRedirects);
+        this.closeMobileSidebar();
+      });
+  }
+
+  ngOnDestroy() {
+    this.routerSub?.unsubscribe();
+  }
+
+  private procurementGroup(): MenuItem {
+    return {
+      label: 'Purchase Orders',
+      icon: '🛒',
+      iconClass: '',
+      children: [
+        { label: 'Purchase Orders', path: '/purchase-orders', icon: '📄', iconClass: '', exact: false },
         { label: 'Unit Master', path: '/units', icon: '📏', iconClass: '', exact: false },
         { label: 'Vendor Master', path: '/vendors', icon: '🏭', iconClass: '', exact: false },
         { label: 'Item Master', path: '/items', icon: '📦', iconClass: '', exact: false },
-      ];
+      ],
+    };
+  }
+
+  private buildMenuItems(role?: string): MenuItem[] {
+    if (role === 'PO Manager') {
+      return [this.procurementGroup()];
     }
 
     const items: MenuItem[] = [
@@ -151,15 +212,43 @@ export class LayoutComponent {
     ];
 
     if (role === 'Admin') {
-      items.push(
-        { label: 'Purchase Orders', path: '/purchase-orders', icon: '🛒', iconClass: '', exact: false },
-        { label: 'Unit Master', path: '/units', icon: '📏', iconClass: '', exact: false },
-        { label: 'Vendor Master', path: '/vendors', icon: '🏭', iconClass: '', exact: false },
-        { label: 'Item Master', path: '/items', icon: '📦', iconClass: '', exact: false },
-      );
+      items.push(this.procurementGroup());
     }
 
     return items;
+  }
+
+  toggleGroup(label: string) {
+    const next = new Set(this.expandedGroups());
+    if (next.has(label)) {
+      next.delete(label);
+    } else {
+      next.add(label);
+    }
+    this.expandedGroups.set(next);
+  }
+
+  isGroupExpanded(label: string): boolean {
+    return this.expandedGroups().has(label);
+  }
+
+  isGroupActive(item: MenuItem): boolean {
+    return item.children?.some(child => child.path && this.router.url.startsWith(child.path)) ?? false;
+  }
+
+  private autoExpandActiveGroup(url: string) {
+    for (const item of this.menuItems()) {
+      if (item.children?.some(child => child.path && url.startsWith(child.path))) {
+        const next = new Set(this.expandedGroups());
+        next.add(item.label);
+        this.expandedGroups.set(next);
+        return;
+      }
+    }
+  }
+
+  closeMobileSidebar() {
+    this.sidebarOpen.set(false);
   }
 
   logout() {
