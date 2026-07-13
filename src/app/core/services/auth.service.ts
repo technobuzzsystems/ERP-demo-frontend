@@ -1,8 +1,12 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { tap, catchError, map } from 'rxjs/operators';
-import { Observable, throwError, BehaviorSubject } from 'rxjs';
+import { tap, catchError } from 'rxjs/operators';
+import { Observable, throwError, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import {
+  isProcurementRole,
+  PROCUREMENT_PERMISSIONS,
+} from '../constants/role.constants';
 
 export interface UserProfile {
   id: number;
@@ -60,24 +64,29 @@ export class AuthService {
         this.currentUser.set(res.user);
         localStorage.setItem('token', res.token);
         localStorage.setItem('user', JSON.stringify(res.user));
-        this.fetchPermissions(res.user.role).subscribe();
+        this.fetchPermissions(res.user).subscribe();
       })
     );
   }
 
-  private fetchPermissions(roleName: string): Observable<any> {
-    // In a real app we might fetch user-specific permissions.
-    // For now, if they are Super Admin or Admin, give them full access
-    if (roleName === 'Super Admin' || roleName === 'Admin') {
+  private fetchPermissions(user: UserProfile): Observable<string[]> {
+    if (user.role === 'Super Admin' || user.role === 'Admin') {
       const allPerms = ['*'];
       this.permissions.set(allPerms);
       localStorage.setItem('permissions', JSON.stringify(allPerms));
-      return new Observable(obs => obs.next(allPerms));
+      return of(allPerms);
     }
-    // We would need a dedicated endpoint to fetch permissions for the current user's role.
-    // Assuming backend returns an array of permission names.
-    // Since we don't have a direct endpoint for user's own permissions yet, we just assume empty or basic for now
-    return new Observable(obs => obs.next([]));
+
+    if (isProcurementRole(user)) {
+      const procurementPerms = [...PROCUREMENT_PERMISSIONS];
+      this.permissions.set(procurementPerms);
+      localStorage.setItem('permissions', JSON.stringify(procurementPerms));
+      return of(procurementPerms);
+    }
+
+    this.permissions.set([]);
+    localStorage.setItem('permissions', JSON.stringify([]));
+    return of([]);
   }
 
   refreshToken(): Observable<any> {
@@ -113,7 +122,21 @@ export class AuthService {
 
   hasRole(allowedRoles: string[]): boolean {
     const user = this.currentUser();
-    return user ? allowedRoles.includes(user.role) : false;
+    if (!user) return false;
+
+    if (allowedRoles.includes(user.role)) {
+      return true;
+    }
+
+    if (allowedRoles.includes('PO Manager') && this.isProcurementUser()) {
+      return true;
+    }
+
+    return false;
+  }
+
+  isProcurementUser(): boolean {
+    return isProcurementRole(this.currentUser());
   }
 
   hasPermission(permissionName: string): boolean {

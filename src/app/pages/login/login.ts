@@ -124,7 +124,7 @@ export class LoginComponent {
       next: () => {
         this.loading.set(false);
         this.notification.success('Logged in successfully!');
-        const destination = this.auth.hasRole(['PO Manager']) ? '/purchase-orders' : '/dashboard';
+        const destination = this.auth.isProcurementUser() ? '/purchase-orders' : '/dashboard';
         this.router.navigate([destination]);
       },
       error: err => {

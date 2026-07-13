@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
+import { isProcurementRole } from '../../../core/constants/role.constants';
 
 interface MenuItem {
   label: string;
@@ -167,7 +168,10 @@ export class LayoutComponent implements OnInit, OnDestroy {
   sidebarOpen = signal<boolean>(false);
   expandedGroups = signal<Set<string>>(new Set());
 
-  menuItems = computed(() => this.buildMenuItems(this.auth.currentUser()?.role));
+  menuItems = computed(() => {
+    const user = this.auth.currentUser();
+    return this.buildMenuItems(user?.role, user?.role_code);
+  });
 
   ngOnInit() {
     this.autoExpandActiveGroup(this.router.url);
@@ -197,8 +201,8 @@ export class LayoutComponent implements OnInit, OnDestroy {
     };
   }
 
-  private buildMenuItems(role?: string): MenuItem[] {
-    if (role === 'PO Manager') {
+  private buildMenuItems(role?: string, roleCode?: string | null): MenuItem[] {
+    if (isProcurementRole({ role, role_code: roleCode })) {
       return [this.procurementGroup()];
     }
 
