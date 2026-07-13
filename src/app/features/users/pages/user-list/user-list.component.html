@@ -1,0 +1,149 @@
+<div class="user-list space-y-6">
+  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div class="space-y-2">
+      <app-page-back-nav label="Back to Dashboard" route="/dashboard" />
+      <app-breadcrumb [items]="breadcrumbs" />
+      <div>
+        <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">User Management</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          Manage system users and assign exactly one role per user.
+        </p>
+      </div>
+    </div>
+
+    <a routerLink="/users/add" class="erp-btn-primary self-start lg:self-auto">
+      <span>➕</span>
+      Add User
+    </a>
+  </div>
+
+  <div class="p-4 md:p-6 rounded-2xl glass-panel shadow-sm space-y-5">
+    <form [formGroup]="filters" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div>
+        <label class="erp-label" for="user-search">Search users</label>
+        <input
+          id="user-search"
+          type="text"
+          class="erp-input"
+          formControlName="search"
+          placeholder="Search name, username, email, code..."
+        />
+      </div>
+
+      <div>
+        <label class="erp-label" for="user-status">Status</label>
+        <select id="user-status" class="erp-select" formControlName="status">
+          <option value="">All Status</option>
+          @for (status of userStatuses; track status) {
+            <option [value]="status">{{ status }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label class="erp-label" for="user-role">Assigned Role</label>
+        <select id="user-role" class="erp-select" formControlName="role_id">
+          <option value="">All Roles</option>
+          @for (role of activeRoles(); track role.id) {
+            <option [value]="role.id">{{ role.name }}</option>
+          }
+        </select>
+      </div>
+    </form>
+
+    @if (loading()) {
+      <div class="space-y-3" aria-label="Loading users">
+        @for (row of [1, 2, 3, 4, 5]; track row) {
+          <div class="skeleton-row"></div>
+        }
+      </div>
+    } @else if (!users().length) {
+      <div class="empty-state">
+        <div class="empty-icon">👤</div>
+        <h3>No users found</h3>
+        <p>Try adjusting your filters or create a new user to get started.</p>
+        <a routerLink="/users/add" class="erp-btn-primary">Create User</a>
+      </div>
+    } @else {
+      <div class="table-wrapper overflow-x-auto">
+        <table
+          mat-table
+          [dataSource]="users()"
+          matSort
+          (matSortChange)="onSortChange($event)"
+          class="w-full user-table"
+        >
+          <ng-container matColumnDef="full_name">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header="full_name">Full Name</th>
+            <td mat-cell *matCellDef="let user">
+              <div class="user-name">{{ user.full_name }}</div>
+              <div class="user-code">{{ user.user_code }}</div>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="username">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header="username">Username</th>
+            <td mat-cell *matCellDef="let user" class="user-username">{{ user.username }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="email">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header="email">Email</th>
+            <td mat-cell *matCellDef="let user" class="user-email">{{ user.email }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="role">
+            <th mat-header-cell *matHeaderCellDef>Assigned Role</th>
+            <td mat-cell *matCellDef="let user">
+              <span class="role-badge">{{ displayUserRole(user) }}</span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Status</th>
+            <td mat-cell *matCellDef="let user">
+              <span class="status-badge" [ngClass]="userStatusClass(user.status)">{{ user.status }}</span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="created_at">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header="created_at">Created</th>
+            <td mat-cell *matCellDef="let user" class="user-date">
+              {{ user.created_at | date: 'mediumDate' }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef class="actions-header">Actions</th>
+            <td mat-cell *matCellDef="let user" class="actions-cell">
+              <div class="action-group">
+                <button type="button" class="action-btn action-view" (click)="viewUser(user)">View</button>
+                <button type="button" class="action-btn action-edit" (click)="editUser(user)">Edit</button>
+                @if (canToggleUserStatus(user)) {
+                  <button type="button" class="action-btn action-toggle" (click)="toggleStatus(user)">
+                    {{ user.status === 'Active' ? 'Deactivate' : 'Activate' }}
+                  </button>
+                }
+                @if (canDeleteUser(user)) {
+                  <button type="button" class="action-btn action-delete" (click)="deleteUser(user)">Delete</button>
+                }
+              </div>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns" class="user-row"></tr>
+        </table>
+      </div>
+
+      <mat-paginator
+        class="user-paginator"
+        [length]="total()"
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="pageSizeOptions"
+        (page)="onPageChange($event)"
+        showFirstLastButtons
+      />
+    }
+  </div>
+</div>

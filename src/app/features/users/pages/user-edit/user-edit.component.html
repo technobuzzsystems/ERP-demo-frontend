@@ -1,0 +1,171 @@
+<div class="user-edit space-y-6">
+  <div class="space-y-2">
+    <app-page-back-nav label="Back to User Management" route="/users" />
+    <app-breadcrumb [items]="breadcrumbs" />
+    <div>
+      <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">Edit User</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        Update user details and change the assigned role.
+      </p>
+    </div>
+  </div>
+
+  <div class="p-4 md:p-6 rounded-2xl glass-panel shadow-sm max-w-2xl">
+    @if (loading()) {
+      <div class="space-y-4" aria-label="Loading user">
+        @for (row of [1, 2, 3, 4, 5]; track row) {
+          <div class="skeleton-row"></div>
+        }
+      </div>
+    } @else {
+      @if (userCode()) {
+        <div class="mb-5 p-3 rounded-xl bg-slate-500/10 border border-slate-500/20 text-sm text-slate-500 dark:text-slate-400">
+          User Code: <span class="font-mono font-bold text-slate-700 dark:text-slate-200">{{ userCode() }}</span>
+        </div>
+      }
+
+      @if (isProtectedAdmin()) {
+        <div class="mb-5 p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-sm">
+          This is the default administrator account. Deactivation is restricted.
+        </div>
+      }
+
+      @if (backendError()) {
+        <div class="mb-5 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 dark:text-rose-400 text-sm">
+          {{ backendError() }}
+        </div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-5">
+        <div>
+          <label class="erp-label" for="edit-full-name">
+            Full Name <span class="text-rose-500">*</span>
+          </label>
+          <input
+            id="edit-full-name"
+            type="text"
+            class="erp-input"
+            formControlName="full_name"
+            [class.border-rose-500]="isInvalid('full_name')"
+          />
+          @if (isInvalid('full_name')) {
+            <p class="field-error">Full name is required (max 150 characters).</p>
+          }
+        </div>
+
+        <div>
+          <label class="erp-label" for="edit-username">
+            Username <span class="text-rose-500">*</span>
+          </label>
+          <input
+            id="edit-username"
+            type="text"
+            class="erp-input"
+            formControlName="username"
+            [class.border-rose-500]="isInvalid('username')"
+          />
+          @if (isInvalid('username')) {
+            <p class="field-error">Enter a valid username (3-50 characters).</p>
+          }
+        </div>
+
+        <div>
+          <label class="erp-label" for="edit-email">
+            Email <span class="text-rose-500">*</span>
+          </label>
+          <input
+            id="edit-email"
+            type="email"
+            class="erp-input"
+            formControlName="email"
+            [class.border-rose-500]="isInvalid('email')"
+          />
+          @if (isInvalid('email')) {
+            <p class="field-error">Enter a valid email address.</p>
+          }
+        </div>
+
+        <div>
+          <label class="erp-label" for="edit-role">
+            Assigned Role <span class="text-rose-500">*</span>
+          </label>
+          <select
+            id="edit-role"
+            class="erp-select"
+            formControlName="role_id"
+            [class.border-rose-500]="isInvalid('role_id')"
+          >
+            @for (role of roleOptions(); track role.id) {
+              <option [value]="role.id">
+                {{ role.name }} ({{ role.role_code }}){{ role.status === 'Inactive' ? ' — Inactive' : '' }}
+              </option>
+            }
+          </select>
+          @if (isInvalid('role_id')) {
+            <p class="field-error">A valid role is required.</p>
+          }
+        </div>
+
+        <div>
+          <label class="erp-label" for="edit-status">
+            Status <span class="text-rose-500">*</span>
+          </label>
+          <select id="edit-status" class="erp-select" formControlName="status" [disabled]="isProtectedAdmin()">
+            @for (status of userStatuses; track status) {
+              <option [value]="status">{{ status }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="password-section">
+          <label class="erp-label" for="edit-password">New Password (optional)</label>
+          <input
+            id="edit-password"
+            type="password"
+            class="erp-input"
+            formControlName="new_password"
+            placeholder="Leave blank to keep current password"
+            [class.border-rose-500]="isInvalid('new_password')"
+          />
+          <p class="field-hint">{{ passwordHint }}</p>
+          @if (isInvalid('new_password')) {
+            <p class="field-error">Password does not meet the security policy.</p>
+          }
+
+          <button
+            type="button"
+            class="erp-btn-secondary mt-3"
+            [disabled]="submitting() || resettingPassword()"
+            (click)="onResetPassword()"
+          >
+            @if (resettingPassword()) {
+              <mat-spinner diameter="18" />
+              Resetting...
+            } @else {
+              Reset Password (Admin)
+            }
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3 pt-2">
+          <button type="submit" class="erp-btn-primary" [disabled]="submitting() || resettingPassword()">
+            @if (submitting()) {
+              <mat-spinner diameter="18" />
+              Saving...
+            } @else {
+              Save Changes
+            }
+          </button>
+          <button
+            type="button"
+            class="erp-btn-secondary"
+            [disabled]="submitting() || resettingPassword()"
+            (click)="onCancel()"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+    }
+  </div>
+</div>

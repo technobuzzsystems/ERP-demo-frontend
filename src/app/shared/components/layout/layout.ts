@@ -211,8 +211,9 @@ export class LayoutComponent implements OnInit, OnDestroy {
       { label: 'Profit Analysis', path: '/profit-analysis', icon: '💰', iconClass: '', exact: false },
     ];
 
-    if (role === 'Admin') {
+    if (role === 'Admin' || role === 'Super Admin') {
       items.push(
+        { label: 'User Management', path: '/users', icon: '👤', iconClass: '', exact: false },
         { label: 'Role Management', path: '/roles', icon: '🛡️', iconClass: '', exact: false },
         this.procurementGroup()
       );

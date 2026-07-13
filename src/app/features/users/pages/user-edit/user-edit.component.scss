@@ -1,0 +1,17 @@
+.user-edit {
+  .skeleton-row {
+    @apply h-10 rounded-xl bg-slate-200/60 dark:bg-slate-800/60 animate-pulse;
+  }
+
+  .field-error {
+    @apply mt-1.5 text-xs text-rose-500 dark:text-rose-400;
+  }
+
+  .field-hint {
+    @apply mt-1.5 text-xs text-slate-500 dark:text-slate-400;
+  }
+
+  .password-section {
+    @apply p-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-zinc-900/30 space-y-1;
+  }
+}
