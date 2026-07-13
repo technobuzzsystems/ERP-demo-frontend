@@ -92,6 +92,18 @@ export const routes: Routes = [
         canActivate: [adminOnly],
         loadComponent: () =>
           import('./features/roles/pages/role-add/role-add.component').then(m => m.RoleAddComponent)
+      },
+      {
+        path: 'roles/edit/:id',
+        canActivate: [adminOnly],
+        loadComponent: () =>
+          import('./features/roles/pages/role-edit/role-edit.component').then(m => m.RoleEditComponent)
+      },
+      {
+        path: 'roles/view/:id',
+        canActivate: [adminOnly],
+        loadComponent: () =>
+          import('./features/roles/pages/role-view/role-view.component').then(m => m.RoleViewComponent)
       }
     ]
   },
