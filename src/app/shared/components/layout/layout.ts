@@ -212,7 +212,10 @@ export class LayoutComponent implements OnInit, OnDestroy {
     ];
 
     if (role === 'Admin') {
-      items.push(this.procurementGroup());
+      items.push(
+        { label: 'Role Management', path: '/roles', icon: '🛡️', iconClass: '', exact: false },
+        this.procurementGroup()
+      );
     }
 
     return items;

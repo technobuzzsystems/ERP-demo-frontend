@@ -1,3 +1,5 @@
+@import '@angular/material/prebuilt-themes/azure-blue.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -88,3 +90,139 @@ body {
     color: #000 !important;
   }
 }
+
+/* ERP form controls — matches dashboard glass theme */
+@layer components {
+  .erp-label {
+    @apply block text-xs font-semibold text-slate-400 mb-2;
+  }
+
+  .erp-input {
+    @apply w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 outline-none
+      focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all placeholder:text-slate-400;
+  }
+
+  .dark .erp-input {
+    @apply bg-zinc-900/80 border-white/10 text-slate-100 placeholder:text-slate-500;
+  }
+
+  .erp-select {
+    @apply w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 outline-none
+      focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all;
+  }
+
+  .dark .erp-select {
+    @apply bg-zinc-900/80 border-white/10 text-slate-100;
+  }
+
+  .erp-textarea {
+    @apply w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 outline-none
+      focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all placeholder:text-slate-400 resize-y min-h-[100px];
+  }
+
+  .dark .erp-textarea {
+    @apply bg-zinc-900/80 border-white/10 text-slate-100 placeholder:text-slate-500;
+  }
+
+  .erp-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500
+      font-bold text-xs text-white shadow-lg shadow-emerald-950/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .erp-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-200 dark:border-white/10
+      hover:bg-slate-100 dark:hover:bg-slate-800/50 font-bold text-xs text-slate-600 dark:text-slate-300 transition-all;
+  }
+
+  .erp-back-link {
+    @apply inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400
+      hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors;
+  }
+}
+
+/* Angular Material — dark mode overrides for ERP dashboard */
+.dark {
+  color-scheme: dark;
+
+  --mat-table-background-color: transparent;
+  --mat-table-row-item-label-text-color: #e2e8f0;
+  --mat-table-row-item-outline-color: rgba(255, 255, 255, 0.08);
+  --mat-table-header-headline-color: #94a3b8;
+  --mat-sort-arrow-color: #94a3b8;
+
+  --mat-paginator-container-text-color: #94a3b8;
+  --mat-paginator-container-background-color: transparent;
+  --mat-paginator-enabled-icon-color: #94a3b8;
+  --mat-paginator-disabled-icon-color: #475569;
+  --mat-paginator-enabled-select-trigger-text-color: #e2e8f0;
+
+  --mdc-outlined-text-field-label-text-color: #94a3b8;
+  --mdc-outlined-text-field-input-text-color: #f1f5f9;
+  --mdc-outlined-text-field-input-text-placeholder-color: #64748b;
+  --mdc-outlined-text-field-outline-color: rgba(255, 255, 255, 0.12);
+  --mdc-outlined-text-field-hover-outline-color: rgba(16, 185, 129, 0.45);
+  --mdc-outlined-text-field-focus-outline-color: #10b981;
+  --mdc-outlined-text-field-focus-label-text-color: #34d399;
+  --mdc-outlined-text-field-caret-color: #34d399;
+
+  --mat-select-enabled-trigger-text-color: #f1f5f9;
+  --mat-select-enabled-arrow-color: #94a3b8;
+  --mat-select-panel-background-color: #1e293b;
+
+  --mdc-icon-button-icon-color: #cbd5e1;
+
+  --mat-menu-container-color: #1e293b;
+  --mat-menu-item-label-text-color: #e2e8f0;
+  --mat-menu-item-icon-color: #94a3b8;
+  --mat-menu-item-hover-state-layer-color: rgba(255, 255, 255, 0.06);
+
+  --mat-dialog-container-color: #1e293b;
+  --mat-dialog-headline-color: #f1f5f9;
+  --mat-dialog-subhead-color: #94a3b8;
+  --mat-dialog-supporting-text-color: #94a3b8;
+}
+
+.dark .mat-mdc-table .mat-mdc-header-cell {
+  color: #94a3b8 !important;
+  font-weight: 600;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dark .mat-mdc-table .mat-mdc-cell {
+  color: #e2e8f0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.dark .mat-mdc-table .mat-mdc-row:hover {
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+
+.dark .mat-mdc-paginator,
+.dark .mat-mdc-paginator .mat-mdc-select-value,
+.dark .mat-mdc-paginator .mat-mdc-select-arrow {
+  color: #94a3b8 !important;
+}
+
+.dark .mat-mdc-select-panel {
+  background: #1e293b !important;
+}
+
+.dark .mat-mdc-option {
+  color: #e2e8f0 !important;
+}
+
+.dark .mat-mdc-option.mdc-list-item--selected:not(.mdc-list-item--disabled) {
+  background: rgba(16, 185, 129, 0.15) !important;
+}
+
+.dark .mat-mdc-dialog-container .mat-mdc-dialog-title {
+  color: #f1f5f9 !important;
+}
+
+.dark .mat-mdc-dialog-container .mat-mdc-dialog-content {
+  color: #94a3b8 !important;
+}
+

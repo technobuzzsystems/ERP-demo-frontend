@@ -5,10 +5,13 @@ import { Observable, throwError, BehaviorSubject } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export interface UserProfile {
-  id: string;
+  id: number;
+  user_code: string;
   username: string;
   email: string;
   role: string;
+  role_id?: number | null;
+  role_code?: string | null;
 }
 
 export interface LoginResponse {

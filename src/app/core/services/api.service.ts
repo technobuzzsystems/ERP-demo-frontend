@@ -43,6 +43,12 @@ export class ApiService {
     }).pipe(catchError(error => this.handleAuthError<T>(error)));
   }
 
+  patch<T>(path: string, body: any = {}): Observable<T> {
+    return this.http.patch<T>(`${this.baseUrl}/${path}`, body, {
+      headers: this.getHeaders()
+    }).pipe(catchError(error => this.handleAuthError<T>(error)));
+  }
+
   delete<T>(path: string): Observable<T> {
     return this.http.delete<T>(`${this.baseUrl}/${path}`, {
       headers: this.getHeaders()

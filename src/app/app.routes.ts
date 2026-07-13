@@ -80,6 +80,18 @@ export const routes: Routes = [
         path: 'purchase-orders',
         canActivate: [permissionGuard('VIEW_PURCHASE_ORDERS')],
         loadComponent: () => import('./pages/purchase-orders/purchase-orders').then(m => m.PurchaseOrdersComponent)
+      },
+      {
+        path: 'roles',
+        canActivate: [adminOnly],
+        loadComponent: () =>
+          import('./features/roles/pages/role-list/role-list.component').then(m => m.RoleListComponent)
+      },
+      {
+        path: 'roles/add',
+        canActivate: [adminOnly],
+        loadComponent: () =>
+          import('./features/roles/pages/role-add/role-add.component').then(m => m.RoleAddComponent)
       }
     ]
   },
