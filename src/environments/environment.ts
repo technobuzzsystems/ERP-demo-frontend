@@ -1,4 +1,5 @@
 export const environment = {
   production: false,
-  apiBaseUrl: 'https://hindustanlaser.technobuzzsystems.com/api'
+  // Use the Angular dev-server proxy to avoid browser CORS issues locally.
+  apiBaseUrl: '/api'
 };

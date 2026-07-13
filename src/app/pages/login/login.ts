@@ -42,7 +42,10 @@ import { NotificationService } from '../../core/services/notification.service';
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Password</label>
+            <div class="flex justify-between items-center mb-1.5">
+              <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Password</label>
+              <button type="button" (click)="forgotPassword()" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">Forgot Password?</button>
+            </div>
             <input type="password" 
                    [(ngModel)]="password" 
                    name="password" 
@@ -99,5 +102,15 @@ export class LoginComponent {
         this.notification.error(err.error?.error || 'Invalid credentials');
       }
     });
+  }
+
+  forgotPassword() {
+    if (!this.username) {
+      this.notification.error('Please enter your username/email first.');
+      return;
+    }
+    // In a real implementation, we'd open a modal or navigate to a forgot-password page
+    // For now, simulating the API call since the backend expects 'email'
+    this.notification.success('Simulated: Password reset link sent to registered email.');
   }
 }

@@ -1,8 +1,9 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard, homeRedirectGuard } from './core/guards/role.guard';
+import { permissionGuard } from './core/guards/permission.guard';
 
-const adminOnly = roleGuard(['Admin']);
+const adminOnly = roleGuard(['Admin', 'Super Admin']);
 
 export const routes: Routes = [
   {
@@ -11,15 +12,15 @@ export const routes: Routes = [
   },
   {
     path: '',
+    pathMatch: 'full',
+    canActivate: [homeRedirectGuard],
+    children: []
+  },
+  {
+    path: '',
     loadComponent: () => import('./shared/components/layout/layout').then(m => m.LayoutComponent),
     canActivate: [authGuard],
     children: [
-      {
-        path: '',
-        pathMatch: 'full',
-        canActivate: [homeRedirectGuard],
-        children: []
-      },
       {
         path: 'dashboard',
         canActivate: [adminOnly],
@@ -62,22 +63,22 @@ export const routes: Routes = [
       },
       {
         path: 'units',
-        canActivate: [roleGuard(['Admin', 'PO Manager'])],
+        canActivate: [permissionGuard('VIEW_UNITS')],
         loadComponent: () => import('./pages/units/units').then(m => m.UnitsComponent)
       },
       {
         path: 'vendors',
-        canActivate: [roleGuard(['Admin', 'PO Manager'])],
+        canActivate: [permissionGuard('VIEW_VENDORS')],
         loadComponent: () => import('./pages/vendors/vendors').then(m => m.VendorsComponent)
       },
       {
         path: 'items',
-        canActivate: [roleGuard(['Admin', 'PO Manager'])],
+        canActivate: [permissionGuard('VIEW_ITEMS')],
         loadComponent: () => import('./pages/items/items').then(m => m.ItemsComponent)
       },
       {
         path: 'purchase-orders',
-        canActivate: [roleGuard(['Admin', 'PO Manager'])],
+        canActivate: [permissionGuard('VIEW_PURCHASE_ORDERS')],
         loadComponent: () => import('./pages/purchase-orders/purchase-orders').then(m => m.PurchaseOrdersComponent)
       }
     ]
