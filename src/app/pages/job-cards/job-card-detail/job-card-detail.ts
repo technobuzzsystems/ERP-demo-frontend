@@ -176,17 +176,17 @@ import { ActivatedRoute, Router } from '@angular/router';
             <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Assign Operators</h3>
             <div class="space-y-3 text-xs">
               <div>
-                <label class="block text-slate-400 mb-1">Machine Operator</label>
+                <label class="block text-slate-400 mb-1">Cutting Operator</label>
                 <select [(ngModel)]="assignMachineOperatorId" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
                   <option value="">Select operator...</option>
-                  <option *ngFor="let operator of operators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
+                  <option *ngFor="let operator of machineOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
                 </select>
               </div>
               <div *ngIf="jobCard()?.bending_required">
                 <label class="block text-slate-400 mb-1">Bending Operator</label>
                 <select [(ngModel)]="assignBendingOperatorId" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
                   <option value="">Select operator...</option>
-                  <option *ngFor="let operator of operators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
+                  <option *ngFor="let operator of bendingOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
                 </select>
               </div>
               <button type="button" (click)="saveAssignment()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white rounded-xl">
@@ -450,7 +450,8 @@ export class JobCardDetailComponent implements OnInit {
 
   jobCard = signal<any | null>(null);
   processes = signal<any[]>([]);
-  operators = signal<any[]>([]);
+  machineOperators = signal<any[]>([]);
+  bendingOperators = signal<any[]>([]);
   activeView = signal<string>('workbench');
 
   assignMachineOperatorId: number | '' = '';
@@ -500,9 +501,14 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   loadOperators(): void {
-    this.api.get<{ operators: any[] }>('job-cards/assignable-operators').subscribe({
-      next: (res) => this.operators.set(res.operators || []),
-      error: () => this.notification.error('Failed to load operators.'),
+    this.api.get<{ operators: any[] }>('job-cards/assignable-operators', { type: 'machine' }).subscribe({
+      next: (res) => this.machineOperators.set(res.operators || []),
+      error: () => this.notification.error('Failed to load cutting operators.'),
+    });
+
+    this.api.get<{ operators: any[] }>('job-cards/assignable-operators', { type: 'bending' }).subscribe({
+      next: (res) => this.bendingOperators.set(res.operators || []),
+      error: () => this.notification.error('Failed to load bending operators.'),
     });
   }
 
