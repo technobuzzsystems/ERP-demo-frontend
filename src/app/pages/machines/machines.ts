@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { extractListItems } from '../../core/utils/api-response.helper';
 
 @Component({
   selector: 'app-machines',
@@ -114,8 +115,8 @@ export class MachinesComponent implements OnInit {
   }
 
   loadMachines() {
-    this.api.get<any[]>('machines').subscribe({
-      next: res => this.machines.set(res),
+    this.api.get<{ machines?: unknown[] } | unknown[]>('machines').subscribe({
+      next: res => this.machines.set(extractListItems(res)),
       error: err => console.error(err)
     });
   }

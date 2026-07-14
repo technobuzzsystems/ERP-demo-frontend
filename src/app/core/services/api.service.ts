@@ -1,7 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Observable, catchError, throwError } from 'rxjs';
-import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { environment } from '../../../environments/environment';
 
@@ -11,7 +10,6 @@ import { environment } from '../../../environments/environment';
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
   private readonly baseUrl = environment.apiBaseUrl;
 
   private getHeaders(): HttpHeaders {
@@ -63,20 +61,6 @@ export class ApiService {
   }
 
   private handleAuthError<T>(error: HttpErrorResponse): Observable<T> {
-    if (this.isSessionExpiredError(error)) {
-      this.auth.logout();
-      this.router.navigate(['/login']);
-    }
-
     return throwError(() => error);
-  }
-
-  private isSessionExpiredError(error: HttpErrorResponse): boolean {
-    if (error.status === 401) {
-      return true;
-    }
-
-    const message = String(error.error?.error || error.message || '').toLowerCase();
-    return error.status === 403 && (message.includes('expired token') || message.includes('invalid token'));
   }
 }

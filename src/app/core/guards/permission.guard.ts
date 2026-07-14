@@ -1,14 +1,8 @@
 import { inject } from '@angular/core';
 import { Router, CanActivateFn, UrlTree } from '@angular/router';
+import { map } from 'rxjs/operators';
 import { AuthService } from '../services/auth.service';
 import { resolveUnauthorizedRedirect } from '../utils/navigation.helper';
-
-function redirectUnauthorized(): UrlTree {
-  const auth = inject(AuthService);
-  const router = inject(Router);
-  auth.clearLocalSession();
-  return router.createUrlTree(['/login']);
-}
 
 function redirectMissingPermission(): UrlTree {
   const auth = inject(AuthService);
@@ -17,7 +11,7 @@ function redirectMissingPermission(): UrlTree {
 }
 
 export const permissionGuard = (requiredPermission: string | string[]): CanActivateFn => {
-  return (): boolean | UrlTree => {
+  return () => {
     const authService = inject(AuthService);
     const router = inject(Router);
 
@@ -25,15 +19,23 @@ export const permissionGuard = (requiredPermission: string | string[]): CanActiv
       return router.createUrlTree(['/login']);
     }
 
-    const codes = Array.isArray(requiredPermission) ? requiredPermission : [requiredPermission];
-    const allowed = codes.some(code => authService.hasPermission(code));
+    return authService.ensurePermissionsLoaded().pipe(
+      map((ready) => {
+        if (!ready) {
+          return router.createUrlTree(['/login']);
+        }
 
-    if (allowed) {
-      return true;
-    }
+        const codes = Array.isArray(requiredPermission) ? requiredPermission : [requiredPermission];
+        const allowed = codes.some(code => authService.hasPermission(code));
 
-    console.warn(`Access denied: missing permission(s) ${codes.join(', ')}`);
-    return redirectMissingPermission();
+        if (allowed) {
+          return true;
+        }
+
+        console.warn(`Access denied: missing permission(s) ${codes.join(', ')}`);
+        return redirectMissingPermission();
+      })
+    );
   };
 };
 
@@ -45,9 +47,17 @@ export const anyPermissionGuard: CanActivateFn = () => {
     return router.createUrlTree(['/login']);
   }
 
-  if (authService.permissions().length > 0) {
-    return true;
-  }
+  return authService.ensurePermissionsLoaded().pipe(
+    map((ready) => {
+      if (!ready) {
+        return router.createUrlTree(['/login']);
+      }
 
-  return redirectUnauthorized();
+      if (authService.permissions().length > 0) {
+        return true;
+      }
+
+      return router.createUrlTree([resolveUnauthorizedRedirect(authService)]);
+    })
+  );
 };

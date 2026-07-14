@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { PROCUREMENT_PERMISSIONS } from '../../core/constants/role.constants';
+import { extractListItems } from '../../core/utils/api-response.helper';
 import { RouterLink } from '@angular/router';
 
 interface DashboardStats {
@@ -111,7 +112,7 @@ interface DashboardStats {
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let rep of stats()?.recentReports" 
+                <tr *ngFor="let rep of stats()?.recentReports ?? []" 
                     class="border-b border-slate-200/50 dark:border-slate-800/30 hover:bg-slate-200/20 dark:hover:bg-slate-800/20 transition-all">
                   <td class="py-4 px-2 font-semibold text-emerald-500">{{ rep.job_num }}</td>
                   <td class="py-4 px-2">
@@ -194,9 +195,12 @@ export class DashboardComponent implements OnInit {
   }
 
   loadMachines() {
-    this.api.get<any[]>('machines').subscribe({
-      next: res => this.machines.set(res),
-      error: err => console.error(err)
+    this.api.get<{ machines?: unknown[] } | unknown[]>('machines').subscribe({
+      next: res => this.machines.set(extractListItems(res)),
+      error: err => {
+        console.error(err);
+        this.machines.set([]);
+      }
     });
   }
 }

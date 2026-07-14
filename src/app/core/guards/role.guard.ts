@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
-import { Router, UrlTree } from '@angular/router';
+import { Router, CanActivateFn, UrlTree } from '@angular/router';
+import { map } from 'rxjs/operators';
 import { AuthService } from '../services/auth.service';
 import { resolveLandingRoute } from '../utils/navigation.helper';
 
@@ -9,7 +10,6 @@ export const roleGuard = (allowedRoles: string[]) => {
     const router = inject(Router);
 
     if (!auth.isLoggedIn() || !auth.currentUser()) {
-      auth.clearLocalSession();
       return router.createUrlTree(['/login']);
     }
 
@@ -23,20 +23,22 @@ export const roleGuard = (allowedRoles: string[]) => {
   };
 };
 
-export const homeRedirectGuard = () => {
+export const homeRedirectGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
   if (!auth.isLoggedIn() || !auth.currentUser()) {
-    auth.clearLocalSession();
     return router.createUrlTree(['/login']);
   }
 
-  const landing = resolveLandingRoute(auth);
-  if (landing) {
-    return router.createUrlTree([landing]);
-  }
+  return auth.ensurePermissionsLoaded().pipe(
+    map((ready) => {
+      if (!ready) {
+        return router.createUrlTree(['/login']);
+      }
 
-  auth.clearLocalSession();
-  return router.createUrlTree(['/login']);
+      const landing = resolveLandingRoute(auth);
+      return router.createUrlTree([landing ?? '/login']);
+    })
+  );
 };

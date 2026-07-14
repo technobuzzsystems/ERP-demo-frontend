@@ -51,8 +51,13 @@ export class AuthService {
         this.currentUser.set(JSON.parse(savedUser));
       }
       if (savedPermissions) {
-        this.permissions.set(JSON.parse(savedPermissions));
-        this.permissionsReady.set(true);
+        const parsed = JSON.parse(savedPermissions);
+        if (Array.isArray(parsed)) {
+          this.permissions.set(parsed);
+          if (parsed.length > 0) {
+            this.permissionsReady.set(true);
+          }
+        }
       }
       if (savedToken && savedUser) {
         this.loadPermissionsFromApi().subscribe();
@@ -83,7 +88,7 @@ export class AuthService {
       return of(false);
     }
 
-    if (this.permissionsReady() || this.permissions().length > 0) {
+    if (this.permissions().length > 0 && this.permissionsReady()) {
       return of(true);
     }
 
