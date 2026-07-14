@@ -48,14 +48,31 @@ export const routes: Routes = [
       {
         path: 'production/pending',
         canActivate: [permissionGuard('production.pending.view')],
-        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
-        data: { stageKey: 'pending' },
+        loadComponent: () => import('./features/cutting-workflow/pages/cutting-workflow/cutting-workflow.component').then(m => m.CuttingWorkflowComponent),
+        data: { cuttingTab: 'pending' },
       },
       {
         path: 'production/cutting',
+        redirectTo: 'production/cutting/in-progress',
+        pathMatch: 'full',
+      },
+      {
+        path: 'production/cutting/in-progress',
         canActivate: [permissionGuard('production.cutting.view')],
-        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
-        data: { stageKey: 'cutting' },
+        loadComponent: () => import('./features/cutting-workflow/pages/cutting-workflow/cutting-workflow.component').then(m => m.CuttingWorkflowComponent),
+        data: { cuttingTab: 'in_progress' },
+      },
+      {
+        path: 'production/cutting/stopped',
+        canActivate: [permissionGuard('production.cutting.view')],
+        loadComponent: () => import('./features/cutting-workflow/pages/cutting-workflow/cutting-workflow.component').then(m => m.CuttingWorkflowComponent),
+        data: { cuttingTab: 'stopped' },
+      },
+      {
+        path: 'production/cutting/completed',
+        canActivate: [permissionGuard('production.cutting.view')],
+        loadComponent: () => import('./features/cutting-workflow/pages/cutting-workflow/cutting-workflow.component').then(m => m.CuttingWorkflowComponent),
+        data: { cuttingTab: 'completed' },
       },
       {
         path: 'production/cutting-qc',

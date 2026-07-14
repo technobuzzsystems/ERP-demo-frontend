@@ -35,7 +35,8 @@ export const PRODUCTION_STAGES: ProductionStageConfig[] = [
     actions: [
       { id: 'view', label: 'View Job', type: 'navigate', navigatePath: '/job-cards', variant: 'secondary' },
       { id: 'assign', label: 'Assign', type: 'navigate', navigatePath: '/job-cards', queryParams: { view: 'workbench' }, variant: 'secondary', permission: 'production.pending.manage' },
-      { id: 'start', label: 'Start Cutting', workflowAction: 'start_cutting', type: 'workflow', variant: 'primary', permission: 'production.pending.manage' },
+      { id: 'start', label: 'Start Job', workflowAction: 'start_cutting', type: 'workflow', variant: 'primary', permission: 'production.cutting.manage' },
+      { id: 'start-manager', label: 'Start Cutting', workflowAction: 'start_cutting', type: 'workflow', variant: 'primary', permission: 'production.pending.manage' },
     ],
   },
   {

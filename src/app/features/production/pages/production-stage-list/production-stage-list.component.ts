@@ -186,6 +186,7 @@ export class ProductionStageListComponent implements OnInit, OnDestroy {
     return stage.actions.filter((action: ProductionStageAction) => {
       if (stage.readOnly && action.type === 'workflow') return false;
       if (action.permission && !this.auth.hasPermission(action.permission)) return false;
+      if (action.workflowAction === 'start_cutting' && job.status !== 'Pending') return false;
       if (action.workflowAction === 'pause_cutting' && (job.status !== 'Cutting' || job.is_paused)) return false;
       if (action.workflowAction === 'resume_cutting' && (job.status !== 'Cutting' || !job.is_paused)) return false;
       if (action.workflowAction === 'start_bending' && !job.bending_required) return false;

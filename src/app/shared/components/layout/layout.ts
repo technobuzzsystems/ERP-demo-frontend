@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
 
 import { PRODUCTION_STAGES } from '../../../features/production/constants/production-stages.config';
+import { CUTTING_PRODUCTION_MENU } from '../../../features/cutting-workflow/constants/cutting-workflow.config';
 
 interface MenuItem {
   label: string;
@@ -240,26 +241,33 @@ export class LayoutComponent implements OnInit, OnDestroy {
   private productionWorkflowGroup(): MenuItem | null {
     const children: MenuItem[] = [];
 
-    if (this.auth.hasPermission('jobcards.view')) {
-      children.push({
-        label: 'All Job Cards',
-        path: '/job-cards',
-        icon: '📋',
-        iconClass: '',
-        exact: false,
-      });
-    }
-
-    children.push(
-      ...PRODUCTION_STAGES.filter(stage => stage.key !== 'completed').map(stage => ({
+    for (const stage of PRODUCTION_STAGES.filter(s => s.key !== 'completed' && s.key !== 'cutting')) {
+      const menuItem = {
         label: stage.title,
         path: stage.routePath,
         icon: stage.icon,
         iconClass: '',
         exact: false,
         permission: stage.viewPermission,
-      })).filter(item => this.canShowMenuItem(item))
-    );
+      };
+
+      if (this.canShowMenuItem(menuItem)) {
+        children.push(menuItem);
+      }
+
+      if (stage.key === 'pending') {
+        children.push(
+          ...CUTTING_PRODUCTION_MENU.map(item => ({
+            label: item.label,
+            path: item.path,
+            icon: item.icon,
+            iconClass: '',
+            exact: false,
+            permission: item.permission,
+          })).filter(item => this.canShowMenuItem(item))
+        );
+      }
+    }
 
     if (!children.length) {
       return null;
@@ -392,7 +400,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   private autoExpandActiveGroup(url: string) {
     for (const item of this.menuItems()) {
-      const isProductionRoute = url.startsWith('/production') || url.startsWith('/job-cards');
+      const isProductionRoute = url.startsWith('/production');
       if (item.label === 'Production Workflow' && isProductionRoute) {
         const next = new Set(this.expandedGroups());
         next.add(item.label);
