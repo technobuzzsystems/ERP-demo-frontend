@@ -1,13 +1,22 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subject, switchMap, debounceTime, takeUntil } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
+
+interface CustomerListResponse {
+  total: number;
+  page: number;
+  limit: number;
+  customers: any[];
+}
 
 @Component({
   selector: 'app-customers',
   standalone: true,
   imports: [CommonModule, FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
       
@@ -86,7 +95,7 @@ import { NotificationService } from '../../core/services/notification.service';
         <div class="max-w-md">
           <input type="text" 
                  [(ngModel)]="searchQuery" 
-                 (ngModelChange)="loadCustomers()"
+                 (ngModelChange)="onSearchChange()"
                  class="w-full px-4 py-3 rounded-xl bg-zinc-900/80 border border-white/10 text-sm outline-none focus:border-emerald-500"
                  placeholder="🔍 Search customers by name, company, or contact...">
         </div>
@@ -128,11 +137,33 @@ import { NotificationService } from '../../core/services/notification.service';
                   </button>
                 </td>
               </tr>
-              <tr *ngIf="!customers().length">
+              <tr *ngIf="!loading() && !customers().length">
                 <td colspan="8" class="text-center py-6 text-slate-400">No customers found.</td>
+              </tr>
+              <tr *ngIf="loading()">
+                <td colspan="8" class="text-center py-6 text-slate-400">Loading customers...</td>
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <div *ngIf="total() > 0" class="flex items-center justify-between pt-2 text-xs text-slate-400">
+          <span>Showing {{ customers().length }} of {{ total() }} customers</span>
+          <div class="flex items-center gap-2">
+            <button type="button"
+                    [disabled]="page() <= 1 || loading()"
+                    (click)="goToPage(page() - 1)"
+                    class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+              Previous
+            </button>
+            <span>Page {{ page() }} / {{ totalPages() }}</span>
+            <button type="button"
+                    [disabled]="page() >= totalPages() || loading()"
+                    (click)="goToPage(page() + 1)"
+                    class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+              Next
+            </button>
+          </div>
         </div>
       </div>
 
@@ -185,14 +216,22 @@ import { NotificationService } from '../../core/services/notification.service';
     </div>
   `
 })
-export class CustomersComponent implements OnInit {
+export class CustomersComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly notification = inject(NotificationService);
+  private readonly destroy$ = new Subject<void>();
+  private readonly search$ = new Subject<void>();
+  private readonly reload$ = new Subject<void>();
 
   customers = signal<any[]>([]);
   selectedCustomerLedger = signal<any | null>(null);
   searchQuery = '';
   showCreateModal = signal<boolean>(false);
+  loading = signal(false);
+  total = signal(0);
+  page = signal(1);
+  limit = signal(10);
+  totalPages = signal(1);
 
   // New customer form variables
   newCompany = '';
@@ -203,18 +242,78 @@ export class CustomersComponent implements OnInit {
   newAddress = '';
 
   ngOnInit() {
+    const fetchCustomers = () => {
+      this.loading.set(true);
+      return this.api.get<CustomerListResponse>('customers', this.buildQueryParams());
+    };
+
+    this.search$
+      .pipe(debounceTime(300), switchMap(fetchCustomers), takeUntil(this.destroy$))
+      .subscribe(this.handleCustomerResponse());
+
+    this.reload$
+      .pipe(switchMap(fetchCustomers), takeUntil(this.destroy$))
+      .subscribe(this.handleCustomerResponse());
+
     this.loadCustomers();
+  }
+
+  ngOnDestroy() {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  private handleCustomerResponse() {
+    return {
+      next: (res: CustomerListResponse) => {
+        this.customers.set(res.customers ?? []);
+        this.total.set(res.total ?? 0);
+        this.page.set(res.page ?? 1);
+        this.limit.set(res.limit ?? 10);
+        this.totalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 10))));
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loading.set(false);
+        this.notification.error('Failed to load customers.');
+      },
+    };
+  }
+
+  buildQueryParams() {
+    const params: Record<string, string | number> = {
+      page: this.page(),
+      limit: this.limit(),
+      sortBy: 'company_name',
+      sortOrder: 'ASC',
+    };
+    if (this.searchQuery.trim()) {
+      params['search'] = this.searchQuery.trim();
+    }
+    return params;
+  }
+
+  onSearchChange() {
+    this.page.set(1);
+    this.search$.next();
+  }
+
+  goToPage(nextPage: number) {
+    if (nextPage < 1 || nextPage > this.totalPages()) return;
+    this.page.set(nextPage);
+    this.reload$.next();
+  }
+
+  loadCustomers(debounced = false) {
+    if (debounced) {
+      this.search$.next();
+      return;
+    }
+    this.reload$.next();
   }
 
   trackCustomer(_index: number, customer: { id: number }): number {
     return customer.id;
-  }
-
-  loadCustomers() {
-    this.api.get<any>('customers', { search: this.searchQuery }).subscribe({
-      next: res => this.customers.set(res.customers),
-      error: err => console.error(err)
-    });
   }
 
   viewLedger(id: number) {

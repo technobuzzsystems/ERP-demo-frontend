@@ -1,14 +1,23 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subject, switchMap, debounceTime, takeUntil } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { RouterLink } from '@angular/router';
+
+interface JobCardListResponse {
+  total: number;
+  page: number;
+  limit: number;
+  jobCards: any[];
+}
 
 @Component({
   selector: 'app-job-cards',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
       
@@ -34,9 +43,17 @@ import { RouterLink } from '@angular/router';
         </button>
       </div>
 
+      <div class="max-w-md">
+        <input type="text"
+               [(ngModel)]="searchQuery"
+               (ngModelChange)="onSearchChange()"
+               placeholder="Search job number, customer, material..."
+               class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-emerald-500/50" />
+      </div>
+
       <!-- Job Cards Grid List -->
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        <div *ngFor="let card of jobCards()" 
+        <div *ngFor="let card of jobCards(); trackBy: trackJobCard" 
              class="p-5 rounded-2xl glass-panel border border-white/5 shadow-sm space-y-4 hover:shadow-lg transition-all relative overflow-hidden">
           
           <!-- Card Content wrapper to make it clickable and open report view -->
@@ -142,8 +159,30 @@ import { RouterLink } from '@angular/router';
 
         </div>
 
-        <div *ngIf="!jobCards().length" class="col-span-full text-center py-8 text-slate-400">
+        <div *ngIf="!loading() && !jobCards().length" class="col-span-full text-center py-8 text-slate-400">
           No Job Cards registered in this category.
+        </div>
+        <div *ngIf="loading()" class="col-span-full text-center py-8 text-slate-400">
+          Loading job cards...
+        </div>
+      </div>
+
+      <div *ngIf="total() > 0" class="flex items-center justify-between pt-2 text-xs text-slate-400">
+        <span>Showing {{ jobCards().length }} of {{ total() }} job cards</span>
+        <div class="flex items-center gap-2">
+          <button type="button"
+                  [disabled]="page() <= 1 || loading()"
+                  (click)="goToPage(page() - 1)"
+                  class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+            Previous
+          </button>
+          <span>Page {{ page() }} / {{ totalPages() }}</span>
+          <button type="button"
+                  [disabled]="page() >= totalPages() || loading()"
+                  (click)="goToPage(page() + 1)"
+                  class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+            Next
+          </button>
         </div>
       </div>
 
@@ -345,9 +384,12 @@ import { RouterLink } from '@angular/router';
     </div>
   `
 })
-export class JobCardsComponent implements OnInit {
+export class JobCardsComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly notification = inject(NotificationService);
+  private readonly destroy$ = new Subject<void>();
+  private readonly search$ = new Subject<void>();
+  private readonly reload$ = new Subject<void>();
 
   jobCards = signal<any[]>([]);
   customers = signal<any[]>([]);
@@ -356,6 +398,12 @@ export class JobCardsComponent implements OnInit {
   showCreateModal = signal<boolean>(false);
   showCreateCustomerModal = signal<boolean>(false);
   activeTab = signal<string>('all');
+  loading = signal(false);
+  total = signal(0);
+  page = signal(1);
+  limit = signal(12);
+  totalPages = signal(1);
+  searchQuery = '';
 
   statusTabs = ['all', 'Pending', 'Cutting', 'Bending', 'QC', 'Dispatch', 'Invoiced', 'Completed'];
 
@@ -393,20 +441,80 @@ export class JobCardsComponent implements OnInit {
   activeDrawingUploadCustomerId: string | null = null;
 
   ngOnInit() {
+    const fetchJobCards = () => {
+      this.loading.set(true);
+      return this.api.get<JobCardListResponse>('job-cards', this.buildQueryParams());
+    };
+
+    this.search$
+      .pipe(debounceTime(300), switchMap(fetchJobCards), takeUntil(this.destroy$))
+      .subscribe(this.handleJobCardResponse());
+
+    this.reload$
+      .pipe(switchMap(fetchJobCards), takeUntil(this.destroy$))
+      .subscribe(this.handleJobCardResponse());
+
     this.loadJobCards();
     this.loadCustomers();
   }
 
+  ngOnDestroy() {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  private handleJobCardResponse() {
+    return {
+      next: (res: JobCardListResponse) => {
+        this.jobCards.set(res.jobCards ?? []);
+        this.total.set(res.total ?? 0);
+        this.page.set(res.page ?? 1);
+        this.limit.set(res.limit ?? 12);
+        this.totalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 12))));
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loading.set(false);
+        this.notification.error('Failed to load job cards.');
+      },
+    };
+  }
+
+  buildQueryParams() {
+    const params: Record<string, string | number> = {
+      page: this.page(),
+      limit: this.limit(),
+    };
+    if (this.activeTab() !== 'all') {
+      params['status'] = this.activeTab();
+    }
+    if (this.searchQuery.trim()) {
+      params['search'] = this.searchQuery.trim();
+    }
+    return params;
+  }
+
+  trackJobCard(_index: number, card: { id: number }): number {
+    return card.id;
+  }
+
+  onSearchChange() {
+    this.page.set(1);
+    this.search$.next();
+  }
+
+  goToPage(nextPage: number) {
+    if (nextPage < 1 || nextPage > this.totalPages()) return;
+    this.page.set(nextPage);
+    this.reload$.next();
+  }
+
   loadJobCards() {
-    const status = this.activeTab() === 'all' ? undefined : this.activeTab();
-    this.api.get<any>('job-cards', { status }).subscribe({
-      next: res => this.jobCards.set(res.jobCards),
-      error: err => console.error(err)
-    });
+    this.reload$.next();
   }
 
   loadCustomers() {
-    this.api.get<any>('customers').subscribe({
+    this.api.get<any>('customers', { page: 1, limit: 100 }).subscribe({
       next: res => this.customers.set(res.customers),
       error: err => console.error(err)
     });
@@ -595,6 +703,7 @@ export class JobCardsComponent implements OnInit {
 
   onTabChange(tab: string) {
     this.activeTab.set(tab);
+    this.page.set(1);
     this.loadJobCards();
   }
 

@@ -30,6 +30,9 @@ interface JobAnalysis {
 interface ProfitResponse {
   summary: ProfitSummary;
   jobs: JobAnalysis[];
+  total: number;
+  page: number;
+  limit: number;
 }
 
 @Component({
@@ -138,7 +141,7 @@ interface ProfitResponse {
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let job of data()?.jobs" class="border-b border-slate-800/40 hover:bg-slate-800/10">
+                <tr *ngFor="let job of jobs()" class="border-b border-slate-800/40 hover:bg-slate-800/10">
                   <td class="py-3 font-semibold text-emerald-500">{{ job.job_number }}</td>
                   <td class="py-3 font-semibold text-slate-300">{{ job.company_name }}</td>
                   <td class="py-3 text-right">₹{{ job.revenue.toFixed(2) }}</td>
@@ -148,11 +151,30 @@ interface ProfitResponse {
                     <span class="text-[10px] text-slate-500 font-medium">({{ job.margin_percentage.toFixed(1) }}%)</span>
                   </td>
                 </tr>
-                <tr *ngIf="!data()?.jobs?.length">
+                <tr *ngIf="!jobs().length">
                   <td colspan="5" class="text-center py-6 text-slate-500">No operations reported.</td>
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <div *ngIf="jobsTotal() > 0" class="flex items-center justify-between pt-2 text-xs text-slate-400">
+            <span>Showing {{ jobs().length }} of {{ jobsTotal() }} jobs</span>
+            <div class="flex items-center gap-2">
+              <button type="button"
+                      [disabled]="jobsPage() <= 1 || loading()"
+                      (click)="goToJobsPage(jobsPage() - 1)"
+                      class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+                Previous
+              </button>
+              <span>Page {{ jobsPage() }} / {{ jobsTotalPages() }}</span>
+              <button type="button"
+                      [disabled]="jobsPage() >= jobsTotalPages() || loading()"
+                      (click)="goToJobsPage(jobsPage() + 1)"
+                      class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+                Next
+              </button>
+            </div>
           </div>
         </div>
 
@@ -165,16 +187,43 @@ export class ProfitAnalysisComponent implements OnInit {
   private readonly api = inject(ApiService);
 
   data = signal<ProfitResponse | null>(null);
+  jobs = signal<JobAnalysis[]>([]);
+  jobsTotal = signal(0);
+  jobsPage = signal(1);
+  jobsLimit = signal(20);
+  jobsTotalPages = signal(1);
+  loading = signal(false);
 
   ngOnInit() {
     this.loadProfitAnalysis();
   }
 
   loadProfitAnalysis() {
-    this.api.get<ProfitResponse>('reports/profit-analysis').subscribe({
-      next: res => this.data.set(res),
-      error: err => console.error(err)
+    this.loading.set(true);
+    this.api.get<ProfitResponse>('reports/profit-analysis', {
+      page: this.jobsPage(),
+      limit: this.jobsLimit(),
+    }).subscribe({
+      next: res => {
+        this.data.set(res);
+        this.jobs.set(res.jobs ?? []);
+        this.jobsTotal.set(res.total ?? 0);
+        this.jobsPage.set(res.page ?? 1);
+        this.jobsLimit.set(res.limit ?? 20);
+        this.jobsTotalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 20))));
+        this.loading.set(false);
+      },
+      error: err => {
+        console.error(err);
+        this.loading.set(false);
+      }
     });
+  }
+
+  goToJobsPage(nextPage: number) {
+    if (nextPage < 1 || nextPage > this.jobsTotalPages()) return;
+    this.jobsPage.set(nextPage);
+    this.loadProfitAnalysis();
   }
 
   calcPct(val?: number): number {
