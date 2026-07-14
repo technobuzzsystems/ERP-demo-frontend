@@ -46,6 +46,59 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/job-cards/job-card-detail/job-card-detail').then(m => m.JobCardDetailComponent)
       },
       {
+        path: 'production/pending',
+        canActivate: [permissionGuard('production.pending.view')],
+        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
+        data: { stageKey: 'pending' },
+      },
+      {
+        path: 'production/cutting',
+        canActivate: [permissionGuard('production.cutting.view')],
+        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
+        data: { stageKey: 'cutting' },
+      },
+      {
+        path: 'production/cutting-qc',
+        canActivate: [permissionGuard('production.cutting_qc.view')],
+        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
+        data: { stageKey: 'cutting-qc' },
+      },
+      {
+        path: 'production/bending',
+        canActivate: [permissionGuard('production.bending.view')],
+        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
+        data: { stageKey: 'bending' },
+      },
+      {
+        path: 'production/bending-qc',
+        canActivate: [permissionGuard('production.bending_qc.view')],
+        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
+        data: { stageKey: 'bending-qc' },
+      },
+      {
+        path: 'production/invoicing',
+        canActivate: [permissionGuard('production.invoicing.view')],
+        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
+        data: { stageKey: 'invoicing' },
+      },
+      {
+        path: 'production/dispatch',
+        canActivate: [permissionGuard('production.dispatch.view')],
+        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
+        data: { stageKey: 'dispatch' },
+      },
+      {
+        path: 'production/completed',
+        canActivate: [permissionGuard('production.completed.view')],
+        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
+        data: { stageKey: 'completed' },
+      },
+      {
+        path: 'production',
+        redirectTo: 'production/pending',
+        pathMatch: 'full',
+      },
+      {
         path: 'production-report/:jobCardId',
         canActivate: [permissionGuard(['production.view', 'production.create'])],
         loadComponent: () => import('./pages/production/production-report/production-report').then(m => m.ProductionReportComponent)

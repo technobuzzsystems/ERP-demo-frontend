@@ -26,21 +26,11 @@ interface JobCardListResponse {
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold">Job Cards Register</h2>
-          <p class="text-xs text-slate-400">Generate shopfloor job cards, assign cutting operators, bending, and print sheets.</p>
+          <p class="text-xs text-slate-400">Create, view, edit, and print job cards. Use Production Workflow for shopfloor execution.</p>
         </div>
         <button *ngIf="canCreateJobCard()" (click)="openCreateModal()"
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg flex items-center gap-2">
           <span>📋</span> Generate Job Card
-        </button>
-      </div>
-
-      <!-- Filters/Tabs -->
-      <div class="flex gap-2 overflow-x-auto pb-2 border-b border-slate-200 dark:border-slate-800 text-xs">
-        <button *ngFor="let tab of statusTabs" 
-                (click)="onTabChange(tab)"
-                [class]="activeTab() === tab ? 'border-b-2 border-emerald-500 text-emerald-500 font-bold' : 'text-slate-400 hover:text-slate-200'"
-                class="px-4 py-2 capitalize transition-all whitespace-nowrap">
-          {{ tab }}
         </button>
       </div>
 
@@ -72,10 +62,12 @@ interface JobCardListResponse {
                     [ngClass]="{
                       'bg-slate-500/10 text-slate-400 border border-slate-500/20': card.status === 'Pending',
                       'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20': card.status === 'Cutting',
+                      'bg-sky-500/10 text-sky-400 border border-sky-500/20': card.status === 'Cutting QC',
                       'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20': card.status === 'Bending',
-                      'bg-amber-500/10 text-amber-400 border border-amber-500/20': card.status === 'QC',
+                      'bg-violet-500/10 text-violet-400 border border-violet-500/20': card.status === 'Bending QC',
+                      'bg-amber-500/10 text-amber-400 border border-amber-500/20': card.status === 'Invoicing',
                       'bg-purple-500/10 text-purple-400 border border-purple-500/20': card.status === 'Dispatch',
-                      'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20': card.status === 'Invoiced' || card.status === 'Completed'
+                      'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20': card.status === 'Completed'
                     }">
                 {{ card.status }}
               </span>
@@ -406,15 +398,12 @@ export class JobCardsComponent implements OnInit, OnDestroy {
 
   showCreateModal = signal<boolean>(false);
   showCreateCustomerModal = signal<boolean>(false);
-  activeTab = signal<string>('all');
   loading = signal(false);
   total = signal(0);
   page = signal(1);
   limit = signal(12);
   totalPages = signal(1);
   searchQuery = '';
-
-  statusTabs = ['all', 'Pending', 'Cutting', 'Bending', 'QC', 'Dispatch', 'Invoiced', 'Completed'];
 
   // Form Fields
   formCustomerId = '';
@@ -511,9 +500,6 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       page: this.page(),
       limit: this.limit(),
     };
-    if (this.activeTab() !== 'all') {
-      params['status'] = this.activeTab();
-    }
     if (this.searchQuery.trim()) {
       params['search'] = this.searchQuery.trim();
     }
@@ -725,12 +711,6 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       },
       error: () => this.notification.error('Drawing uploaded, but failed to refresh drawing list.')
     });
-  }
-
-  onTabChange(tab: string) {
-    this.activeTab.set(tab);
-    this.page.set(1);
-    this.loadJobCards();
   }
 
   onCreateJobCard() {

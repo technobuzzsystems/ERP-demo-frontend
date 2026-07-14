@@ -89,10 +89,11 @@ import { ActivatedRoute, Router } from '@angular/router';
                 <select [(ngModel)]="workbenchStatus" class="p-2.5 rounded-lg bg-zinc-950 border border-white/10 text-xs text-slate-300 outline-none">
                   <option value="Pending">Pending</option>
                   <option value="Cutting">Cutting</option>
+                  <option value="Cutting QC">Cutting QC</option>
                   <option value="Bending">Bending</option>
-                  <option value="QC">Quality Inspection (QC)</option>
-                  <option value="Dispatch">Dispatch stage</option>
-                  <option value="Invoiced">Invoiced</option>
+                  <option value="Bending QC">Bending QC</option>
+                  <option value="Invoicing">Invoicing</option>
+                  <option value="Dispatch">Dispatch</option>
                   <option value="Completed">Completed</option>
                 </select>
               </div>
@@ -103,7 +104,7 @@ import { ActivatedRoute, Router } from '@angular/router';
           </div>
 
           <!-- CNC Nesting Report Upload Panel -->
-          <div *ngIf="jobCard()?.status === 'Cutting'" class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
+          <div *ngIf="jobCard()?.status === 'Cutting' || jobCard()?.status === 'Cutting QC'" class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
             <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3 flex items-center gap-2">
               <span>🤖</span> Register CNC Nesting Production Report
             </h3>
@@ -210,7 +211,7 @@ import { ActivatedRoute, Router } from '@angular/router';
           </div>
 
           <!-- Billing action panel -->
-          <div *ngIf="jobCard()?.status === 'QC' || jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Completed'" 
+          <div *ngIf="jobCard()?.status === 'Invoicing' || jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Completed'" 
                class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
             <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3 flex items-center gap-2">
               <span>🧾</span> Generate Finance Invoice
