@@ -2,6 +2,7 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../../core/services/api.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -170,6 +171,29 @@ import { ActivatedRoute, Router } from '@angular/router';
 
         <!-- Right: Specs Summary and Billing Creation (ColSpan 1) -->
         <div class="space-y-6">
+          <div *ngIf="canAssignOperators()" class="p-6 rounded-2xl glass-panel shadow-sm border border-emerald-500/20 space-y-4">
+            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Assign Operators</h3>
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="block text-slate-400 mb-1">Machine Operator</label>
+                <select [(ngModel)]="assignMachineOperatorId" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                  <option value="">Select operator...</option>
+                  <option *ngFor="let operator of operators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
+                </select>
+              </div>
+              <div *ngIf="jobCard()?.bending_required">
+                <label class="block text-slate-400 mb-1">Bending Operator</label>
+                <select [(ngModel)]="assignBendingOperatorId" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                  <option value="">Select operator...</option>
+                  <option *ngFor="let operator of operators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
+                </select>
+              </div>
+              <button type="button" (click)="saveAssignment()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white rounded-xl">
+                Save Assignment
+              </button>
+            </div>
+          </div>
+
           <div class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
             <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Job Card Specifications</h3>
             
@@ -180,7 +204,8 @@ import { ActivatedRoute, Router } from '@angular/router';
               <div class="flex justify-between border-b border-slate-800/40 pb-2"><span>Material Type:</span><span class="font-semibold text-slate-100">{{ jobCard()?.material_name }}</span></div>
               <div class="flex justify-between border-b border-slate-800/40 pb-2"><span>Thickness:</span><span class="font-semibold text-slate-100">{{ jobCard()?.thickness_mm }} mm</span></div>
               <div class="flex justify-between border-b border-slate-800/40 pb-2"><span>Assist Gas:</span><span class="font-semibold text-slate-100">{{ jobCard()?.gas_type }}</span></div>
-              <div class="flex justify-between border-b border-slate-800/40 pb-2"><span>Bending Operator:</span><span class="font-semibold text-slate-100">{{ jobCard()?.bending_required ? jobCard()?.bending_operator : 'No Bending' }}</span></div>
+              <div class="flex justify-between border-b border-slate-800/40 pb-2"><span>Machine Operator:</span><span class="font-semibold text-slate-100">{{ jobCard()?.machineOperatorUser?.full_name || jobCard()?.machine_operator || 'Unassigned' }}</span></div>
+              <div class="flex justify-between border-b border-slate-800/40 pb-2"><span>Bending Operator:</span><span class="font-semibold text-slate-100">{{ jobCard()?.bending_required ? (jobCard()?.bendingOperatorUser?.full_name || jobCard()?.bending_operator || 'Unassigned') : 'No Bending' }}</span></div>
             </div>
           </div>
 
@@ -419,11 +444,16 @@ export class JobCardDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
 
   jobCard = signal<any | null>(null);
   processes = signal<any[]>([]);
+  operators = signal<any[]>([]);
   activeView = signal<string>('workbench');
+
+  assignMachineOperatorId: number | '' = '';
+  assignBendingOperatorId: number | '' = '';
 
   // Workbench progress variables
   workbenchStatus = 'Pending';
@@ -461,6 +491,18 @@ export class JobCardDetailComponent implements OnInit {
       this.activeView.set(viewParam);
     }
     this.loadJobCard();
+    this.loadOperators();
+  }
+
+  canAssignOperators(): boolean {
+    return this.auth.hasPermission('jobcards.assign');
+  }
+
+  loadOperators(): void {
+    this.api.get<{ operators: any[] }>('job-cards/assignable-operators').subscribe({
+      next: (res) => this.operators.set(res.operators || []),
+      error: () => this.notification.error('Failed to load operators.'),
+    });
   }
 
   loadJobCard() {
@@ -472,7 +514,9 @@ export class JobCardDetailComponent implements OnInit {
         this.jobCard.set(res);
         this.processes.set(res.processes || []);
         this.workbenchStatus = res.status;
-        this.invoiceSubtotal = res.thickness_mm * 1200; // Mock default invoice cost
+        this.invoiceSubtotal = res.thickness_mm * 1200;
+        this.assignMachineOperatorId = res.machine_operator_id || '';
+        this.assignBendingOperatorId = res.bending_operator_id || '';
       },
       error: () => this.notification.error('Failed to load Job Card details.')
     });
@@ -571,6 +615,37 @@ export class JobCardDetailComponent implements OnInit {
 
   printDocument() {
     window.print();
+  }
+
+  saveAssignment() {
+    const job = this.jobCard();
+    if (!job?.id) return;
+
+    if (!this.assignMachineOperatorId) {
+      this.notification.error('Please select a machine operator.');
+      return;
+    }
+
+    if (job.bending_required && !this.assignBendingOperatorId) {
+      this.notification.error('Please select a bending operator.');
+      return;
+    }
+
+    const payload: { machine_operator_id: number; bending_operator_id?: number | null } = {
+      machine_operator_id: Number(this.assignMachineOperatorId),
+    };
+
+    if (job.bending_required) {
+      payload.bending_operator_id = Number(this.assignBendingOperatorId);
+    }
+
+    this.api.put<any>(`job-cards/${job.id}/assign`, payload).subscribe({
+      next: () => {
+        this.notification.success('Operators assigned successfully.');
+        this.loadJobCard();
+      },
+      error: (err) => this.notification.error(err?.error?.error || 'Failed to assign operators.'),
+    });
   }
 
   goBack() {

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject, switchMap, debounceTime, takeUntil } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { RouterLink } from '@angular/router';
 
@@ -27,7 +28,7 @@ interface JobCardListResponse {
           <h2 class="text-xl font-bold">Job Cards Register</h2>
           <p class="text-xs text-slate-400">Generate shopfloor job cards, assign cutting operators, bending, and print sheets.</p>
         </div>
-        <button (click)="showCreateModal.set(true)" 
+        <button *ngIf="canCreateJobCard()" (click)="openCreateModal()"
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg flex items-center gap-2">
           <span>📋</span> Generate Job Card
         </button>
@@ -114,7 +115,7 @@ interface JobCardListResponse {
                 </div>
                 <div class="flex justify-between">
                   <span class="text-slate-400">Machine / Op:</span>
-                  <span class="font-semibold text-slate-200">M/C No. {{ card.machine_no || 'N/A' }} ({{ card.machine_operator || 'N/A' }})</span>
+                  <span class="font-semibold text-slate-200">M/C No. {{ card.machine_no || 'N/A' }} ({{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }})</span>
                 </div>
               </div>
 
@@ -126,7 +127,7 @@ interface JobCardListResponse {
                 </div>
                 <div class="flex justify-between" *ngIf="card.bending_required">
                   <span class="text-slate-400">Bending Op / Dwg:</span>
-                  <span class="font-semibold text-slate-200">{{ card.bending_operator || 'N/A' }} ({{ card.bending_drawing_attached ? 'Attached' : 'No Dwg' }})</span>
+                  <span class="font-semibold text-slate-200">{{ card.bendingOperatorUser?.full_name || card.bending_operator || 'N/A' }} ({{ card.bending_drawing_attached ? 'Attached' : 'No Dwg' }})</span>
                 </div>
               </div>
 
@@ -258,8 +259,11 @@ interface JobCardListResponse {
                 </select>
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Machine Operator Name</label>
-                <input type="text" [(ngModel)]="formOperator" name="formOperator" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-slate-400 mb-1">Machine Operator</label>
+                <select [(ngModel)]="formMachineOperatorId" name="formMachineOperatorId" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                  <option value="">Select operator...</option>
+                  <option *ngFor="let operator of operators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
+                </select>
               </div>
             </div>
 
@@ -272,8 +276,11 @@ interface JobCardListResponse {
                   <label for="formBendingRequired" class="text-slate-300 cursor-pointer">Bending Required</label>
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Bending Operator Name</label>
-                  <input type="text" [(ngModel)]="formBendingOperator" name="formBendingOperator" [disabled]="!formBendingRequired" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none disabled:opacity-50">
+                  <label class="block text-slate-400 mb-1">Bending Operator</label>
+                  <select [(ngModel)]="formBendingOperatorId" name="formBendingOperatorId" [disabled]="!formBendingRequired" [required]="formBendingRequired" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300 disabled:opacity-50">
+                    <option value="">Select operator...</option>
+                    <option *ngFor="let operator of operators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
+                  </select>
                 </div>
                 <div class="flex items-center gap-2 py-2">
                   <input type="checkbox" [(ngModel)]="formBendingDrawingAttached" name="formBendingDrawingAttached" [disabled]="!formBendingRequired" id="formBendingDrawingAttached" class="w-4 h-4 rounded accent-emerald-500 disabled:opacity-50">
@@ -386,6 +393,7 @@ interface JobCardListResponse {
 })
 export class JobCardsComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
   private readonly destroy$ = new Subject<void>();
   private readonly search$ = new Subject<void>();
@@ -394,6 +402,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   jobCards = signal<any[]>([]);
   customers = signal<any[]>([]);
   drawings = signal<any[]>([]);
+  operators = signal<any[]>([]);
 
   showCreateModal = signal<boolean>(false);
   showCreateCustomerModal = signal<boolean>(false);
@@ -415,10 +424,10 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   formThickness = 1.5;
   formGas = 'Nitrogen';
   formMachineNo = 2;
-  formOperator = '';
+  formMachineOperatorId: number | '' = '';
   formBendingRequired = false;
   formBendingDrawingAttached = false;
-  formBendingOperator = '';
+  formBendingOperatorId: number | '' = '';
   formQtyJob = 100;
   formQtyBending = 0;
   formQtyWelding = 0;
@@ -456,6 +465,23 @@ export class JobCardsComponent implements OnInit, OnDestroy {
 
     this.loadJobCards();
     this.loadCustomers();
+    this.loadOperators();
+  }
+
+  canCreateJobCard(): boolean {
+    return this.auth.hasPermission('jobcards.create');
+  }
+
+  openCreateModal(): void {
+    this.loadOperators();
+    this.showCreateModal.set(true);
+  }
+
+  loadOperators(): void {
+    this.api.get<{ operators: any[] }>('job-cards/assignable-operators').subscribe({
+      next: (res) => this.operators.set(res.operators || []),
+      error: () => this.notification.error('Failed to load operators.'),
+    });
   }
 
   ngOnDestroy() {
@@ -713,6 +739,16 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (!this.formMachineOperatorId) {
+      this.notification.error('Please assign a machine operator.');
+      return;
+    }
+
+    if (this.formBendingRequired && !this.formBendingOperatorId) {
+      this.notification.error('Please assign a bending operator.');
+      return;
+    }
+
     const payload = {
       customer_id: this.formCustomerId,
       drawing_id: this.formDrawingId ? Number(this.formDrawingId) : null,
@@ -723,10 +759,10 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       thickness_mm: this.formThickness,
       gas_type: this.formGas,
       machine_no: this.formMachineNo,
-      machine_operator: this.formOperator,
+      machine_operator_id: Number(this.formMachineOperatorId),
       bending_required: this.formBendingRequired,
       bending_drawing_attached: this.formBendingDrawingAttached,
-      bending_operator: this.formBendingOperator,
+      bending_operator_id: this.formBendingRequired ? Number(this.formBendingOperatorId) : null,
       job_qty_req: this.formQtyJob,
       bending_stroke_req: this.formQtyBending,
       welding_qty_req: this.formQtyWelding,
