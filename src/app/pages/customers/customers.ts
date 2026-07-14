@@ -95,6 +95,7 @@ import { NotificationService } from '../../core/services/notification.service';
           <table class="w-full text-left text-xs border-collapse">
             <thead>
               <tr class="text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <th class="py-3 px-3">Code / ID</th>
                 <th class="py-3 px-3">Company / Client Name</th>
                 <th class="py-3 px-3">GST Number</th>
                 <th class="py-3 px-3">Mobile</th>
@@ -105,7 +106,11 @@ import { NotificationService } from '../../core/services/notification.service';
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let c of customers()" class="border-b border-slate-200/50 dark:border-slate-800/30 hover:bg-slate-200/20 dark:hover:bg-slate-800/20 transition-all">
+              <tr *ngFor="let c of customers(); trackBy: trackCustomer" class="border-b border-slate-200/50 dark:border-slate-800/30 hover:bg-slate-200/20 dark:hover:bg-slate-800/20 transition-all">
+                <td class="py-4 px-3 font-mono text-emerald-400">
+                  <div>{{ c.customer_code }}</div>
+                  <div class="text-[10px] text-slate-500">#{{ c.id }}</div>
+                </td>
                 <td class="py-4 px-3">
                   <div class="font-semibold text-slate-200">{{ c.company_name }}</div>
                   <div class="text-[10px] text-slate-400">{{ c.name }}</div>
@@ -124,7 +129,7 @@ import { NotificationService } from '../../core/services/notification.service';
                 </td>
               </tr>
               <tr *ngIf="!customers().length">
-                <td colspan="7" class="text-center py-6 text-slate-400">No customers found.</td>
+                <td colspan="8" class="text-center py-6 text-slate-400">No customers found.</td>
               </tr>
             </tbody>
           </table>
@@ -201,6 +206,10 @@ export class CustomersComponent implements OnInit {
     this.loadCustomers();
   }
 
+  trackCustomer(_index: number, customer: { id: number }): number {
+    return customer.id;
+  }
+
   loadCustomers() {
     this.api.get<any>('customers', { search: this.searchQuery }).subscribe({
       next: res => this.customers.set(res.customers),
@@ -208,7 +217,7 @@ export class CustomersComponent implements OnInit {
     });
   }
 
-  viewLedger(id: string) {
+  viewLedger(id: number) {
     this.api.get<any>(`customers/${id}/ledger`).subscribe({
       next: res => this.selectedCustomerLedger.set(res),
       error: err => this.notification.error('Failed to load ledger details.')

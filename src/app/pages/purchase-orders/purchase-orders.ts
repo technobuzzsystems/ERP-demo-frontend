@@ -6,10 +6,10 @@ import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 
 interface POLineItem {
-  item_id: string;
+  item_id: number;
   item_name?: string;
   item_code?: string;
-  unit_id: string;
+  unit_id: number;
   unit_short?: string;
   quantity: number;
   last_purchase_price: number;
@@ -417,7 +417,7 @@ export class PurchaseOrdersComponent implements OnInit {
   selectedPODetails = signal<any | null>(null);
   showModal = signal<boolean>(false);
   isEditMode = signal<boolean>(false);
-  selectedPOId: string | null = null;
+  selectedPOId: number | null = null;
   poNumber = '';
 
   vendorId = '';
@@ -431,10 +431,10 @@ export class PurchaseOrdersComponent implements OnInit {
   isDropdownOpen = signal<boolean>(false);
 
   newItem = signal<POLineItem>({
-    item_id: '',
+    item_id: 0,
     item_name: '',
     item_code: '',
-    unit_id: '',
+    unit_id: 0,
     unit_short: '',
     quantity: 1,
     last_purchase_price: 0,
@@ -483,7 +483,7 @@ export class PurchaseOrdersComponent implements OnInit {
     });
   }
 
-  viewPODetails(id: string) {
+  viewPODetails(id: number) {
     this.api.get<any>(`purchase-orders/${id}`).subscribe({
       next: (res) => this.selectedPODetails.set(res),
       error: () => this.notification.error('Failed to load PO details.')
@@ -568,10 +568,10 @@ export class PurchaseOrdersComponent implements OnInit {
 
   resetNewItem() {
     this.newItem.set({
-      item_id: '',
+      item_id: 0,
       item_name: '',
       item_code: '',
-      unit_id: '',
+      unit_id: 0,
       unit_short: '',
       quantity: 1,
       last_purchase_price: 0,
@@ -826,7 +826,7 @@ export class PurchaseOrdersComponent implements OnInit {
     });
   }
 
-  onDeletePO(id: string) {
+  onDeletePO(id: number) {
     if (confirm('Delete this purchase order?')) {
       this.api.delete(`purchase-orders/${id}`).subscribe({
         next: () => {

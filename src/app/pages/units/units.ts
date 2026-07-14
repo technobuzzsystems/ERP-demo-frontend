@@ -138,7 +138,7 @@ export class UnitsComponent implements OnInit {
   // Modal State
   showModal = signal<boolean>(false);
   isEditMode = signal<boolean>(false);
-  selectedUnitId: string | null = null;
+  selectedUnitId: number | null = null;
 
   // Form Properties
   unitName = '';
@@ -223,7 +223,7 @@ export class UnitsComponent implements OnInit {
     }
   }
 
-  onDeleteUnit(id: string) {
+  onDeleteUnit(id: number) {
     if (confirm('Are you sure you want to delete this measurement unit?')) {
       this.api.delete<any>(`units/${id}`).subscribe({
         next: () => {

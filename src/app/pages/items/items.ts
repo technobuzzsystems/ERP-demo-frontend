@@ -202,7 +202,7 @@ export class ItemsComponent implements OnInit {
 
   showModal = signal<boolean>(false);
   isEditMode = signal<boolean>(false);
-  selectedItemId: string | null = null;
+  selectedItemId: number | null = null;
 
   itemName = '';
   description = '';
@@ -359,7 +359,7 @@ export class ItemsComponent implements OnInit {
     });
   }
 
-  onDeleteItem(id: string) {
+  onDeleteItem(id: number) {
     if (confirm('Are you sure you want to delete this item?')) {
       this.api.delete(`items/${id}`).subscribe({
         next: () => {

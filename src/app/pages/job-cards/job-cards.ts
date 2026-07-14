@@ -46,7 +46,10 @@ import { RouterLink } from '@angular/router';
             
             <!-- Top badge and sequential JC ID -->
             <div class="flex justify-between items-center">
-              <h4 class="font-bold text-sm text-emerald-500 group-hover:text-emerald-400 transition-colors">{{ card.job_number }}</h4>
+              <div class="flex items-center gap-2">
+                <h4 class="font-bold text-sm text-emerald-500 group-hover:text-emerald-400 transition-colors">{{ card.job_number }}</h4>
+                <span class="text-[10px] text-slate-500 font-mono">#{{ card.id }}</span>
+              </div>
               <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded-lg"
                     [ngClass]="{
                       'bg-slate-500/10 text-slate-400 border border-slate-500/20': card.status === 'Pending',
@@ -172,7 +175,7 @@ import { RouterLink } from '@angular/router';
                 <div class="flex gap-2">
                   <select [(ngModel)]="formDrawingId" name="formDrawingId" class="min-w-0 flex-1 p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
                     <option value="">Choose drawing...</option>
-                    <option *ngFor="let d of drawings()" [value]="d.id">{{ d.filename }} (v{{ d.version }})</option>
+                    <option *ngFor="let d of drawings()" [value]="d.id">{{ d.drawing_code || ('#' + d.id) }} — {{ d.filename }} (v{{ d.version }})</option>
                   </select>
                   <button type="button"
                           (click)="triggerJobCardDrawingUpload()"
@@ -552,10 +555,10 @@ export class JobCardsComponent implements OnInit {
     });
   }
 
-  uploadJobCardDrawing(file: File, inquiryId: string) {
+  uploadJobCardDrawing(file: File, inquiryId: number) {
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('inquiry_id', inquiryId);
+    formData.append('inquiry_id', String(inquiryId));
     formData.append('filename', file.name);
     formData.append('file_type', file.name.split('.').pop()?.toUpperCase() || 'PDF');
     formData.append('version', '1');
@@ -603,7 +606,7 @@ export class JobCardsComponent implements OnInit {
 
     const payload = {
       customer_id: this.formCustomerId,
-      drawing_id: this.formDrawingId || null,
+      drawing_id: this.formDrawingId ? Number(this.formDrawingId) : null,
       programmer_name: this.formProgrammer,
       auto_card_drawing: true,
       with_material: true,

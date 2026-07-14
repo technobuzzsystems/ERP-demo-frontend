@@ -6,7 +6,9 @@ import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
 
 interface InquiryDrawing {
-  id: string;
+  id: number;
+  drawing_code?: string;
+  inquiry_id?: number | null;
   filename: string;
   file_type: string;
   version: number;
@@ -14,7 +16,8 @@ interface InquiryDrawing {
 }
 
 interface InquiryItem {
-  id: string;
+  id: number;
+  inquiry_code: string;
   source: string;
   status: string;
   notes?: string;
@@ -79,6 +82,10 @@ interface InquiryListResponse {
             <!-- Inquiry Header -->
             <div class="flex justify-between items-start border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="text-[10px] font-mono text-emerald-400">{{ inq.inquiry_code }}</span>
+                  <span class="text-[10px] text-slate-500">#{{ inq.id }}</span>
+                </div>
                 <h4 class="font-bold text-sm text-slate-200">{{ inq.customer?.company_name || 'Walk-In Customer' }}</h4>
                 <p class="text-[10px] text-slate-400">Source: {{ inq.source }} | Registered: {{ inq.created_at | date:'medium' }}</p>
               </div>
@@ -103,7 +110,7 @@ interface InquiryListResponse {
                   <div class="flex items-center gap-3">
                     <span class="text-lg">📐</span>
                     <div>
-                      <p class="font-semibold text-slate-300">{{ draw.filename }}</p>
+                      <p class="font-semibold text-slate-300">{{ draw.drawing_code || ('#' + draw.id) }} — {{ draw.filename }}</p>
                       <p class="text-[10px] text-slate-500">Format: {{ draw.file_type }} | Version: v{{ draw.version }}</p>
                     </div>
                   </div>
@@ -324,11 +331,11 @@ export class InquiriesComponent implements OnInit, OnDestroy {
   newInquiryNotes = '';
 
   // Drawing Upload parameters
-  activeUploadInquiryId: string | null = null;
+  activeUploadInquiryId: number | null = null;
 
   // Estimator Form variables
-  activeEstimatorInquiryId = signal<string | null>(null);
-  activeEstimatorDrawingId = signal<string | null>(null);
+  activeEstimatorInquiryId = signal<number | null>(null);
+  activeEstimatorDrawingId = signal<number | null>(null);
   estWeight = 25.5;
   estMaterialRate = 85;
   estCutLength = 12.4;
@@ -385,11 +392,11 @@ export class InquiriesComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  trackInquiry(_index: number, inquiry: InquiryItem): string {
+  trackInquiry(_index: number, inquiry: InquiryItem): number {
     return inquiry.id;
   }
 
-  trackDrawing(_index: number, drawing: InquiryDrawing): string {
+  trackDrawing(_index: number, drawing: InquiryDrawing): number {
     return drawing.id;
   }
 
@@ -500,7 +507,7 @@ export class InquiriesComponent implements OnInit, OnDestroy {
     this.newInquiryNotes = '';
   }
 
-  triggerUpload(inquiryId: string) {
+  triggerUpload(inquiryId: number) {
     this.activeUploadInquiryId = inquiryId;
     const input = document.getElementById('drawingFileInput') as HTMLInputElement;
     if (input) {
@@ -514,7 +521,7 @@ export class InquiriesComponent implements OnInit, OnDestroy {
 
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('inquiry_id', this.activeUploadInquiryId);
+    formData.append('inquiry_id', String(this.activeUploadInquiryId));
     formData.append('filename', file.name);
     formData.append('file_type', file.name.split('.').pop()?.toUpperCase() || 'DXF');
     formData.append('version', '1');
@@ -529,7 +536,7 @@ export class InquiriesComponent implements OnInit, OnDestroy {
     });
   }
 
-  approveDrawing(drawingId: string) {
+  approveDrawing(drawingId: number) {
     this.api.post<any>(`inquiries/drawings/${drawingId}/approve`, {}).subscribe({
       next: () => {
         this.notification.success('Drawing approved for manufacture!');
@@ -539,7 +546,7 @@ export class InquiriesComponent implements OnInit, OnDestroy {
     });
   }
 
-  openEstimator(inquiryId: string, drawingId: string) {
+  openEstimator(inquiryId: number, drawingId: number) {
     this.activeEstimatorInquiryId.set(inquiryId);
     this.activeEstimatorDrawingId.set(drawingId);
     this.calculations.set(null);

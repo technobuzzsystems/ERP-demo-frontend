@@ -21,6 +21,7 @@ import { ActivatedRoute, Router } from '@angular/router';
           <h2 class="text-xl font-bold flex items-center gap-3">
             <span>Job Card Details:</span>
             <span class="text-emerald-500 font-semibold">{{ jobCard()?.job_number }}</span>
+            <span *ngIf="jobCard()?.id" class="text-xs text-slate-500 font-mono">#{{ jobCard()?.id }}</span>
           </h2>
         </div>
 

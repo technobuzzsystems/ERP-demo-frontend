@@ -188,7 +188,7 @@ export class VendorsComponent implements OnInit {
   // Modal State
   showModal = signal<boolean>(false);
   isEditMode = signal<boolean>(false);
-  selectedVendorId: string | null = null;
+  selectedVendorId: number | null = null;
 
   // Form Properties
   vendorName = '';
@@ -301,7 +301,7 @@ export class VendorsComponent implements OnInit {
     }
   }
 
-  onDeleteVendor(id: string) {
+  onDeleteVendor(id: number) {
     if (confirm('Are you sure you want to delete this vendor? This action cannot be undone.')) {
       this.api.delete<any>(`vendors/${id}`).subscribe({
         next: () => {
