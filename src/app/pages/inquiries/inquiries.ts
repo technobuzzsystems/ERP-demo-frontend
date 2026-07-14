@@ -1,14 +1,40 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { switchMap } from 'rxjs';
+import { Subject, switchMap, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
+
+interface InquiryDrawing {
+  id: string;
+  filename: string;
+  file_type: string;
+  version: number;
+  is_approved: boolean;
+}
+
+interface InquiryItem {
+  id: string;
+  source: string;
+  status: string;
+  notes?: string;
+  created_at: string;
+  customer?: { company_name?: string; name?: string };
+  drawings?: InquiryDrawing[];
+}
+
+interface InquiryListResponse {
+  total: number;
+  page: number;
+  limit: number;
+  inquiries: InquiryItem[];
+}
 
 @Component({
   selector: 'app-inquiries',
   standalone: true,
   imports: [CommonModule, FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
       
@@ -24,12 +50,31 @@ import { NotificationService } from '../../core/services/notification.service';
         </button>
       </div>
 
+      <!-- Filters -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <input type="text"
+               [(ngModel)]="searchQuery"
+               (ngModelChange)="onSearchChange($event)"
+               placeholder="Search by company, customer, or notes..."
+               class="flex-1 px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-emerald-500/50" />
+        <select [(ngModel)]="statusFilter"
+                (ngModelChange)="onFilterChange()"
+                class="px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none">
+          <option value="">All Statuses</option>
+          <option value="Received">Received</option>
+          <option value="Estimated">Estimated</option>
+          <option value="Quoted">Quoted</option>
+          <option value="Approved">Approved</option>
+          <option value="Rejected">Rejected</option>
+        </select>
+      </div>
+
       <!-- Main Columns -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
         <!-- Left: Inquiries & Drawings List (ColSpan 2) -->
         <div class="lg:col-span-2 space-y-4">
-          <div *ngFor="let inq of inquiries()" class="p-5 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
+          <div *ngFor="let inq of inquiries(); trackBy: trackInquiry" class="p-5 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
             
             <!-- Inquiry Header -->
             <div class="flex justify-between items-start border-b border-slate-200 dark:border-slate-800 pb-3">
@@ -54,7 +99,7 @@ import { NotificationService } from '../../core/services/notification.service';
             <div class="space-y-2.5">
               <h5 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Drawings & Versions</h5>
               <div class="space-y-2">
-                <div *ngFor="let draw of inq.drawings" class="p-3 bg-zinc-900/40 rounded-xl border border-white/5 flex items-center justify-between text-xs">
+                <div *ngFor="let draw of inq.drawings; trackBy: trackDrawing" class="p-3 bg-zinc-900/40 rounded-xl border border-white/5 flex items-center justify-between text-xs">
                   <div class="flex items-center gap-3">
                     <span class="text-lg">📐</span>
                     <div>
@@ -86,7 +131,28 @@ import { NotificationService } from '../../core/services/notification.service';
             </div>
 
           </div>
-          <p *ngIf="!inquiries().length" class="text-slate-400 text-center py-6">No inquiries received yet.</p>
+          <p *ngIf="!loading() && !inquiries().length" class="text-slate-400 text-center py-6">No inquiries found.</p>
+          <p *ngIf="loading()" class="text-slate-400 text-center py-6">Loading inquiries...</p>
+
+          <!-- Pagination -->
+          <div *ngIf="total() > 0" class="flex items-center justify-between pt-2 text-xs text-slate-400">
+            <span>Showing {{ inquiries().length }} of {{ total() }} inquiries</span>
+            <div class="flex items-center gap-2">
+              <button type="button"
+                      [disabled]="page() <= 1 || loading()"
+                      (click)="goToPage(page() - 1)"
+                      class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+                Previous
+              </button>
+              <span>Page {{ page() }} / {{ totalPages() }}</span>
+              <button type="button"
+                      [disabled]="page() >= totalPages() || loading()"
+                      (click)="goToPage(page() + 1)"
+                      class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+                Next
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- Right: Estimation Calculator Panel -->
@@ -228,12 +294,23 @@ import { NotificationService } from '../../core/services/notification.service';
     </div>
   `
 })
-export class InquiriesComponent implements OnInit {
+export class InquiriesComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly notification = inject(NotificationService);
+  private readonly destroy$ = new Subject<void>();
+  private readonly search$ = new Subject<void>();
+  private readonly reload$ = new Subject<void>();
 
-  inquiries = signal<any[]>([]);
+  inquiries = signal<InquiryItem[]>([]);
   calculations = signal<any | null>(null);
+  loading = signal(false);
+  total = signal(0);
+  page = signal(1);
+  limit = signal(10);
+  totalPages = signal(1);
+
+  searchQuery = '';
+  statusFilter = '';
 
   // Inquiry form variables
   showCreateInquiryModal = signal<boolean>(false);
@@ -262,14 +339,98 @@ export class InquiriesComponent implements OnInit {
   estMargin = 20;
 
   ngOnInit() {
+    const fetchInquiries = () => {
+      this.loading.set(true);
+      return this.api.get<InquiryListResponse>('inquiries', this.buildQueryParams());
+    };
+
+    this.search$
+      .pipe(
+        debounceTime(300),
+        switchMap(fetchInquiries),
+        takeUntil(this.destroy$)
+      )
+      .subscribe(this.handleInquiryResponse());
+
+    this.reload$
+      .pipe(
+        switchMap(fetchInquiries),
+        takeUntil(this.destroy$)
+      )
+      .subscribe(this.handleInquiryResponse());
+
     this.loadInquiries();
   }
 
-  loadInquiries() {
-    this.api.get<any[]>('inquiries').subscribe({
-      next: res => this.inquiries.set(res),
-      error: err => console.error(err)
-    });
+  private handleInquiryResponse() {
+    return {
+      next: (res: InquiryListResponse) => {
+        this.inquiries.set(res.inquiries ?? []);
+        this.total.set(res.total ?? 0);
+        this.page.set(res.page ?? 1);
+        this.limit.set(res.limit ?? 10);
+        this.totalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 10))));
+        this.loading.set(false);
+      },
+      error: (err: unknown) => {
+        console.error(err);
+        this.loading.set(false);
+        this.notification.error('Failed to load inquiries.');
+      },
+    };
+  }
+
+  ngOnDestroy() {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  trackInquiry(_index: number, inquiry: InquiryItem): string {
+    return inquiry.id;
+  }
+
+  trackDrawing(_index: number, drawing: InquiryDrawing): string {
+    return drawing.id;
+  }
+
+  buildQueryParams() {
+    const params: Record<string, string | number> = {
+      page: this.page(),
+      limit: this.limit(),
+      sortBy: 'created_at',
+      sortOrder: 'DESC',
+    };
+    if (this.searchQuery.trim()) {
+      params['search'] = this.searchQuery.trim();
+    }
+    if (this.statusFilter) {
+      params['status'] = this.statusFilter;
+    }
+    return params;
+  }
+
+  loadInquiries(debounced = false) {
+    if (debounced) {
+      this.search$.next();
+      return;
+    }
+    this.reload$.next();
+  }
+
+  onSearchChange(_value: string) {
+    this.page.set(1);
+    this.loadInquiries(true);
+  }
+
+  onFilterChange() {
+    this.page.set(1);
+    this.loadInquiries();
+  }
+
+  goToPage(nextPage: number) {
+    if (nextPage < 1 || nextPage > this.totalPages()) return;
+    this.page.set(nextPage);
+    this.loadInquiries();
   }
 
   onCreateInquiry() {

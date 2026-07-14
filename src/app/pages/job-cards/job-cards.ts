@@ -461,12 +461,20 @@ export class JobCardsComponent implements OnInit {
     this.newAddress = '';
   }
 
+  private extractInquiries(res: any): any[] {
+    return Array.isArray(res) ? res : (res?.inquiries ?? []);
+  }
+
   onCustomerSelect() {
-    // Load drawings for this customer that are approved
-    this.api.get<any[]>('inquiries').subscribe({
+    if (!this.formCustomerId) {
+      this.drawings.set([]);
+      this.formDrawingId = '';
+      return;
+    }
+
+    this.api.get<any>('inquiries', { customer_id: this.formCustomerId, limit: 100 }).subscribe({
       next: res => {
-        // Filter inquiries by selected customer and map out drawings
-        const customerInquiries = res.filter(inq => inq.customer_id === this.formCustomerId);
+        const customerInquiries = this.extractInquiries(res);
         const list: any[] = [];
         customerInquiries.forEach(inq => {
           if (inq.drawings) {
@@ -503,8 +511,9 @@ export class JobCardsComponent implements OnInit {
     const file = event.target.files[0];
     if (!file || !this.activeDrawingUploadCustomerId) return;
 
-    this.api.get<any[]>('inquiries').subscribe({
-      next: inquiries => {
+    this.api.get<any>('inquiries', { customer_id: this.activeDrawingUploadCustomerId, limit: 10 }).subscribe({
+      next: inquiryResponse => {
+        const inquiries = this.extractInquiries(inquiryResponse);
         const existingInquiry = inquiries.find(inq => inq.customer_id === this.activeDrawingUploadCustomerId);
         if (existingInquiry?.id) {
           this.uploadJobCardDrawing(file, existingInquiry.id);
@@ -523,8 +532,9 @@ export class JobCardsComponent implements OnInit {
               return;
             }
 
-            this.api.get<any[]>('inquiries').subscribe({
-              next: refreshedInquiries => {
+            this.api.get<any>('inquiries', { customer_id: this.activeDrawingUploadCustomerId, limit: 10 }).subscribe({
+              next: refreshedResponse => {
+                const refreshedInquiries = this.extractInquiries(refreshedResponse);
                 const createdInquiry = refreshedInquiries.find(inq => inq.customer_id === this.activeDrawingUploadCustomerId);
                 if (!createdInquiry?.id) {
                   this.notification.error('Failed to create inquiry for drawing upload.');
@@ -562,9 +572,11 @@ export class JobCardsComponent implements OnInit {
   }
 
   refreshDrawingsAndSelect(filename: string, drawingId?: string) {
-    this.api.get<any[]>('inquiries').subscribe({
+    if (!this.formCustomerId) return;
+
+    this.api.get<any>('inquiries', { customer_id: this.formCustomerId, limit: 100 }).subscribe({
       next: res => {
-        const customerInquiries = res.filter(inq => inq.customer_id === this.formCustomerId);
+        const customerInquiries = this.extractInquiries(res);
         const list: any[] = [];
         customerInquiries.forEach(inq => {
           if (inq.drawings) {
