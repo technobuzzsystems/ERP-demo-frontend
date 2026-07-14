@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { Router, UrlTree } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { resolveLandingRoute } from '../utils/navigation.helper';
 
 export const roleGuard = (allowedRoles: string[]) => {
   return (): boolean | UrlTree => {
@@ -17,17 +18,8 @@ export const roleGuard = (allowedRoles: string[]) => {
     }
 
     console.warn('Unauthorized access blocked by roleGuard.');
-
-    if (auth.isProcurementUser()) {
-      return router.createUrlTree(['/purchase-orders']);
-    }
-
-    if (auth.hasRole(['Admin', 'Super Admin'])) {
-      return router.createUrlTree(['/dashboard']);
-    }
-
-    auth.clearLocalSession();
-    return router.createUrlTree(['/login']);
+    const landing = resolveLandingRoute(auth);
+    return router.createUrlTree([landing ?? '/login']);
   };
 };
 
@@ -40,12 +32,9 @@ export const homeRedirectGuard = () => {
     return router.createUrlTree(['/login']);
   }
 
-  if (auth.isProcurementUser()) {
-    return router.createUrlTree(['/purchase-orders']);
-  }
-
-  if (auth.hasRole(['Admin', 'Super Admin'])) {
-    return router.createUrlTree(['/dashboard']);
+  const landing = resolveLandingRoute(auth);
+  if (landing) {
+    return router.createUrlTree([landing]);
   }
 
   auth.clearLocalSession();

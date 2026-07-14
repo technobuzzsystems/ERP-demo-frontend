@@ -1,0 +1,103 @@
+<div class="role-permissions space-y-6">
+  <div class="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
+    <div class="space-y-2">
+      <app-page-back-nav [label]="'Back to ' + (roleName() || 'Role')" [route]="'/roles/view/' + roleId()" />
+      <app-breadcrumb [items]="breadcrumbs" />
+      <div>
+        <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">
+          Manage Permissions
+          @if (roleName()) {
+            <span class="text-violet-600 dark:text-violet-400">— {{ roleName() }}</span>
+          }
+        </h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          Assign module permissions for role <span class="font-mono">{{ roleCode() }}</span>.
+          Selected {{ selectedCount() }} of {{ totalCount() }}.
+        </p>
+      </div>
+    </div>
+
+    <div class="toolbar-actions">
+      <button type="button" class="erp-btn-secondary" [disabled]="loading() || saving()" (click)="selectAll()">
+        Select All
+      </button>
+      <button type="button" class="erp-btn-secondary" [disabled]="loading() || saving()" (click)="resetChanges()">
+        Reset
+      </button>
+      <button
+        type="button"
+        class="erp-btn-primary"
+        [disabled]="loading() || saving() || !hasUnsavedChanges()"
+        (click)="saveChanges()"
+      >
+        @if (saving()) {
+          <mat-spinner diameter="18" />
+          Saving...
+        } @else {
+          Save
+        }
+      </button>
+    </div>
+  </div>
+
+  @if (hasUnsavedChanges()) {
+    <div class="unsaved-banner">
+      You have unsaved permission changes. Click Save to apply them.
+    </div>
+  }
+
+  <div class="p-4 md:p-6 rounded-2xl glass-panel shadow-sm space-y-4">
+    @if (loading()) {
+      <div class="flex justify-center py-16">
+        <mat-spinner diameter="40" />
+      </div>
+    } @else if (!moduleGroups().length) {
+      <div class="empty-state">
+        <div class="empty-icon">🔐</div>
+        <h3>No active permissions found</h3>
+        <p>Create permissions in Permission Management before assigning them to roles.</p>
+        <a routerLink="/permissions" class="erp-btn-primary">Open Permission Management</a>
+      </div>
+    } @else {
+      @for (group of moduleGroups(); track group.module) {
+        <section class="module-card">
+          <header class="module-header">
+            <button type="button" class="module-toggle" (click)="toggleModuleExpanded(group.module)">
+              <span class="chevron" [class.expanded]="isModuleExpanded(group.module)">▸</span>
+              <h3>{{ group.module }}</h3>
+              <span class="module-count">{{ group.permissions.length }} permissions</span>
+            </button>
+
+            <label class="module-select-all">
+              <input
+                type="checkbox"
+                [checked]="isModuleFullySelected(group)"
+                [indeterminate]="isModulePartiallySelected(group)"
+                (change)="toggleModule(group, $any($event.target).checked)"
+              />
+              <span>Select All</span>
+            </label>
+          </header>
+
+          @if (isModuleExpanded(group.module)) {
+            <div class="permission-grid">
+              @for (permission of group.permissions; track trackPermissionCode($index, permission)) {
+                <label class="permission-item">
+                  <input
+                    type="checkbox"
+                    [checked]="isSelected(permission.id)"
+                    (change)="togglePermission(permission.id, $any($event.target).checked)"
+                  />
+                  <span class="permission-content">
+                    <span class="permission-name">{{ permission.name }}</span>
+                    <span class="permission-code">{{ permission.permission_code }}</span>
+                  </span>
+                </label>
+              }
+            </div>
+          }
+        </section>
+      }
+    }
+  </div>
+</div>

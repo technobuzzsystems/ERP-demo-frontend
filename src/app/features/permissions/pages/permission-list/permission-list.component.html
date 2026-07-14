@@ -1,0 +1,162 @@
+<div class="permission-list space-y-6">
+  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div class="space-y-2">
+      <app-page-back-nav label="Back to Dashboard" route="/dashboard" />
+      <app-breadcrumb [items]="breadcrumbs" />
+      <div>
+        <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">Permission Management</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          Manage module permissions and access codes used across the ERP.
+        </p>
+      </div>
+    </div>
+
+    @if (canCreate()) {
+      <a routerLink="/permissions/add" class="erp-btn-primary self-start lg:self-auto">
+        <span>➕</span>
+        Add Permission
+      </a>
+    }
+  </div>
+
+  <div class="p-4 md:p-6 rounded-2xl glass-panel shadow-sm space-y-5">
+    <form [formGroup]="filters" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div>
+        <label class="erp-label" for="permission-search">Search</label>
+        <input
+          id="permission-search"
+          type="text"
+          class="erp-input"
+          formControlName="search"
+          placeholder="Search module, name, or code..."
+        />
+      </div>
+
+      <div>
+        <label class="erp-label" for="permission-module">Module</label>
+        <input
+          id="permission-module"
+          type="text"
+          class="erp-input"
+          formControlName="module"
+          placeholder="Filter by module..."
+        />
+      </div>
+
+      <div>
+        <label class="erp-label" for="permission-status">Status</label>
+        <select id="permission-status" class="erp-select" formControlName="status">
+          <option value="">All Status</option>
+          @for (status of permissionStatuses; track status) {
+            <option [value]="status">{{ status }}</option>
+          }
+        </select>
+      </div>
+    </form>
+
+    @if (loading()) {
+      <div class="space-y-3" aria-label="Loading permissions">
+        @for (row of [1, 2, 3, 4, 5]; track row) {
+          <div class="skeleton-row"></div>
+        }
+      </div>
+    } @else if (!permissions().length) {
+      <div class="empty-state">
+        <div class="empty-icon">🔐</div>
+        <h3>No permissions found</h3>
+        <p>Try adjusting your filters or create a new permission.</p>
+        @if (canCreate()) {
+          <a routerLink="/permissions/add" class="erp-btn-primary">Create Permission</a>
+        }
+      </div>
+    } @else {
+      <div class="table-wrapper overflow-x-auto">
+        <table
+          mat-table
+          [dataSource]="permissions()"
+          matSort
+          (matSortChange)="onSortChange($event)"
+          class="w-full permission-table"
+        >
+          <ng-container matColumnDef="module">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header="module">Module</th>
+            <td mat-cell *matCellDef="let permission">
+              <span class="module-name">{{ permission.module }}</span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="name">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header="name">Permission</th>
+            <td mat-cell *matCellDef="let permission">
+              <div class="permission-name">{{ permission.name }}</div>
+              @if (permission.is_system_permission) {
+                <span class="system-badge">System</span>
+              }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="permission_code">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header="permission_code">Code</th>
+            <td mat-cell *matCellDef="let permission">
+              <span class="permission-code">{{ permission.permission_code }}</span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="description">
+            <th mat-header-cell *matHeaderCellDef>Description</th>
+            <td mat-cell *matCellDef="let permission" class="permission-description">
+              {{ permission.description || '—' }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Status</th>
+            <td mat-cell *matCellDef="let permission">
+              <span class="status-badge" [ngClass]="permissionStatusClass(permission.status)">
+                {{ permission.status }}
+              </span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="created_at">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header="created_at">Created</th>
+            <td mat-cell *matCellDef="let permission" class="permission-date">
+              {{ permission.created_at | date: 'mediumDate' }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef class="actions-header">Actions</th>
+            <td mat-cell *matCellDef="let permission" class="actions-cell">
+              <div class="action-group">
+                @if (canEdit()) {
+                  <button type="button" class="action-btn action-edit" (click)="editPermission(permission)">
+                    Edit
+                  </button>
+                }
+                @if (canDelete() && canDeletePermission(permission)) {
+                  <button type="button" class="action-btn action-delete" (click)="deletePermission(permission)">
+                    Delete
+                  </button>
+                }
+              </div>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns" class="permission-row"></tr>
+        </table>
+      </div>
+
+      <mat-paginator
+        class="permission-paginator"
+        [length]="total()"
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="pageSizeOptions"
+        (page)="onPageChange($event)"
+        showFirstLastButtons
+      />
+    }
+  </div>
+</div>

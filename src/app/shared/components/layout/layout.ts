@@ -4,7 +4,6 @@ import { CommonModule } from '@angular/common';
 import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
-import { isProcurementRole } from '../../../core/constants/role.constants';
 
 interface MenuItem {
   label: string;
@@ -12,6 +11,7 @@ interface MenuItem {
   icon: string;
   iconClass: string;
   exact?: boolean;
+  permission?: string | string[];
   children?: MenuItem[];
 }
 
@@ -169,8 +169,8 @@ export class LayoutComponent implements OnInit, OnDestroy {
   expandedGroups = signal<Set<string>>(new Set());
 
   menuItems = computed(() => {
-    const user = this.auth.currentUser();
-    return this.buildMenuItems(user?.role, user?.role_code);
+    this.auth.permissions();
+    return this.buildMenuItems();
   });
 
   ngOnInit() {
@@ -187,43 +187,144 @@ export class LayoutComponent implements OnInit, OnDestroy {
     this.routerSub?.unsubscribe();
   }
 
-  private procurementGroup(): MenuItem {
+  private procurementGroup(): MenuItem | null {
+    const children: MenuItem[] = [
+      {
+        label: 'Purchase Orders',
+        path: '/purchase-orders',
+        icon: '📄',
+        iconClass: '',
+        exact: false,
+        permission: 'purchase_orders.view',
+      },
+      {
+        label: 'Unit Master',
+        path: '/units',
+        icon: '📏',
+        iconClass: '',
+        exact: false,
+        permission: 'units.view',
+      },
+      {
+        label: 'Vendor Master',
+        path: '/vendors',
+        icon: '🏭',
+        iconClass: '',
+        exact: false,
+        permission: 'vendors.view',
+      },
+      {
+        label: 'Item Master',
+        path: '/items',
+        icon: '📦',
+        iconClass: '',
+        exact: false,
+        permission: 'items.view',
+      },
+    ].filter(item => this.canShowMenuItem(item));
+
+    if (!children.length) {
+      return null;
+    }
+
     return {
       label: 'Purchase Orders',
       icon: '🛒',
       iconClass: '',
-      children: [
-        { label: 'Purchase Orders', path: '/purchase-orders', icon: '📄', iconClass: '', exact: false },
-        { label: 'Unit Master', path: '/units', icon: '📏', iconClass: '', exact: false },
-        { label: 'Vendor Master', path: '/vendors', icon: '🏭', iconClass: '', exact: false },
-        { label: 'Item Master', path: '/items', icon: '📦', iconClass: '', exact: false },
-      ],
+      children,
     };
   }
 
-  private buildMenuItems(role?: string, roleCode?: string | null): MenuItem[] {
-    if (isProcurementRole({ role, role_code: roleCode })) {
-      return [this.procurementGroup()];
-    }
-
+  private buildMenuItems(): MenuItem[] {
     const items: MenuItem[] = [
-      { label: 'Dashboard', path: '/dashboard', icon: '📊', iconClass: '', exact: true },
-      { label: 'Inquiries', path: '/inquiries', icon: '📩', iconClass: '', exact: false },
-      { label: 'Job Cards', path: '/job-cards', icon: '📋', iconClass: '', exact: false },
-      { label: 'Customers', path: '/customers', icon: '👥', iconClass: '', exact: false },
-      { label: 'Machines', path: '/machines', icon: '⚙️', iconClass: '', exact: false },
-      { label: 'Profit Analysis', path: '/profit-analysis', icon: '💰', iconClass: '', exact: false },
-    ];
+      {
+        label: 'Dashboard',
+        path: '/dashboard',
+        icon: '📊',
+        iconClass: '',
+        exact: true,
+      },
+      {
+        label: 'Inquiries',
+        path: '/inquiries',
+        icon: '📩',
+        iconClass: '',
+        exact: false,
+        permission: 'inquiries.view',
+      },
+      {
+        label: 'Job Cards',
+        path: '/job-cards',
+        icon: '📋',
+        iconClass: '',
+        exact: false,
+        permission: 'jobcards.view',
+      },
+      {
+        label: 'Customers',
+        path: '/customers',
+        icon: '👥',
+        iconClass: '',
+        exact: false,
+        permission: 'customers.view',
+      },
+      {
+        label: 'Machines',
+        path: '/machines',
+        icon: '⚙️',
+        iconClass: '',
+        exact: false,
+        permission: 'machines.view',
+      },
+      {
+        label: 'Profit Analysis',
+        path: '/profit-analysis',
+        icon: '💰',
+        iconClass: '',
+        exact: false,
+        permission: 'production.view',
+      },
+      {
+        label: 'User Management',
+        path: '/users',
+        icon: '👤',
+        iconClass: '',
+        exact: false,
+        permission: 'users.view',
+      },
+      {
+        label: 'Role Management',
+        path: '/roles',
+        icon: '🛡️',
+        iconClass: '',
+        exact: false,
+        permission: 'roles.view',
+      },
+      {
+        label: 'Permission Management',
+        path: '/permissions',
+        icon: '🔐',
+        iconClass: '',
+        exact: false,
+        permission: 'permissions.view',
+      },
+    ].filter(item => this.canShowMenuItem(item));
 
-    if (role === 'Admin' || role === 'Super Admin') {
-      items.push(
-        { label: 'User Management', path: '/users', icon: '👤', iconClass: '', exact: false },
-        { label: 'Role Management', path: '/roles', icon: '🛡️', iconClass: '', exact: false },
-        this.procurementGroup()
-      );
+    const procurement = this.procurementGroup();
+    if (procurement) {
+      items.push(procurement);
     }
 
     return items;
+  }
+
+  private canShowMenuItem(item: MenuItem): boolean {
+    if (!item.permission) {
+      return this.auth.permissions().length > 0;
+    }
+
+    const codes = Array.isArray(item.permission) ? item.permission : [item.permission];
+    return codes.some(code => this.auth.hasPermission(code));
   }
 
   toggleGroup(label: string) {

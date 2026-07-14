@@ -9,6 +9,7 @@ import { RoleService } from '../../services/role.service';
 import { ROLE_STATUSES } from '../../models/role.model';
 import { RoleStatus } from '../../models/role.interface';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import { BreadcrumbComponent } from '../../../../shared/components/breadcrumb/breadcrumb.component';
 import { PageBackNavComponent } from '../../../../shared/components/page-back-nav/page-back-nav.component';
 import {
@@ -31,6 +32,7 @@ import {
 })
 export class RoleEditComponent implements OnInit {
   private readonly roleService = inject(RoleService);
+  private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
   private readonly route = inject(ActivatedRoute);
@@ -105,6 +107,17 @@ export class RoleEditComponent implements OnInit {
 
   onCancel(): void {
     this.router.navigate(['/roles']);
+  }
+
+  managePermissions(): void {
+    const id = this.roleId();
+    if (id) {
+      this.router.navigate(['/roles', id, 'permissions']);
+    }
+  }
+
+  canManagePermissions(): boolean {
+    return this.auth.hasPermission('roles.manage_permissions');
   }
 
   private loadRole(id: number): void {

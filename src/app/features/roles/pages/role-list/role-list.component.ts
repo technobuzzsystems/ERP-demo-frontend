@@ -20,6 +20,8 @@ import {
   roleStatusClass,
 } from '../../models/role.model';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { AuthService } from '../../../../core/services/auth.service';
+import { HasPermissionDirective } from '../../../../core/directives/has-permission.directive';
 import { BreadcrumbComponent } from '../../../../shared/components/breadcrumb/breadcrumb.component';
 import { PageBackNavComponent } from '../../../../shared/components/page-back-nav/page-back-nav.component';
 import {
@@ -39,12 +41,14 @@ import {
     MatSortModule,
     BreadcrumbComponent,
     PageBackNavComponent,
+    HasPermissionDirective,
   ],
   templateUrl: './role-list.component.html',
   styleUrl: './role-list.component.scss',
 })
 export class RoleListComponent implements OnInit {
   private readonly roleService = inject(RoleService);
+  private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
@@ -144,6 +148,30 @@ export class RoleListComponent implements OnInit {
 
   editRole(role: Role): void {
     this.router.navigate(['/roles/edit', role.id]);
+  }
+
+  managePermissions(role: Role): void {
+    this.router.navigate(['/roles', role.id, 'permissions']);
+  }
+
+  canManagePermissions(): boolean {
+    return this.auth.hasPermission('roles.manage_permissions');
+  }
+
+  canCreateRole(): boolean {
+    return this.auth.hasPermission('roles.create');
+  }
+
+  canEditRole(): boolean {
+    return this.auth.hasPermission('roles.edit');
+  }
+
+  canDeleteRoleRecord(role: Role): boolean {
+    return this.auth.hasPermission('roles.delete') && canDeleteRole(role);
+  }
+
+  canToggleRoleRecord(role: Role): boolean {
+    return this.auth.hasPermission('roles.edit') && canToggleRoleStatus(role);
   }
 
   deleteRole(role: Role): void {

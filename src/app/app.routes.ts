@@ -1,9 +1,8 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
-import { roleGuard, homeRedirectGuard } from './core/guards/role.guard';
-import { permissionGuard } from './core/guards/permission.guard';
-
-const adminOnly = roleGuard(['Admin', 'Super Admin']);
+import { homeRedirectGuard } from './core/guards/role.guard';
+import { anyPermissionGuard, permissionGuard } from './core/guards/permission.guard';
+import { rolePermissionsUnsavedGuard } from './core/guards/unsaved-changes.guard';
 
 export const routes: Routes = [
   {
@@ -23,109 +22,142 @@ export const routes: Routes = [
     children: [
       {
         path: 'dashboard',
-        canActivate: [adminOnly],
+        canActivate: [anyPermissionGuard],
         loadComponent: () => import('./pages/dashboard/dashboard').then(m => m.DashboardComponent)
       },
       {
         path: 'customers',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('customers.view')],
         loadComponent: () => import('./pages/customers/customers').then(m => m.CustomersComponent)
       },
       {
         path: 'inquiries',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('inquiries.view')],
         loadComponent: () => import('./pages/inquiries/inquiries').then(m => m.InquiriesComponent)
       },
       {
         path: 'job-cards',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('jobcards.view')],
         loadComponent: () => import('./pages/job-cards/job-cards').then(m => m.JobCardsComponent)
       },
       {
         path: 'job-cards/:id',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('jobcards.view')],
         loadComponent: () => import('./pages/job-cards/job-card-detail/job-card-detail').then(m => m.JobCardDetailComponent)
       },
       {
         path: 'production-report/:jobCardId',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard(['production.view', 'production.create'])],
         loadComponent: () => import('./pages/production/production-report/production-report').then(m => m.ProductionReportComponent)
       },
       {
         path: 'machines',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('machines.view')],
         loadComponent: () => import('./pages/machines/machines').then(m => m.MachinesComponent)
       },
       {
         path: 'profit-analysis',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('production.view')],
         loadComponent: () => import('./pages/profit-analysis/profit-analysis').then(m => m.ProfitAnalysisComponent)
       },
       {
         path: 'units',
-        canActivate: [permissionGuard('VIEW_UNITS')],
+        canActivate: [permissionGuard('units.view')],
         loadComponent: () => import('./pages/units/units').then(m => m.UnitsComponent)
       },
       {
         path: 'vendors',
-        canActivate: [permissionGuard('VIEW_VENDORS')],
+        canActivate: [permissionGuard('vendors.view')],
         loadComponent: () => import('./pages/vendors/vendors').then(m => m.VendorsComponent)
       },
       {
         path: 'items',
-        canActivate: [permissionGuard('VIEW_ITEMS')],
+        canActivate: [permissionGuard('items.view')],
         loadComponent: () => import('./pages/items/items').then(m => m.ItemsComponent)
       },
       {
         path: 'purchase-orders',
-        canActivate: [permissionGuard('VIEW_PURCHASE_ORDERS')],
+        canActivate: [permissionGuard('purchase_orders.view')],
         loadComponent: () => import('./pages/purchase-orders/purchase-orders').then(m => m.PurchaseOrdersComponent)
       },
       {
+        path: 'permissions',
+        canActivate: [permissionGuard('permissions.view')],
+        loadComponent: () =>
+          import('./features/permissions/pages/permission-list/permission-list.component').then(
+            m => m.PermissionListComponent
+          )
+      },
+      {
+        path: 'permissions/add',
+        canActivate: [permissionGuard('permissions.create')],
+        loadComponent: () =>
+          import('./features/permissions/pages/permission-add/permission-add.component').then(
+            m => m.PermissionAddComponent
+          )
+      },
+      {
+        path: 'permissions/edit/:id',
+        canActivate: [permissionGuard('permissions.edit')],
+        loadComponent: () =>
+          import('./features/permissions/pages/permission-edit/permission-edit.component').then(
+            m => m.PermissionEditComponent
+          )
+      },
+      {
         path: 'roles',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('roles.view')],
         loadComponent: () =>
           import('./features/roles/pages/role-list/role-list.component').then(m => m.RoleListComponent)
       },
       {
         path: 'roles/add',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('roles.create')],
         loadComponent: () =>
           import('./features/roles/pages/role-add/role-add.component').then(m => m.RoleAddComponent)
       },
       {
         path: 'roles/edit/:id',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('roles.edit')],
         loadComponent: () =>
           import('./features/roles/pages/role-edit/role-edit.component').then(m => m.RoleEditComponent)
       },
       {
         path: 'roles/view/:id',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('roles.view')],
         loadComponent: () =>
           import('./features/roles/pages/role-view/role-view.component').then(m => m.RoleViewComponent)
       },
       {
+        path: 'roles/:id/permissions',
+        canActivate: [permissionGuard('roles.manage_permissions')],
+        canDeactivate: [rolePermissionsUnsavedGuard],
+        loadComponent: () =>
+          import('./features/roles/pages/role-permissions/role-permissions.component').then(
+            m => m.RolePermissionsComponent
+          )
+      },
+      {
         path: 'users',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('users.view')],
         loadComponent: () =>
           import('./features/users/pages/user-list/user-list.component').then(m => m.UserListComponent)
       },
       {
         path: 'users/add',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('users.create')],
         loadComponent: () =>
           import('./features/users/pages/user-add/user-add.component').then(m => m.UserAddComponent)
       },
       {
         path: 'users/edit/:id',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('users.edit')],
         loadComponent: () =>
           import('./features/users/pages/user-edit/user-edit.component').then(m => m.UserEditComponent)
       },
       {
         path: 'users/view/:id',
-        canActivate: [adminOnly],
+        canActivate: [permissionGuard('users.view')],
         loadComponent: () =>
           import('./features/users/pages/user-view/user-view.component').then(m => m.UserViewComponent)
       }

@@ -10,9 +10,16 @@
     </div>
 
     @if (role(); as currentRole) {
-      <a [routerLink]="['/roles/edit', currentRole.id]" class="erp-btn-primary self-start lg:self-auto">
-        Edit Role
-      </a>
+      <div class="header-actions">
+        @if (canManagePermissions()) {
+          <a [routerLink]="['/roles', currentRole.id, 'permissions']" class="erp-btn-secondary">
+            Manage Permissions
+          </a>
+        }
+        <a [routerLink]="['/roles/edit', currentRole.id]" class="erp-btn-primary">
+          Edit Role
+        </a>
+      </div>
     }
   </div>
 

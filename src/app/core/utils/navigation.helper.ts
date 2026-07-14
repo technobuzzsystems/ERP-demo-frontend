@@ -1,0 +1,30 @@
+import { AuthService } from '../services/auth.service';
+
+export interface LandingRouteOption {
+  path: string;
+  canAccess: (auth: AuthService) => boolean;
+}
+
+export const LANDING_ROUTE_OPTIONS: LandingRouteOption[] = [
+  { path: '/dashboard', canAccess: (auth) => auth.permissions().length > 0 },
+  { path: '/purchase-orders', canAccess: (auth) => auth.hasPermission('purchase_orders.view') },
+  { path: '/inquiries', canAccess: (auth) => auth.hasPermission('inquiries.view') },
+  { path: '/job-cards', canAccess: (auth) => auth.hasPermission('jobcards.view') },
+  { path: '/customers', canAccess: (auth) => auth.hasPermission('customers.view') },
+  { path: '/users', canAccess: (auth) => auth.hasPermission('users.view') },
+  { path: '/roles', canAccess: (auth) => auth.hasPermission('roles.view') },
+  { path: '/permissions', canAccess: (auth) => auth.hasPermission('permissions.view') },
+];
+
+export function resolveLandingRoute(auth: AuthService): string | null {
+  for (const option of LANDING_ROUTE_OPTIONS) {
+    if (option.canAccess(auth)) {
+      return option.path;
+    }
+  }
+  return null;
+}
+
+export function resolveUnauthorizedRedirect(auth: AuthService): string {
+  return resolveLandingRoute(auth) ?? '/login';
+}

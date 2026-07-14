@@ -2,6 +2,7 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { PROCUREMENT_PERMISSIONS } from '../../core/constants/role.constants';
 import { RouterLink } from '@angular/router';
 
 interface DashboardStats {
@@ -33,7 +34,7 @@ interface DashboardStats {
             @if (canAccessProcurement()) {
               <a routerLink="/purchase-orders" class="px-5 py-2.5 bg-emerald-950/40 text-white border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-900/40 transition-all">🛒 Purchase Orders</a>
             }
-            @if (isAdmin()) {
+            @if (canManageVendors()) {
               <a routerLink="/vendors" class="px-5 py-2.5 bg-emerald-950/40 text-white border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-900/40 transition-all">🏭 Vendor Master</a>
             }
           </div>
@@ -172,12 +173,12 @@ export class DashboardComponent implements OnInit {
   stats = signal<DashboardStats | null>(null);
   machines = signal<any[]>([]);
 
-  isAdmin(): boolean {
-    return this.auth.hasRole(['Admin']);
+  canAccessProcurement(): boolean {
+    return this.auth.hasAnyPermission(...PROCUREMENT_PERMISSIONS);
   }
 
-  canAccessProcurement(): boolean {
-    return this.auth.hasRole(['Admin', 'PO Manager']);
+  canManageVendors(): boolean {
+    return this.auth.hasPermission('vendors.view');
   }
 
   ngOnInit() {

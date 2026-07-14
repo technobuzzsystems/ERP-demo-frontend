@@ -10,19 +10,8 @@ import { NotificationService } from '../../core/services/notification.service';
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <!-- Access Control Guard Block -->
-    <div *ngIf="!canView()" class="min-h-[60vh] flex flex-col items-center justify-center text-center p-8 space-y-4">
-      <div class="w-20 h-20 rounded-full bg-rose-500/10 flex items-center justify-center text-rose-500 text-3xl shadow-lg border border-rose-500/20">
-        🔒
-      </div>
-      <h3 class="text-xl font-bold text-rose-500">Access Denied</h3>
-      <p class="text-sm text-slate-400 max-w-md">
-        You do not have administrative privileges to manage the Unit Master. Please switch to an Administrator account.
-      </p>
-    </div>
-
     <!-- Main Unit Master Page -->
-    <div *ngIf="canView()" class="space-y-6">
+    <div class="space-y-6">
       
       <!-- Top Title and Create Trigger -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -30,7 +19,7 @@ import { NotificationService } from '../../core/services/notification.service';
           <h2 class="text-xl font-bold">Unit Master</h2>
           <p class="text-xs text-slate-400">Manage stock and measurement units (e.g. PCS, KG, BOX, SHEET).</p>
         </div>
-        <button *ngIf="isAdmin()" (click)="openCreateModal()" 
+        <button *ngIf="canCreate()" (click)="openCreateModal()" 
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center gap-2 self-start sm:self-auto transition-all">
           <span>➕</span> Register Unit
         </button>
@@ -53,7 +42,7 @@ import { NotificationService } from '../../core/services/notification.service';
               <tr class="text-slate-400 border-b border-slate-200 dark:border-slate-800">
                 <th class="py-3 px-3">Unit Name</th>
                 <th class="py-3 px-3">Short Code / Symbol</th>
-                <th class="py-3 px-3 text-right" *ngIf="isAdmin()">Actions</th>
+                <th class="py-3 px-3 text-right" *ngIf="canManage()">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -66,11 +55,11 @@ import { NotificationService } from '../../core/services/notification.service';
                     {{ u.short_name }}
                   </span>
                 </td>
-                <td class="py-4 px-3 text-right space-x-2" *ngIf="isAdmin()">
-                  <button (click)="openEditModal(u)" class="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white rounded-lg font-semibold transition-all font-sans">
+                <td class="py-4 px-3 text-right space-x-2" *ngIf="canManage()">
+                  <button *ngIf="canEdit()" (click)="openEditModal(u)" class="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white rounded-lg font-semibold transition-all font-sans">
                     Edit
                   </button>
-                  <button (click)="onDeleteUnit(u.id)" class="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white rounded-lg font-semibold transition-all font-sans">
+                  <button *ngIf="canDelete()" (click)="onDeleteUnit(u.id)" class="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white rounded-lg font-semibold transition-all font-sans">
                     Delete
                   </button>
                 </td>
@@ -127,11 +116,22 @@ export class UnitsComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
 
-  isAdmin = signal<boolean>(false);
-
-  canView(): boolean {
-    return this.isAdmin() || this.auth.hasRole(['PO Manager']);
+  canCreate(): boolean {
+    return this.auth.hasPermission('units.create');
   }
+
+  canEdit(): boolean {
+    return this.auth.hasPermission('units.edit');
+  }
+
+  canDelete(): boolean {
+    return this.auth.hasPermission('units.delete');
+  }
+
+  canManage(): boolean {
+    return this.canEdit() || this.canDelete();
+  }
+
   units = signal<any[]>([]);
   searchQuery = '';
 
@@ -145,10 +145,7 @@ export class UnitsComponent implements OnInit {
   shortName = '';
 
   ngOnInit() {
-    this.isAdmin.set(this.auth.hasRole(['Admin']));
-    if (this.canView()) {
-      this.loadUnits();
-    }
+    this.loadUnits();
   }
 
   loadUnits() {

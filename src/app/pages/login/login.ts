@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { resolveLandingRoute } from '../../core/utils/navigation.helper';
 
 @Component({
   selector: 'app-login',
@@ -124,7 +125,7 @@ export class LoginComponent {
       next: () => {
         this.loading.set(false);
         this.notification.success('Logged in successfully!');
-        const destination = this.auth.isProcurementUser() ? '/purchase-orders' : '/dashboard';
+        const destination = resolveLandingRoute(this.auth) ?? '/dashboard';
         this.router.navigate([destination]);
       },
       error: err => {

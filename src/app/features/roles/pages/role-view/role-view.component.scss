@@ -1,4 +1,8 @@
 .role-view {
+  .header-actions {
+    @apply flex flex-wrap items-center gap-2 self-start lg:self-auto;
+  }
+
   .skeleton-row {
     @apply h-10 rounded-xl bg-slate-200/60 dark:bg-slate-800/60 animate-pulse;
   }

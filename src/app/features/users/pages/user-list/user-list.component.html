@@ -11,7 +11,7 @@
       </div>
     </div>
 
-    <a routerLink="/users/add" class="erp-btn-primary self-start lg:self-auto">
+    <a *hasPermission="'users.create'" routerLink="/users/add" class="erp-btn-primary self-start lg:self-auto">
       <span>➕</span>
       Add User
     </a>
@@ -62,7 +62,7 @@
         <div class="empty-icon">👤</div>
         <h3>No users found</h3>
         <p>Try adjusting your filters or create a new user to get started.</p>
-        <a routerLink="/users/add" class="erp-btn-primary">Create User</a>
+        <a *hasPermission="'users.create'" routerLink="/users/add" class="erp-btn-primary">Create User</a>
       </div>
     } @else {
       <div class="table-wrapper overflow-x-auto">
@@ -117,13 +117,15 @@
             <td mat-cell *matCellDef="let user" class="actions-cell">
               <div class="action-group">
                 <button type="button" class="action-btn action-view" (click)="viewUser(user)">View</button>
-                <button type="button" class="action-btn action-edit" (click)="editUser(user)">Edit</button>
-                @if (canToggleUserStatus(user)) {
+                @if (canEditUser()) {
+                  <button type="button" class="action-btn action-edit" (click)="editUser(user)">Edit</button>
+                }
+                @if (canToggleUserRecord(user)) {
                   <button type="button" class="action-btn action-toggle" (click)="toggleStatus(user)">
                     {{ user.status === 'Active' ? 'Deactivate' : 'Activate' }}
                   </button>
                 }
-                @if (canDeleteUser(user)) {
+                @if (canDeleteUserRecord(user)) {
                   <button type="button" class="action-btn action-delete" (click)="deleteUser(user)">Delete</button>
                 }
               </div>

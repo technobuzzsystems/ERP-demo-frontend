@@ -21,6 +21,8 @@ import {
   userStatusClass,
 } from '../../models/user.model';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { AuthService } from '../../../../core/services/auth.service';
+import { HasPermissionDirective } from '../../../../core/directives/has-permission.directive';
 import { BreadcrumbComponent } from '../../../../shared/components/breadcrumb/breadcrumb.component';
 import { PageBackNavComponent } from '../../../../shared/components/page-back-nav/page-back-nav.component';
 import {
@@ -40,12 +42,14 @@ import {
     MatSortModule,
     BreadcrumbComponent,
     PageBackNavComponent,
+    HasPermissionDirective,
   ],
   templateUrl: './user-list.component.html',
   styleUrl: './user-list.component.scss',
 })
 export class UserListComponent implements OnInit {
   private readonly userService = inject(UserService);
+  private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
@@ -161,6 +165,22 @@ export class UserListComponent implements OnInit {
 
   viewUser(user: User): void {
     this.router.navigate(['/users/view', user.id]);
+  }
+
+  canCreateUser(): boolean {
+    return this.auth.hasPermission('users.create');
+  }
+
+  canEditUser(): boolean {
+    return this.auth.hasPermission('users.edit');
+  }
+
+  canDeleteUserRecord(user: User): boolean {
+    return this.auth.hasPermission('users.delete') && canDeleteUser(user);
+  }
+
+  canToggleUserRecord(user: User): boolean {
+    return this.auth.hasPermission('users.edit') && canToggleUserStatus(user);
   }
 
   editUser(user: User): void {

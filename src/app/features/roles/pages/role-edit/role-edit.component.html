@@ -87,6 +87,11 @@
               Save Changes
             }
           </button>
+          @if (canManagePermissions()) {
+            <button type="button" class="erp-btn-secondary" [disabled]="submitting()" (click)="managePermissions()">
+              Manage Permissions
+            </button>
+          }
           <button type="button" class="erp-btn-secondary" [disabled]="submitting()" (click)="onCancel()">
             Cancel
           </button>

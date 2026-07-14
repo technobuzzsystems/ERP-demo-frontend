@@ -10,19 +10,13 @@ import { NotificationService } from '../../core/services/notification.service';
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div *ngIf="!canView()" class="min-h-[60vh] flex flex-col items-center justify-center text-center p-8 space-y-4">
-      <div class="w-20 h-20 rounded-full bg-rose-500/10 flex items-center justify-center text-rose-500 text-3xl shadow-lg border border-rose-500/20">🔒</div>
-      <h3 class="text-xl font-bold text-rose-500">Access Denied</h3>
-      <p class="text-sm text-slate-400 max-w-md">You do not have permission to view Item Master.</p>
-    </div>
-
-    <div *ngIf="canView()" class="space-y-6 font-sans">
+    <div class="space-y-6 font-sans">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold">Item Master</h2>
           <p class="text-xs text-slate-400">Register items linked to vendors with unit and GST configuration.</p>
         </div>
-        <button *ngIf="isAdmin()" (click)="openCreateModal()"
+        <button *ngIf="canCreate()" (click)="openCreateModal()"
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center gap-2 self-start sm:self-auto transition-all">
           <span>➕</span> Register Item
         </button>
@@ -55,7 +49,7 @@ import { NotificationService } from '../../core/services/notification.service';
                 <th class="py-3 px-3">Unit</th>
                 <th class="py-3 px-3">GST</th>
                 <th class="py-3 px-3">Tax Detail</th>
-                <th class="py-3 px-3 text-right" *ngIf="isAdmin()">Actions</th>
+                <th class="py-3 px-3 text-right" *ngIf="canManage()">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -82,9 +76,9 @@ import { NotificationService } from '../../core/services/notification.service';
                   </span>
                   <span *ngIf="!item.gst_applicable" class="text-slate-500">—</span>
                 </td>
-                <td class="py-4 px-3 text-right space-x-2" *ngIf="isAdmin()">
-                  <button (click)="openEditModal(item)" class="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white rounded-lg font-semibold transition-all">Edit</button>
-                  <button (click)="onDeleteItem(item.id)" class="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white rounded-lg font-semibold transition-all">Delete</button>
+                <td class="py-4 px-3 text-right space-x-2" *ngIf="canManage()">
+                  <button *ngIf="canEdit()" (click)="openEditModal(item)" class="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white rounded-lg font-semibold transition-all">Edit</button>
+                  <button *ngIf="canDelete()" (click)="onDeleteItem(item.id)" class="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white rounded-lg font-semibold transition-all">Delete</button>
                 </td>
               </tr>
               <tr *ngIf="!items().length">
@@ -192,7 +186,22 @@ export class ItemsComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
 
-  isAdmin = signal<boolean>(false);
+  canCreate(): boolean {
+    return this.auth.hasPermission('items.create');
+  }
+
+  canEdit(): boolean {
+    return this.auth.hasPermission('items.edit');
+  }
+
+  canDelete(): boolean {
+    return this.auth.hasPermission('items.delete');
+  }
+
+  canManage(): boolean {
+    return this.canEdit() || this.canDelete();
+  }
+
   items = signal<any[]>([]);
   unitsList = signal<any[]>([]);
   vendorsList = signal<any[]>([]);
@@ -216,17 +225,10 @@ export class ItemsComponent implements OnInit {
   displaySgst = 9;
   displayIgst = 18;
 
-  canView(): boolean {
-    return this.isAdmin() || this.auth.hasRole(['PO Manager']);
-  }
-
   ngOnInit() {
-    this.isAdmin.set(this.auth.hasRole(['Admin']));
-    if (this.canView()) {
-      this.loadItems();
-      this.loadUnits();
-      this.loadVendors();
-    }
+    this.loadItems();
+    this.loadUnits();
+    this.loadVendors();
   }
 
   loadVendors() {

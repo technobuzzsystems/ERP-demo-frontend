@@ -6,6 +6,7 @@ import { RoleService } from '../../services/role.service';
 import { Role } from '../../models/role.interface';
 import { roleStatusClass } from '../../models/role.model';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import { BreadcrumbComponent } from '../../../../shared/components/breadcrumb/breadcrumb.component';
 import { PageBackNavComponent } from '../../../../shared/components/page-back-nav/page-back-nav.component';
 
@@ -18,6 +19,7 @@ import { PageBackNavComponent } from '../../../../shared/components/page-back-na
 })
 export class RoleViewComponent implements OnInit {
   private readonly roleService = inject(RoleService);
+  private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -50,5 +52,9 @@ export class RoleViewComponent implements OnInit {
         this.router.navigate(['/roles']);
       },
     });
+  }
+
+  canManagePermissions(): boolean {
+    return this.auth.hasPermission('roles.manage_permissions');
   }
 }

@@ -9,7 +9,7 @@
       </div>
     </div>
 
-    <a routerLink="/roles/add" class="erp-btn-primary self-start lg:self-auto">
+    <a *hasPermission="'roles.create'" routerLink="/roles/add" class="erp-btn-primary self-start lg:self-auto">
       <span>➕</span>
       Add Role
     </a>
@@ -50,7 +50,7 @@
         <div class="empty-icon">🛡️</div>
         <h3>No roles found</h3>
         <p>Try adjusting your search or create a new role to get started.</p>
-        <a routerLink="/roles/add" class="erp-btn-primary">Create Role</a>
+        <a *hasPermission="'roles.create'" routerLink="/roles/add" class="erp-btn-primary">Create Role</a>
       </div>
     } @else {
       <div class="table-wrapper overflow-x-auto">
@@ -106,15 +106,22 @@
                 <button type="button" class="action-btn action-view" (click)="viewRole(role)">
                   View
                 </button>
-                <button type="button" class="action-btn action-edit" (click)="editRole(role)">
-                  Edit
-                </button>
-                @if (canToggleRoleStatus(role)) {
+                @if (canEditRole()) {
+                  <button type="button" class="action-btn action-edit" (click)="editRole(role)">
+                    Edit
+                  </button>
+                }
+                @if (canManagePermissions()) {
+                  <button type="button" class="action-btn action-permissions" (click)="managePermissions(role)">
+                    Permissions
+                  </button>
+                }
+                @if (canToggleRoleRecord(role)) {
                   <button type="button" class="action-btn action-toggle" (click)="toggleStatus(role)">
                     {{ role.status === 'Active' ? 'Deactivate' : 'Activate' }}
                   </button>
                 }
-                @if (canDeleteRole(role)) {
+                @if (canDeleteRoleRecord(role)) {
                   <button type="button" class="action-btn action-delete" (click)="deleteRole(role)">
                     Delete
                   </button>

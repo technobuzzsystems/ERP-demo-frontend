@@ -23,8 +23,10 @@ export function isProcurementRole(user: RoleIdentity | null | undefined): boolea
 }
 
 export const PROCUREMENT_PERMISSIONS = [
-  'VIEW_UNITS',
-  'VIEW_VENDORS',
-  'VIEW_ITEMS',
-  'VIEW_PURCHASE_ORDERS',
+  'units.view',
+  'vendors.view',
+  'items.view',
+  'purchase_orders.view',
+  'purchase_orders.create',
+  'purchase_orders.edit',
 ] as const;

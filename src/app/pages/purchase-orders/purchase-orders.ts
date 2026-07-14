@@ -40,7 +40,7 @@ interface POLineItem {
           <h2 class="text-xl font-bold">Purchase Orders</h2>
           <p class="text-xs text-slate-400">Select a vendor to load their items, adjust quantities and GST per line.</p>
         </div>
-        <button (click)="openCreateModal()"
+        <button *ngIf="canCreate()" (click)="openCreateModal()"
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center gap-2 self-start sm:self-auto transition-all">
           <span>➕</span> Create Purchase Order
         </button>
@@ -100,8 +100,8 @@ interface POLineItem {
                 <td class="py-4 px-3 font-bold text-emerald-400">₹{{ po.grand_total | number:'1.2-2' }}</td>
                 <td class="py-4 px-3 text-right space-x-1.5 whitespace-nowrap">
                   <button (click)="viewPODetails(po.id)" class="px-2.5 py-1.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-500 hover:text-white rounded-lg font-semibold">View</button>
-                  <button *ngIf="canManagePO()" (click)="openEditModal(po)" class="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white rounded-lg font-semibold">Edit</button>
-                  <button *ngIf="canManagePO()" (click)="onDeletePO(po.id)" class="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white rounded-lg font-semibold">Delete</button>
+                  <button *ngIf="canEdit()" (click)="openEditModal(po)" class="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white rounded-lg font-semibold">Edit</button>
+                  <button *ngIf="canDelete()" (click)="onDeletePO(po.id)" class="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white rounded-lg font-semibold">Delete</button>
                 </td>
               </tr>
               <tr *ngIf="!purchaseOrders().length">
@@ -405,7 +405,18 @@ export class PurchaseOrdersComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
 
-  canManagePO = signal<boolean>(false);
+  canCreate(): boolean {
+    return this.auth.hasPermission('purchase_orders.create');
+  }
+
+  canEdit(): boolean {
+    return this.auth.hasPermission('purchase_orders.edit');
+  }
+
+  canDelete(): boolean {
+    return this.auth.hasPermission('purchase_orders.delete');
+  }
+
   purchaseOrders = signal<any[]>([]);
   vendorsList = signal<any[]>([]);
 
@@ -458,7 +469,6 @@ export class PurchaseOrdersComponent implements OnInit {
   totalGrandTotal = 0;
 
   ngOnInit() {
-    this.canManagePO.set(this.auth.hasRole(['Admin', 'PO Manager']));
     this.loadPOs();
     this.loadVendors();
   }
