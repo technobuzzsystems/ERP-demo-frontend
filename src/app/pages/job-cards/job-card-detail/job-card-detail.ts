@@ -227,7 +227,7 @@ import { ActivatedRoute, Router } from '@angular/router';
           </div>
 
           <!-- Billing action panel -->
-          <div *ngIf="jobCard()?.status === 'Invoicing' || jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Completed'" 
+          <div *ngIf="canManageInvoicing() && (jobCard()?.status === 'Invoicing' || jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Completed')" 
                class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
             <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3 flex items-center gap-2">
               <span>🧾</span> Generate Finance Invoice
@@ -520,6 +520,10 @@ export class JobCardDetailComponent implements OnInit {
 
   canAssignDesigner(): boolean {
     return this.auth.hasPermission('jobcards.view_all') && this.auth.hasPermission('jobcards.assign');
+  }
+
+  canManageInvoicing(): boolean {
+    return this.auth.hasPermission('production.invoicing.manage');
   }
 
   loadOperators(): void {

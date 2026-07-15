@@ -152,9 +152,20 @@ export const routes: Routes = [
       },
       {
         path: 'production/dispatch',
+        redirectTo: 'production/dispatch/ready-for-dispatch',
+        pathMatch: 'full',
+      },
+      {
+        path: 'production/dispatch/ready-for-dispatch',
         canActivate: [permissionGuard('production.dispatch.view')],
-        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
-        data: { stageKey: 'dispatch' },
+        loadComponent: () => import('./features/dispatch-workflow/pages/dispatch-workflow/dispatch-workflow.component').then(m => m.DispatchWorkflowComponent),
+        data: { dispatchTab: 'ready_for_dispatch' },
+      },
+      {
+        path: 'production/dispatch/ready-to-dispatch',
+        canActivate: [permissionGuard('production.dispatch.view')],
+        loadComponent: () => import('./features/dispatch-workflow/pages/dispatch-workflow/dispatch-workflow.component').then(m => m.DispatchWorkflowComponent),
+        data: { dispatchTab: 'ready_to_dispatch' },
       },
       {
         path: 'production/completed',

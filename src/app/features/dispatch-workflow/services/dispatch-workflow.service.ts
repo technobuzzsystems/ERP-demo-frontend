@@ -1,0 +1,50 @@
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { ApiService } from '../../../core/services/api.service';
+import { DispatchTab } from '../constants/dispatch-workflow.config';
+
+export interface DispatchWorkflowResponse {
+  tab: DispatchTab;
+  total: number;
+  page: number;
+  limit: number;
+  jobCards: any[];
+}
+
+export interface CreateChallanPayload {
+  auto_generate_challan?: boolean;
+  challan_number?: string;
+  challan_date: string;
+  vehicle_number: string;
+  driver_name: string;
+  transporter_name: string;
+  lr_number?: string | null;
+  remarks?: string | null;
+}
+
+@Injectable({ providedIn: 'root' })
+export class DispatchWorkflowService {
+  private readonly api = inject(ApiService);
+
+  getJobs(tab: DispatchTab, params: Record<string, string | number> = {}): Observable<DispatchWorkflowResponse> {
+    return this.api.get<DispatchWorkflowResponse>('job-cards/dispatch-workflow', {
+      tab,
+      ...params,
+    });
+  }
+
+  runAction(jobCardId: number, action: string, payload: object = {}): Observable<any> {
+    return this.api.put<any>(`job-cards/${jobCardId}/workflow`, {
+      action,
+      ...payload,
+    });
+  }
+
+  createChallan(jobCardId: number, payload: CreateChallanPayload): Observable<any> {
+    return this.runAction(jobCardId, 'create_delivery_challan', payload);
+  }
+
+  markDispatched(jobCardId: number): Observable<any> {
+    return this.runAction(jobCardId, 'mark_dispatched');
+  }
+}
