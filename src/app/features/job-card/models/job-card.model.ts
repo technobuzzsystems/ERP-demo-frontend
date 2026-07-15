@@ -1,0 +1,190 @@
+export type GasType = 'Oxygen' | 'Nitrogen' | 'Air';
+
+export type JobCardAttachmentType =
+  | 'DXF'
+  | 'DWG'
+  | 'NC'
+  | 'NCEX'
+  | 'NESTING_REPORT'
+  | 'CUSTOMER_DRAWING';
+
+export interface JobCardProcess {
+  id?: number;
+  particular: string;
+  required_qty: number;
+  actual_qty?: number;
+  remark?: string;
+}
+
+export interface JobCardAttachment {
+  id: number;
+  attachment_type: JobCardAttachmentType;
+  filename: string;
+  file_path: string;
+  file_size?: number;
+  created_at?: string;
+}
+
+export interface JobCardDetail {
+  id: number;
+  job_number: string;
+  job_date?: string;
+  is_locked?: boolean;
+  customer_id: number;
+  customer?: {
+    id: number;
+    name: string;
+    company_name: string;
+    mobile: string;
+    email?: string;
+  };
+  customer_email?: string;
+  drawing_id?: number | null;
+  drawing?: { id: number; filename: string; drawing_code?: string } | null;
+  programmer_name?: string;
+  auto_card_drawing: boolean;
+  with_material: boolean;
+  material_name: string;
+  thickness_mm: number;
+  gas_type: GasType;
+  machine_no?: number | null;
+  machine_operator?: string;
+  machine_operator_id?: number | null;
+  bending_required: boolean;
+  bending_drawing_attached: boolean;
+  bending_operator?: string;
+  bending_operator_id?: number | null;
+  customer_challan_no?: string;
+  customer_po_no?: string;
+  our_bill_challan?: string;
+  billing_date?: string;
+  invoice_number?: string;
+  invoice_date?: string;
+  bill_number?: string;
+  bill_date?: string;
+  date_of_dispatch?: string;
+  status: string;
+  processes?: JobCardProcess[];
+  attachments?: JobCardAttachment[];
+}
+
+export interface JobCardFormPayload {
+  customer_id: number | '';
+  customer_email?: string;
+  drawing_id?: number | null;
+  job_date: string;
+  programmer_name: string;
+  auto_card_drawing: boolean;
+  with_material: boolean;
+  material_name: string;
+  thickness_mm: number | null;
+  gas_type: GasType;
+  bending_required: boolean;
+  bending_drawing_attached: boolean;
+  job_qty_req: number | null;
+  bending_stroke_req: number | null;
+  welding_qty_req: number | null;
+  buffing_qty_req: number | null;
+  machine_no: number | null;
+  machine_operator_id: number | null;
+  bending_operator_id: number | null;
+  customer_challan_no: string;
+  customer_po_no: string;
+}
+
+export const GAS_TYPES: GasType[] = ['Oxygen', 'Nitrogen', 'Air'];
+
+export const ATTACHMENT_TYPE_OPTIONS: { value: JobCardAttachmentType; label: string; accept: string }[] = [
+  { value: 'DXF', label: 'DXF File', accept: '.dxf' },
+  { value: 'DWG', label: 'DWG File', accept: '.dwg' },
+  { value: 'NC', label: 'NC File', accept: '.nc,.txt' },
+  { value: 'NCEX', label: 'NCEX File', accept: '.ncex' },
+  { value: 'NESTING_REPORT', label: 'Nesting Report', accept: '.pdf,.xlsx,.xls,.csv' },
+  { value: 'CUSTOMER_DRAWING', label: 'Customer Drawing', accept: '.pdf,.dxf,.dwg,.png,.jpg,.jpeg' },
+];
+
+export function createEmptyJobCardPayload(): JobCardFormPayload {
+  return {
+    customer_id: '',
+    customer_email: '',
+    drawing_id: null,
+    job_date: new Date().toISOString().slice(0, 10),
+    programmer_name: '',
+    auto_card_drawing: false,
+    with_material: false,
+    material_name: 'MS',
+    thickness_mm: 1.5,
+    gas_type: 'Nitrogen',
+    bending_required: false,
+    bending_drawing_attached: false,
+    job_qty_req: null,
+    bending_stroke_req: 0,
+    welding_qty_req: 0,
+    buffing_qty_req: 0,
+    machine_no: null,
+    machine_operator_id: null,
+    bending_operator_id: null,
+    customer_challan_no: '',
+    customer_po_no: '',
+  };
+}
+
+export function jobCardToFormPayload(job: JobCardDetail): JobCardFormPayload {
+  const processes = job.processes || [];
+  const getQty = (particular: string) =>
+    processes.find((p) => p.particular === particular)?.required_qty ?? 0;
+
+  return {
+    customer_id: job.customer_id,
+    customer_email: job.customer_email || job.customer?.email || '',
+    drawing_id: job.drawing_id ?? null,
+    job_date: job.job_date || new Date().toISOString().slice(0, 10),
+    programmer_name: job.programmer_name || '',
+    auto_card_drawing: job.auto_card_drawing,
+    with_material: job.with_material,
+    material_name: job.material_name,
+    thickness_mm: Number(job.thickness_mm),
+    gas_type: job.gas_type,
+    bending_required: job.bending_required,
+    bending_drawing_attached: job.bending_drawing_attached,
+    job_qty_req: (() => {
+      const qty = getQty('Job Qty');
+      return qty > 0 ? qty : null;
+    })(),
+    bending_stroke_req: getQty('Bending Stroke'),
+    welding_qty_req: getQty('Welding Qty'),
+    buffing_qty_req: getQty('Buffing Qty'),
+    machine_no: job.machine_no ?? null,
+    machine_operator_id: job.machine_operator_id ?? null,
+    bending_operator_id: job.bending_operator_id ?? null,
+    customer_challan_no: job.customer_challan_no || '',
+    customer_po_no: job.customer_po_no || '',
+  };
+}
+
+export function formPayloadToApi(payload: JobCardFormPayload) {
+  const customerId = payload.customer_id === '' ? null : Number(payload.customer_id);
+  return {
+    customer_id: customerId,
+    customer_email: payload.customer_email || null,
+    drawing_id: payload.drawing_id,
+    job_date: payload.job_date,
+    programmer_name: payload.programmer_name,
+    auto_card_drawing: payload.auto_card_drawing,
+    with_material: payload.with_material,
+    material_name: payload.material_name,
+    thickness_mm: payload.thickness_mm,
+    gas_type: payload.gas_type,
+    bending_required: payload.bending_required,
+    bending_drawing_attached: payload.bending_required ? payload.bending_drawing_attached : false,
+    job_qty_req: payload.job_qty_req ?? 0,
+    bending_stroke_req: payload.bending_required ? (payload.bending_stroke_req ?? 0) : 0,
+    welding_qty_req: payload.welding_qty_req ?? 0,
+    buffing_qty_req: payload.buffing_qty_req ?? 0,
+    machine_no: payload.machine_no,
+    machine_operator_id: payload.machine_operator_id,
+    bending_operator_id: payload.bending_required ? payload.bending_operator_id : null,
+    customer_challan_no: payload.customer_challan_no,
+    customer_po_no: payload.customer_po_no,
+  };
+}

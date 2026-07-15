@@ -42,6 +42,18 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/job-cards/job-cards').then(m => m.JobCardsComponent)
       },
       {
+        path: 'job-cards/new',
+        canActivate: [permissionGuard('jobcards.create')],
+        loadComponent: () =>
+          import('./features/job-card/pages/job-card-form/job-card-form.component').then(m => m.JobCardFormComponent)
+      },
+      {
+        path: 'job-cards/:id/edit',
+        canActivate: [permissionGuard(['jobcards.create', 'jobcards.edit'])],
+        loadComponent: () =>
+          import('./features/job-card/pages/job-card-form/job-card-form.component').then(m => m.JobCardFormComponent)
+      },
+      {
         path: 'job-cards/:id',
         canActivate: [permissionGuard(JOB_CARD_REGISTER_PERMISSION)],
         loadComponent: () => import('./pages/job-cards/job-card-detail/job-card-detail').then(m => m.JobCardDetailComponent)

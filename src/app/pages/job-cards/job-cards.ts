@@ -28,10 +28,10 @@ interface JobCardListResponse {
           <h2 class="text-xl font-bold">Job Cards Register</h2>
           <p class="text-xs text-slate-400">Create, view, edit, and print job cards. Use Production Workflow for shopfloor execution.</p>
         </div>
-        <button *ngIf="canCreateJobCard()" (click)="openCreateModal()"
+        <a *ngIf="canCreateJobCard()" routerLink="/job-cards/new"
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg flex items-center gap-2">
-          <span>📋</span> Generate Job Card
-        </button>
+          <span>📋</span> Create Job Card
+        </a>
       </div>
 
       <div class="max-w-md">
@@ -49,7 +49,6 @@ interface JobCardListResponse {
           
           <!-- Card Content wrapper to make it clickable and open report view -->
           <a [routerLink]="['/job-cards', card.id]" 
-             [queryParams]="{view: 'print'}" 
              class="block space-y-4 group cursor-pointer text-inherit hover:no-underline">
             
             <!-- Top badge and sequential JC ID -->
@@ -143,10 +142,13 @@ interface JobCardListResponse {
 
           <!-- Action buttons -->
           <div class="flex gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <a [routerLink]="['/job-cards', card.id]" 
-               [queryParams]="{view: 'workbench'}"
+            <a *ngIf="canEditJobCard(card)" [routerLink]="['/job-cards', card.id, 'edit']"
+               class="flex-1 text-center py-2.5 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 font-bold text-xs rounded-xl transition-all">
+              Edit
+            </a>
+            <a [routerLink]="['/job-cards', card.id]"
                class="flex-1 text-center py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow transition-all">
-              Manage Job
+              View Job
             </a>
           </div>
 
@@ -460,6 +462,13 @@ export class JobCardsComponent implements OnInit, OnDestroy {
 
   canCreateJobCard(): boolean {
     return this.auth.hasPermission('jobcards.create');
+  }
+
+  canEditJobCard(card: { is_locked?: boolean; status?: string }): boolean {
+    if (!this.auth.hasPermission('jobcards.create') && !this.auth.hasPermission('jobcards.edit')) {
+      return false;
+    }
+    return !card.is_locked && card.status === 'Pending';
   }
 
   openCreateModal(): void {
