@@ -7,6 +7,7 @@ import { ThemeService } from '../../../core/services/theme.service';
 
 import { PRODUCTION_STAGES } from '../../../features/production/constants/production-stages.config';
 import { CUTTING_PRODUCTION_MENU } from '../../../features/cutting-workflow/constants/cutting-workflow.config';
+import { CUTTING_QC_PRODUCTION_MENU } from '../../../features/cutting-qc-workflow/constants/cutting-qc-workflow.config';
 
 interface MenuItem {
   label: string;
@@ -241,7 +242,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
   private productionWorkflowGroup(): MenuItem | null {
     const children: MenuItem[] = [];
 
-    for (const stage of PRODUCTION_STAGES.filter(s => s.key !== 'completed' && s.key !== 'cutting')) {
+    for (const stage of PRODUCTION_STAGES.filter(s => !['completed', 'cutting', 'cutting-qc'].includes(s.key))) {
       const menuItem = {
         label: stage.title,
         path: stage.routePath,
@@ -258,6 +259,16 @@ export class LayoutComponent implements OnInit, OnDestroy {
       if (stage.key === 'pending') {
         children.push(
           ...CUTTING_PRODUCTION_MENU.map(item => ({
+            label: item.label,
+            path: item.path,
+            icon: item.icon,
+            iconClass: '',
+            exact: false,
+            permission: item.permission,
+          })).filter(item => this.canShowMenuItem(item))
+        );
+        children.push(
+          ...CUTTING_QC_PRODUCTION_MENU.map(item => ({
             label: item.label,
             path: item.path,
             icon: item.icon,

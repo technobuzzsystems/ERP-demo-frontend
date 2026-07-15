@@ -197,8 +197,8 @@ export class CuttingWorkflowComponent implements OnInit, OnDestroy {
   }
 
   confirmComplete(job: any): void {
-    if (!confirm(`Mark job ${job.job_number} as cutting complete?`)) return;
-    this.runWorkflow(job, 'complete_cutting', 'Job completed successfully.');
+    if (!confirm(`Mark job ${job.job_number} as cutting complete and send to QC?`)) return;
+    this.runWorkflow(job, 'complete_cutting', 'Job sent to Cutting QC for inspection.');
   }
 
   private runWorkflow(

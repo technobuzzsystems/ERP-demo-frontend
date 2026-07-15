@@ -76,9 +76,26 @@ export const routes: Routes = [
       },
       {
         path: 'production/cutting-qc',
+        redirectTo: 'production/cutting-qc/pending',
+        pathMatch: 'full',
+      },
+      {
+        path: 'production/cutting-qc/pending',
         canActivate: [permissionGuard('production.cutting_qc.view')],
-        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
-        data: { stageKey: 'cutting-qc' },
+        loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-qc-workflow/cutting-qc-workflow.component').then(m => m.CuttingQcWorkflowComponent),
+        data: { qcTab: 'pending' },
+      },
+      {
+        path: 'production/cutting-qc/passed',
+        canActivate: [permissionGuard('production.cutting_qc.view')],
+        loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-qc-workflow/cutting-qc-workflow.component').then(m => m.CuttingQcWorkflowComponent),
+        data: { qcTab: 'passed' },
+      },
+      {
+        path: 'production/cutting-qc/rejected',
+        canActivate: [permissionGuard('production.cutting_qc.view')],
+        loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-qc-workflow/cutting-qc-workflow.component').then(m => m.CuttingQcWorkflowComponent),
+        data: { qcTab: 'rejected' },
       },
       {
         path: 'production/bending',
