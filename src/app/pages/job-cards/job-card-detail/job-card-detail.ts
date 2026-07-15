@@ -172,6 +172,22 @@ import { ActivatedRoute, Router } from '@angular/router';
 
         <!-- Right: Specs Summary and Billing Creation (ColSpan 1) -->
         <div class="space-y-6">
+          <div *ngIf="canAssignDesigner()" class="p-6 rounded-2xl glass-panel shadow-sm border border-sky-500/20 space-y-4">
+            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Assign Designer</h3>
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="block text-slate-400 mb-1">Designer</label>
+                <select [(ngModel)]="assignDesignerId" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                  <option value="">Select designer...</option>
+                  <option *ngFor="let designer of designers()" [value]="designer.id">{{ designer.full_name }} ({{ designer.username }})</option>
+                </select>
+              </div>
+              <button type="button" (click)="saveDesignerAssignment()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-500 font-bold text-xs text-white rounded-xl">
+                Save Designer Assignment
+              </button>
+            </div>
+          </div>
+
           <div *ngIf="canAssignOperators()" class="p-6 rounded-2xl glass-panel shadow-sm border border-emerald-500/20 space-y-4">
             <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Assign Operators</h3>
             <div class="space-y-3 text-xs">
@@ -452,10 +468,12 @@ export class JobCardDetailComponent implements OnInit {
   processes = signal<any[]>([]);
   machineOperators = signal<any[]>([]);
   bendingOperators = signal<any[]>([]);
+  designers = signal<any[]>([]);
   activeView = signal<string>('workbench');
 
   assignMachineOperatorId: number | '' = '';
   assignBendingOperatorId: number | '' = '';
+  assignDesignerId: number | '' = '';
 
   // Workbench progress variables
   workbenchStatus = 'Pending';
@@ -500,7 +518,22 @@ export class JobCardDetailComponent implements OnInit {
     return this.auth.hasPermission('jobcards.assign');
   }
 
+  canAssignDesigner(): boolean {
+    return this.auth.hasPermission('jobcards.view_all') && this.auth.hasPermission('jobcards.assign');
+  }
+
   loadOperators(): void {
+    if (this.canAssignDesigner()) {
+      this.api.get<{ operators: any[] }>('job-cards/assignable-operators', { type: 'designer' }).subscribe({
+        next: (res) => this.designers.set(res.operators || []),
+        error: () => this.notification.error('Failed to load designers.'),
+      });
+    }
+
+    if (!this.canAssignOperators()) {
+      return;
+    }
+
     this.api.get<{ operators: any[] }>('job-cards/assignable-operators', { type: 'machine' }).subscribe({
       next: (res) => this.machineOperators.set(res.operators || []),
       error: () => this.notification.error('Failed to load cutting operators.'),
@@ -524,6 +557,7 @@ export class JobCardDetailComponent implements OnInit {
         this.invoiceSubtotal = res.thickness_mm * 1200;
         this.assignMachineOperatorId = res.machine_operator_id || '';
         this.assignBendingOperatorId = res.bending_operator_id || '';
+        this.assignDesignerId = res.programmer_user_id || '';
       },
       error: () => this.notification.error('Failed to load Job Card details.')
     });
@@ -622,6 +656,26 @@ export class JobCardDetailComponent implements OnInit {
 
   printDocument() {
     window.print();
+  }
+
+  saveDesignerAssignment() {
+    const job = this.jobCard();
+    if (!job?.id) return;
+
+    if (!this.assignDesignerId) {
+      this.notification.error('Please select a designer.');
+      return;
+    }
+
+    this.api.put<any>(`job-cards/${job.id}/assign`, {
+      programmer_user_id: Number(this.assignDesignerId),
+    }).subscribe({
+      next: () => {
+        this.notification.success('Designer assigned successfully.');
+        this.loadJobCard();
+      },
+      error: (err) => this.notification.error(err?.error?.error || 'Failed to assign designer.'),
+    });
   }
 
   saveAssignment() {

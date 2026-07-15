@@ -2,7 +2,7 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
-import { PROCUREMENT_PERMISSIONS } from '../../core/constants/role.constants';
+import { PROCUREMENT_PERMISSIONS, canAccessJobCardRegister } from '../../core/constants/role.constants';
 import { extractListItems } from '../../core/utils/api-response.helper';
 import { RouterLink } from '@angular/router';
 
@@ -30,7 +30,9 @@ interface DashboardStats {
             Welcome to the Hindustan Laser ERP console. Track sheet cutting nesting rates, monitor bending stages, inspect components, and export direct job cards.
           </p>
           <div class="mt-5 flex gap-3 flex-wrap">
-            <a routerLink="/job-cards" class="px-5 py-2.5 bg-white text-emerald-900 rounded-xl font-bold text-xs shadow-md shadow-black/10 active:scale-[0.98] transition-all">📋 View Job Cards</a>
+            @if (canAccessJobCards()) {
+              <a routerLink="/job-cards" class="px-5 py-2.5 bg-white text-emerald-900 rounded-xl font-bold text-xs shadow-md shadow-black/10 active:scale-[0.98] transition-all">📋 View Job Cards</a>
+            }
             <a routerLink="/inquiries" class="px-5 py-2.5 bg-emerald-950/40 text-white border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-900/40 transition-all">📩 Manage Inquiries</a>
             @if (canAccessProcurement()) {
               <a routerLink="/purchase-orders" class="px-5 py-2.5 bg-emerald-950/40 text-white border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-900/40 transition-all">🛒 Purchase Orders</a>
@@ -176,6 +178,10 @@ export class DashboardComponent implements OnInit {
 
   canAccessProcurement(): boolean {
     return this.auth.hasAnyPermission(...PROCUREMENT_PERMISSIONS);
+  }
+
+  canAccessJobCards(): boolean {
+    return canAccessJobCardRegister(this.auth);
   }
 
   canManageVendors(): boolean {

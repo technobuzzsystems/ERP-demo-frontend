@@ -8,6 +8,7 @@ import { ThemeService } from '../../../core/services/theme.service';
 import { PRODUCTION_STAGES } from '../../../features/production/constants/production-stages.config';
 import { CUTTING_PRODUCTION_MENU } from '../../../features/cutting-workflow/constants/cutting-workflow.config';
 import { CUTTING_QC_PRODUCTION_MENU } from '../../../features/cutting-qc-workflow/constants/cutting-qc-workflow.config';
+import { JOB_CARD_REGISTER_PERMISSION } from '../../../core/constants/role.constants';
 
 interface MenuItem {
   label: string;
@@ -316,6 +317,14 @@ export class LayoutComponent implements OnInit, OnDestroy {
         iconClass: '',
         exact: false,
         permission: 'customers.view',
+      },
+      {
+        label: 'Job Cards',
+        path: '/job-cards',
+        icon: '📋',
+        iconClass: '',
+        exact: false,
+        permission: JOB_CARD_REGISTER_PERMISSION,
       },
       {
         label: 'Machines',
