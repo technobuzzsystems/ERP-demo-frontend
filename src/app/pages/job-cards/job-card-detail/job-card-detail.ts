@@ -687,16 +687,11 @@ export class JobCardDetailComponent implements OnInit {
       return;
     }
 
-    if (job.bending_required && !this.assignBendingOperatorId) {
-      this.notification.error('Please select a bending operator.');
-      return;
-    }
-
     const payload: { machine_operator_id: number; bending_operator_id?: number | null } = {
       machine_operator_id: Number(this.assignMachineOperatorId),
     };
 
-    if (job.bending_required) {
+    if (job.bending_required && this.assignBendingOperatorId) {
       payload.bending_operator_id = Number(this.assignBendingOperatorId);
     }
 

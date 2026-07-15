@@ -5,11 +5,51 @@ import { Subject, switchMap, debounceTime, takeUntil } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
 
+interface CustomerItem {
+  id: number;
+  customer_code: string;
+  name: string;
+  company_name: string;
+  mobile: string;
+  email?: string;
+  gst_number?: string;
+  address?: string;
+  outstanding_amount: number;
+}
+
+interface LedgerInvoice {
+  id: number;
+  invoice_number: string;
+  invoice_type: string;
+  total_amount: number;
+  status: string;
+}
+
+interface LedgerPayment {
+  id: number;
+  payment_code?: string;
+  amount: number;
+  payment_mode: string;
+  reference_no?: string;
+  payment_date: string;
+}
+
+interface CustomerLedgerResponse {
+  customer: CustomerItem;
+  invoices: LedgerInvoice[];
+  payments: LedgerPayment[];
+  outstanding_amount: number;
+  pagination: {
+    invoices: { total: number; page: number; limit: number; totalPages: number };
+    payments: { total: number; page: number; limit: number; totalPages: number };
+  };
+}
+
 interface CustomerListResponse {
   total: number;
   page: number;
   limit: number;
-  customers: any[];
+  customers: CustomerItem[];
 }
 
 @Component({
@@ -50,7 +90,7 @@ interface CustomerListResponse {
               <span class="text-[10px] text-emerald-400 font-medium">Outstanding Debit</span>
             </h4>
             <div class="space-y-2 max-h-60 overflow-y-auto">
-              <div *ngFor="let inv of selectedCustomerLedger()?.invoices" class="p-3 bg-zinc-900/40 rounded-xl border border-white/5 flex justify-between items-center">
+              <div *ngFor="let inv of selectedCustomerLedger()?.invoices; trackBy: trackInvoice" class="p-3 bg-zinc-900/40 rounded-xl border border-white/5 flex justify-between items-center">
                 <div>
                   <p class="font-semibold text-slate-300">{{ inv.invoice_number }}</p>
                   <p class="text-[10px] text-slate-500">{{ inv.invoice_type }}</p>
@@ -65,7 +105,16 @@ interface CustomerListResponse {
                         }">{{ inv.status }}</span>
                 </div>
               </div>
-              <p *ngIf="!selectedCustomerLedger()?.invoices?.length" class="text-slate-500 text-center py-4">No invoices created.</p>
+              <p *ngIf="ledgerLoading()" class="text-slate-500 text-center py-4">Loading invoices...</p>
+              <p *ngIf="!ledgerLoading() && !selectedCustomerLedger()?.invoices?.length" class="text-slate-500 text-center py-4">No invoices created.</p>
+            </div>
+            <div *ngIf="ledgerInvoiceTotal() > 0" class="flex items-center justify-between pt-1 text-[10px] text-slate-500">
+              <span>{{ ledgerInvoiceTotal() }} invoices</span>
+              <div class="flex gap-1">
+                <button type="button" [disabled]="ledgerInvoicePage() <= 1 || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() - 1)" class="px-2 py-1 border border-slate-700 rounded disabled:opacity-40">Prev</button>
+                <span>{{ ledgerInvoicePage() }}/{{ ledgerInvoiceTotalPages() }}</span>
+                <button type="button" [disabled]="ledgerInvoicePage() >= ledgerInvoiceTotalPages() || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() + 1)" class="px-2 py-1 border border-slate-700 rounded disabled:opacity-40">Next</button>
+              </div>
             </div>
           </div>
 
@@ -76,14 +125,23 @@ interface CustomerListResponse {
               <span class="text-[10px] text-teal-400 font-medium">Credit Log</span>
             </h4>
             <div class="space-y-2 max-h-60 overflow-y-auto">
-              <div *ngFor="let pay of selectedCustomerLedger()?.payments" class="p-3 bg-zinc-900/40 rounded-xl border border-white/5 flex justify-between items-center">
+              <div *ngFor="let pay of selectedCustomerLedger()?.payments; trackBy: trackPayment" class="p-3 bg-zinc-900/40 rounded-xl border border-white/5 flex justify-between items-center">
                 <div>
                   <p class="font-semibold text-slate-300">₹{{ pay.amount }}</p>
                   <p class="text-[10px] text-slate-500">{{ pay.payment_mode }} | Ref: {{ pay.reference_no || 'None' }}</p>
                 </div>
                 <p class="text-[10px] text-slate-400">{{ pay.payment_date }}</p>
               </div>
-              <p *ngIf="!selectedCustomerLedger()?.payments?.length" class="text-slate-500 text-center py-4">No payments recorded.</p>
+              <p *ngIf="ledgerLoading()" class="text-slate-500 text-center py-4">Loading payments...</p>
+              <p *ngIf="!ledgerLoading() && !selectedCustomerLedger()?.payments?.length" class="text-slate-500 text-center py-4">No payments recorded.</p>
+            </div>
+            <div *ngIf="ledgerPaymentTotal() > 0" class="flex items-center justify-between pt-1 text-[10px] text-slate-500">
+              <span>{{ ledgerPaymentTotal() }} payments</span>
+              <div class="flex gap-1">
+                <button type="button" [disabled]="ledgerPaymentPage() <= 1 || ledgerLoading()" (click)="goLedgerPaymentPage(ledgerPaymentPage() - 1)" class="px-2 py-1 border border-slate-700 rounded disabled:opacity-40">Prev</button>
+                <span>{{ ledgerPaymentPage() }}/{{ ledgerPaymentTotalPages() }}</span>
+                <button type="button" [disabled]="ledgerPaymentPage() >= ledgerPaymentTotalPages() || ledgerLoading()" (click)="goLedgerPaymentPage(ledgerPaymentPage() + 1)" class="px-2 py-1 border border-slate-700 rounded disabled:opacity-40">Next</button>
+              </div>
             </div>
           </div>
         </div>
@@ -91,13 +149,26 @@ interface CustomerListResponse {
 
       <!-- Customers Directory List -->
       <div class="p-6 rounded-2xl glass-panel shadow-sm space-y-4">
-        <!-- Search bar -->
-        <div class="max-w-md">
+        <!-- Search & filters -->
+        <div class="flex flex-col sm:flex-row gap-3">
           <input type="text" 
                  [(ngModel)]="searchQuery" 
                  (ngModelChange)="onSearchChange()"
-                 class="w-full px-4 py-3 rounded-xl bg-zinc-900/80 border border-white/10 text-sm outline-none focus:border-emerald-500"
+                 class="flex-1 px-4 py-3 rounded-xl bg-zinc-900/80 border border-white/10 text-sm outline-none focus:border-emerald-500"
                  placeholder="🔍 Search customers by name, company, or contact...">
+          <select [(ngModel)]="outstandingFilter" (ngModelChange)="onFilterChange()"
+                  class="px-4 py-3 rounded-xl bg-zinc-900/80 border border-white/10 text-sm outline-none">
+            <option value="">All balances</option>
+            <option value="true">Outstanding only</option>
+            <option value="false">Cleared only</option>
+          </select>
+          <select [(ngModel)]="sortBy" (ngModelChange)="onFilterChange()"
+                  class="px-4 py-3 rounded-xl bg-zinc-900/80 border border-white/10 text-sm outline-none">
+            <option value="company_name">Sort: Company</option>
+            <option value="outstanding_amount">Sort: Outstanding</option>
+            <option value="created_at">Sort: Newest</option>
+            <option value="name">Sort: Contact</option>
+          </select>
         </div>
 
         <div class="overflow-x-auto">
@@ -223,15 +294,26 @@ export class CustomersComponent implements OnInit, OnDestroy {
   private readonly search$ = new Subject<void>();
   private readonly reload$ = new Subject<void>();
 
-  customers = signal<any[]>([]);
-  selectedCustomerLedger = signal<any | null>(null);
+  customers = signal<CustomerItem[]>([]);
+  selectedCustomerLedger = signal<CustomerLedgerResponse | null>(null);
+  selectedLedgerCustomerId = signal<number | null>(null);
   searchQuery = '';
+  outstandingFilter = '';
+  sortBy = 'company_name';
   showCreateModal = signal<boolean>(false);
   loading = signal(false);
+  ledgerLoading = signal(false);
   total = signal(0);
   page = signal(1);
   limit = signal(10);
   totalPages = signal(1);
+  ledgerInvoicePage = signal(1);
+  ledgerPaymentPage = signal(1);
+  ledgerInvoiceTotal = signal(0);
+  ledgerPaymentTotal = signal(0);
+  ledgerInvoiceTotalPages = signal(1);
+  ledgerPaymentTotalPages = signal(1);
+  ledgerLimit = 10;
 
   // New customer form variables
   newCompany = '';
@@ -284,13 +366,21 @@ export class CustomersComponent implements OnInit, OnDestroy {
     const params: Record<string, string | number> = {
       page: this.page(),
       limit: this.limit(),
-      sortBy: 'company_name',
-      sortOrder: 'ASC',
+      sortBy: this.sortBy,
+      sortOrder: this.sortBy === 'outstanding_amount' ? 'DESC' : 'ASC',
     };
     if (this.searchQuery.trim()) {
       params['search'] = this.searchQuery.trim();
     }
+    if (this.outstandingFilter) {
+      params['has_outstanding'] = this.outstandingFilter;
+    }
     return params;
+  }
+
+  onFilterChange() {
+    this.page.set(1);
+    this.reload$.next();
   }
 
   onSearchChange() {
@@ -312,15 +402,60 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.reload$.next();
   }
 
-  trackCustomer(_index: number, customer: { id: number }): number {
+  trackCustomer(_index: number, customer: CustomerItem): number {
     return customer.id;
   }
 
+  trackInvoice(_index: number, invoice: LedgerInvoice): number {
+    return invoice.id;
+  }
+
+  trackPayment(_index: number, payment: LedgerPayment): number {
+    return payment.id;
+  }
+
   viewLedger(id: number) {
-    this.api.get<any>(`customers/${id}/ledger`).subscribe({
-      next: res => this.selectedCustomerLedger.set(res),
-      error: err => this.notification.error('Failed to load ledger details.')
+    this.selectedLedgerCustomerId.set(id);
+    this.ledgerInvoicePage.set(1);
+    this.ledgerPaymentPage.set(1);
+    this.loadLedger();
+  }
+
+  loadLedger() {
+    const id = this.selectedLedgerCustomerId();
+    if (!id) return;
+
+    this.ledgerLoading.set(true);
+    this.api.get<CustomerLedgerResponse>(`customers/${id}/ledger`, {
+      invoice_page: this.ledgerInvoicePage(),
+      payment_page: this.ledgerPaymentPage(),
+      limit: this.ledgerLimit,
+    }).subscribe({
+      next: res => {
+        this.selectedCustomerLedger.set(res);
+        this.ledgerInvoiceTotal.set(res.pagination?.invoices?.total ?? 0);
+        this.ledgerPaymentTotal.set(res.pagination?.payments?.total ?? 0);
+        this.ledgerInvoiceTotalPages.set(res.pagination?.invoices?.totalPages ?? 1);
+        this.ledgerPaymentTotalPages.set(res.pagination?.payments?.totalPages ?? 1);
+        this.ledgerLoading.set(false);
+      },
+      error: () => {
+        this.ledgerLoading.set(false);
+        this.notification.error('Failed to load ledger details.');
+      }
     });
+  }
+
+  goLedgerInvoicePage(nextPage: number) {
+    if (nextPage < 1 || nextPage > this.ledgerInvoiceTotalPages()) return;
+    this.ledgerInvoicePage.set(nextPage);
+    this.loadLedger();
+  }
+
+  goLedgerPaymentPage(nextPage: number) {
+    if (nextPage < 1 || nextPage > this.ledgerPaymentTotalPages()) return;
+    this.ledgerPaymentPage.set(nextPage);
+    this.loadLedger();
   }
 
   onCreateCustomer() {

@@ -8,6 +8,7 @@ import { ThemeService } from '../../../core/services/theme.service';
 import { PRODUCTION_STAGES } from '../../../features/production/constants/production-stages.config';
 import { CUTTING_PRODUCTION_MENU } from '../../../features/cutting-workflow/constants/cutting-workflow.config';
 import { CUTTING_QC_PRODUCTION_MENU } from '../../../features/cutting-qc-workflow/constants/cutting-qc-workflow.config';
+import { BENDING_PRODUCTION_MENU } from '../../../features/bending-workflow/constants/bending-workflow.config';
 import { JOB_CARD_REGISTER_PERMISSION } from '../../../core/constants/role.constants';
 
 interface MenuItem {
@@ -243,7 +244,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
   private productionWorkflowGroup(): MenuItem | null {
     const children: MenuItem[] = [];
 
-    for (const stage of PRODUCTION_STAGES.filter(s => !['completed', 'cutting', 'cutting-qc'].includes(s.key))) {
+    for (const stage of PRODUCTION_STAGES.filter(s => !['completed', 'cutting', 'cutting-qc', 'bending'].includes(s.key))) {
       const menuItem = {
         label: stage.title,
         path: stage.routePath,
@@ -278,6 +279,33 @@ export class LayoutComponent implements OnInit, OnDestroy {
             permission: item.permission,
           })).filter(item => this.canShowMenuItem(item))
         );
+      }
+
+      if (stage.key === 'bending-qc') {
+        const bendingStage = PRODUCTION_STAGES.find(s => s.key === 'bending');
+        if (bendingStage) {
+          const bendingPendingItem = {
+            label: 'Bending Jobs',
+            path: '/production/bending/pending',
+            icon: bendingStage.icon,
+            iconClass: '',
+            exact: false,
+            permission: bendingStage.viewPermission,
+          };
+          if (this.canShowMenuItem(bendingPendingItem)) {
+            children.push(bendingPendingItem);
+          }
+          children.push(
+            ...BENDING_PRODUCTION_MENU.map(item => ({
+              label: item.label,
+              path: item.path,
+              icon: item.icon,
+              iconClass: '',
+              exact: false,
+              permission: item.permission,
+            })).filter(item => this.canShowMenuItem(item))
+          );
+        }
       }
     }
 

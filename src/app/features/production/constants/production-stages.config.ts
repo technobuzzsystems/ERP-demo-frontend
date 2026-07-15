@@ -72,7 +72,7 @@ export const PRODUCTION_STAGES: ProductionStageConfig[] = [
   },
   {
     key: 'bending',
-    routePath: '/production/bending',
+    routePath: '/production/bending/pending',
     title: 'Bending',
     subtitle: 'Manage bending operations for jobs that require bending.',
     icon: '↪️',

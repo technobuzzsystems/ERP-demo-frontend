@@ -269,7 +269,7 @@ interface JobCardListResponse {
                 </div>
                 <div>
                   <label class="block text-slate-400 mb-1">Bending Operator</label>
-                  <select [(ngModel)]="formBendingOperatorId" name="formBendingOperatorId" [disabled]="!formBendingRequired" [required]="formBendingRequired" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300 disabled:opacity-50">
+                  <select [(ngModel)]="formBendingOperatorId" name="formBendingOperatorId" [disabled]="!formBendingRequired" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300 disabled:opacity-50">
                     <option value="">Select operator...</option>
                     <option *ngFor="let operator of bendingOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
                   </select>
@@ -730,11 +730,6 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.formBendingRequired && !this.formBendingOperatorId) {
-      this.notification.error('Please assign a bending operator.');
-      return;
-    }
-
     const payload = {
       customer_id: this.formCustomerId,
       drawing_id: this.formDrawingId ? Number(this.formDrawingId) : null,
@@ -748,7 +743,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       machine_operator_id: Number(this.formMachineOperatorId),
       bending_required: this.formBendingRequired,
       bending_drawing_attached: this.formBendingDrawingAttached,
-      bending_operator_id: this.formBendingRequired ? Number(this.formBendingOperatorId) : null,
+      bending_operator_id: this.formBendingRequired && this.formBendingOperatorId ? Number(this.formBendingOperatorId) : null,
       job_qty_req: this.formQtyJob,
       bending_stroke_req: this.formQtyBending,
       welding_qty_req: this.formQtyWelding,

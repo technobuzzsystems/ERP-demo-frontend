@@ -100,9 +100,26 @@ export const routes: Routes = [
       },
       {
         path: 'production/bending',
+        redirectTo: 'production/bending/pending',
+        pathMatch: 'full',
+      },
+      {
+        path: 'production/bending/pending',
         canActivate: [permissionGuard('production.bending.view')],
-        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
-        data: { stageKey: 'bending' },
+        loadComponent: () => import('./features/bending-workflow/pages/bending-workflow/bending-workflow.component').then(m => m.BendingWorkflowComponent),
+        data: { bendingTab: 'pending' },
+      },
+      {
+        path: 'production/bending/in-progress',
+        canActivate: [permissionGuard('production.bending.view')],
+        loadComponent: () => import('./features/bending-workflow/pages/bending-workflow/bending-workflow.component').then(m => m.BendingWorkflowComponent),
+        data: { bendingTab: 'in_progress' },
+      },
+      {
+        path: 'production/bending/stopped',
+        canActivate: [permissionGuard('production.bending.view')],
+        loadComponent: () => import('./features/bending-workflow/pages/bending-workflow/bending-workflow.component').then(m => m.BendingWorkflowComponent),
+        data: { bendingTab: 'stopped' },
       },
       {
         path: 'production/bending-qc',
