@@ -1,14 +1,13 @@
 import { Component, OnDestroy, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { CuttingQcWorkflowService } from '../../services/cutting-qc-workflow.service';
 import {
   CUTTING_QC_REJECT_REASONS,
-  CUTTING_QC_TAB_ROUTES,
   CUTTING_QC_TABS,
   CuttingQcTab,
   customerLabel,
@@ -20,7 +19,7 @@ import { drawingLabel } from '../../../cutting-workflow/constants/cutting-workfl
 @Component({
   selector: 'app-cutting-qc-workflow',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, RouterLinkActive],
+  imports: [CommonModule, FormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cutting-qc-workflow.component.html',
   styleUrl: './cutting-qc-workflow.component.scss',
@@ -35,7 +34,6 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
   private readonly search$ = new Subject<void>();
 
   readonly tabs = CUTTING_QC_TABS;
-  readonly tabRoutes = CUTTING_QC_TAB_ROUTES;
   readonly rejectReasons = CUTTING_QC_REJECT_REASONS;
   readonly customerLabel = customerLabel;
   readonly drawingLabel = drawingLabel;

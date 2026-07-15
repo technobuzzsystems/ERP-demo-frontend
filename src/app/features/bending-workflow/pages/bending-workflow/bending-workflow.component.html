@@ -5,25 +5,15 @@
         <span>📁</span>
         <span>Production Workflow</span>
       </div>
-      <h2 class="text-xl font-bold text-slate-100">Bending</h2>
+      <h2 class="text-xl font-bold text-slate-100">{{ pageTitle() }}</h2>
       <p class="text-xs text-slate-400 mt-1">
-        {{ pageTitle() }} — manage bending jobs that passed Cutting QC.
+        Manage bending jobs that passed Cutting QC.
       </p>
     </div>
     <span class="px-3 py-1.5 rounded-xl bg-indigo-500/10 text-indigo-400 text-xs font-bold border border-indigo-500/20 self-start">
       {{ total() }} Jobs
     </span>
   </div>
-
-  <nav class="flex flex-wrap gap-2 p-1 rounded-2xl bg-zinc-900/40 border border-white/5 w-fit">
-    @for (tab of tabs; track tab.key) {
-      <a [routerLink]="tabRoutes[tab.key]"
-         routerLinkActive="bg-indigo-600 text-white border-indigo-500/40"
-         class="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wide border border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-all">
-        {{ tab.label }}
-      </a>
-    }
-  </nav>
 
   <div class="max-w-md">
     <input

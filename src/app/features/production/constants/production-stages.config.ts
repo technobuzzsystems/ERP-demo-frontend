@@ -87,7 +87,7 @@ export const PRODUCTION_STAGES: ProductionStageConfig[] = [
   },
   {
     key: 'bending-qc',
-    routePath: '/production/bending-qc',
+    routePath: '/production/bending-qc/pending',
     title: 'Bending QC',
     subtitle: 'Quality inspection after bending operations.',
     icon: '✅',

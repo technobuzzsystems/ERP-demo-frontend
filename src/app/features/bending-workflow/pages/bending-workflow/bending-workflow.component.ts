@@ -1,13 +1,12 @@
 import { Component, OnDestroy, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { BendingWorkflowService } from '../../services/bending-workflow.service';
 import {
   BENDING_PAUSE_REASONS,
-  BENDING_TAB_ROUTES,
   BENDING_WORKFLOW_TABS,
   BendingWorkflowTab,
   bendingMachineLabel,
@@ -19,7 +18,7 @@ import {
 @Component({
   selector: 'app-bending-workflow',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, RouterLinkActive],
+  imports: [CommonModule, FormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './bending-workflow.component.html',
   styleUrl: './bending-workflow.component.scss',
@@ -33,7 +32,6 @@ export class BendingWorkflowComponent implements OnInit, OnDestroy {
   private readonly search$ = new Subject<void>();
 
   readonly tabs = BENDING_WORKFLOW_TABS;
-  readonly tabRoutes = BENDING_TAB_ROUTES;
   readonly pauseReasons = BENDING_PAUSE_REASONS;
   readonly customerLabel = customerLabel;
   readonly priorityBadgeClass = priorityBadgeClass;

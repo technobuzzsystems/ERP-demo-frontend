@@ -123,9 +123,26 @@ export const routes: Routes = [
       },
       {
         path: 'production/bending-qc',
+        redirectTo: 'production/bending-qc/pending',
+        pathMatch: 'full',
+      },
+      {
+        path: 'production/bending-qc/pending',
         canActivate: [permissionGuard('production.bending_qc.view')],
-        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
-        data: { stageKey: 'bending-qc' },
+        loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-workflow/bending-qc-workflow.component').then(m => m.BendingQcWorkflowComponent),
+        data: { qcTab: 'pending' },
+      },
+      {
+        path: 'production/bending-qc/passed',
+        canActivate: [permissionGuard('production.bending_qc.view')],
+        loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-workflow/bending-qc-workflow.component').then(m => m.BendingQcWorkflowComponent),
+        data: { qcTab: 'passed' },
+      },
+      {
+        path: 'production/bending-qc/rejected',
+        canActivate: [permissionGuard('production.bending_qc.view')],
+        loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-workflow/bending-qc-workflow.component').then(m => m.BendingQcWorkflowComponent),
+        data: { qcTab: 'rejected' },
       },
       {
         path: 'production/invoicing',
