@@ -107,26 +107,15 @@
         </table>
       </div>
       <!-- Pagination Footer -->
-      <div class="px-6 py-4 bg-surface-container-low/30 border-t border-outline-variant/30 flex flex-col md:flex-row items-center justify-between gap-4">
-        <p class="text-body-sm text-outline">Showing {{ users().length > 0 ? (pageIndex() * pageSize()) + 1 : 0 }} to {{ (pageIndex() * pageSize()) + users().length }} of {{ total() }} users</p>
-        <div class="flex items-center gap-2">
-          <button (click)="prevPage()" [disabled]="pageIndex() === 0" class="p-2 rounded-lg border border-outline-variant hover:bg-surface-container transition-all disabled:opacity-30">
-            <span class="material-symbols-outlined text-[20px]">chevron_left</span>
-          </button>
-          
-          @for (page of pages(); track page) {
-            <button (click)="goToPage(page)" 
-                    class="w-8 h-8 rounded-lg text-[12px] font-bold transition-all"
-                    [ngClass]="page === (pageIndex() + 1) ? 'bg-primary text-white' : 'hover:bg-surface-container text-on-surface-variant'">
-              {{ page }}
-            </button>
-          }
-
-          <button (click)="nextPage()" [disabled]="pageIndex() >= totalPages() - 1" class="p-2 rounded-lg border border-outline-variant hover:bg-surface-container transition-all disabled:opacity-30">
-            <span class="material-symbols-outlined text-[20px]">chevron_right</span>
-          </button>
-        </div>
-      </div>
+      <mat-paginator
+        class="bg-surface-container-low/30 border-t border-outline-variant/30"
+        [length]="total()"
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="pageSizeOptions"
+        (page)="onPageChange($event)"
+        showFirstLastButtons
+      />
     }
   </section>
 </div>

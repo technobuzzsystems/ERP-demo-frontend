@@ -1,13 +1,11 @@
-import { Component, OnInit, inject, signal, DestroyRef } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
-import { MatTableModule } from '@angular/material/table';
-import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatDialog } from '@angular/material/dialog';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 
 import { RoleService } from '../../services/role.service';
 import { Role } from '../../models/role.interface';
@@ -22,8 +20,6 @@ import {
 import { NotificationService } from '../../../../core/services/notification.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { HasPermissionDirective } from '../../../../core/directives/has-permission.directive';
-import { BreadcrumbComponent } from '../../../../shared/components/breadcrumb/breadcrumb.component';
-import { PageBackNavComponent } from '../../../../shared/components/page-back-nav/page-back-nav.component';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData,
@@ -36,11 +32,7 @@ import {
     CommonModule,
     ReactiveFormsModule,
     RouterLink,
-    MatTableModule,
     MatPaginatorModule,
-    MatSortModule,
-    BreadcrumbComponent,
-    PageBackNavComponent,
     HasPermissionDirective,
   ],
   templateUrl: './role-list.component.html',
@@ -65,7 +57,6 @@ export class RoleListComponent implements OnInit {
     'name',
     'description',
     'status',
-    'created_at',
     'actions',
   ];
 
@@ -86,6 +77,12 @@ export class RoleListComponent implements OnInit {
     search: new FormControl('', { nonNullable: true }),
     status: new FormControl<'' | 'Active' | 'Inactive'>('', { nonNullable: true }),
   });
+
+  onPageChange(event: PageEvent): void {
+    this.pageIndex.set(event.pageIndex);
+    this.pageSize.set(event.pageSize);
+    this.loadRoles();
+  }
 
   ngOnInit(): void {
     this.filters.valueChanges
@@ -121,25 +118,6 @@ export class RoleListComponent implements OnInit {
           this.notification.error(this.roleService.extractErrorMessage(err, 'Failed to load roles'));
         },
       });
-  }
-
-  onPageChange(event: PageEvent): void {
-    this.pageIndex.set(event.pageIndex);
-    this.pageSize.set(event.pageSize);
-    this.loadRoles();
-  }
-
-  onSortChange(sort: Sort): void {
-    if (!sort.active || sort.direction === '') {
-      this.sortBy.set('name');
-      this.sortOrder.set('ASC');
-    } else {
-      const active = sort.active === 'created_at' ? 'created_at' : 'name';
-      this.sortBy.set(active);
-      this.sortOrder.set(sort.direction === 'desc' ? 'DESC' : 'ASC');
-    }
-    this.pageIndex.set(0);
-    this.loadRoles();
   }
 
   viewRole(role: Role): void {

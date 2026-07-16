@@ -20,8 +20,7 @@ import {
 } from '../../models/permission.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
-import { BreadcrumbComponent } from '../../../../shared/components/breadcrumb/breadcrumb.component';
-import { PageBackNavComponent } from '../../../../shared/components/page-back-nav/page-back-nav.component';
+import { HasPermissionDirective } from '../../../../core/directives/has-permission.directive';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData,
@@ -37,8 +36,7 @@ import {
     MatTableModule,
     MatPaginatorModule,
     MatSortModule,
-    BreadcrumbComponent,
-    PageBackNavComponent,
+    HasPermissionDirective,
   ],
   templateUrl: './permission-list.component.html',
   styleUrl: './permission-list.component.scss',
@@ -62,7 +60,6 @@ export class PermissionListComponent implements OnInit {
     'permission_code',
     'description',
     'status',
-    'created_at',
     'actions',
   ];
 

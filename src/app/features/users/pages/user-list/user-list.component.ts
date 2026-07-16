@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 
 import { UserService } from '../../services/user.service';
 import { User, ActiveRoleOption } from '../../models/user.interface';
@@ -34,6 +35,7 @@ import {
     CommonModule,
     ReactiveFormsModule,
     RouterLink,
+    MatPaginatorModule,
     HasPermissionDirective,
   ],
   templateUrl: './user-list.component.html',
@@ -74,28 +76,10 @@ export class UserListComponent implements OnInit {
     role_id: new FormControl<'' | number>('', { nonNullable: true }),
   });
 
-  readonly totalPages = computed(() => Math.ceil(this.total() / this.pageSize()));
-  readonly pages = computed(() => Array.from({ length: this.totalPages() }, (_, i) => i + 1));
-
-  goToPage(page: number): void {
-    if (page >= 1 && page <= this.totalPages()) {
-      this.pageIndex.set(page - 1);
-      this.loadUsers();
-    }
-  }
-
-  nextPage(): void {
-    if (this.pageIndex() < this.totalPages() - 1) {
-      this.pageIndex.set(this.pageIndex() + 1);
-      this.loadUsers();
-    }
-  }
-
-  prevPage(): void {
-    if (this.pageIndex() > 0) {
-      this.pageIndex.set(this.pageIndex() - 1);
-      this.loadUsers();
-    }
+  onPageChange(event: PageEvent): void {
+    this.pageIndex.set(event.pageIndex);
+    this.pageSize.set(event.pageSize);
+    this.loadUsers();
   }
 
   ngOnInit(): void {
