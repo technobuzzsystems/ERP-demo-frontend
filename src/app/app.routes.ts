@@ -80,6 +80,8 @@ export const routes: Routes = [
           'production.bending_qc.view',
           'production.cutting.view',
           'production.bending.view',
+          'production.invoicing.view',
+          'production.dispatch.view',
         ])],
         loadComponent: () =>
           import('./features/job-card/pages/job-card-view/job-card-view.component').then(
@@ -180,9 +182,26 @@ export const routes: Routes = [
       },
       {
         path: 'production/invoicing',
+        redirectTo: 'production/invoicing/pending',
+        pathMatch: 'full',
+      },
+      {
+        path: 'production/invoicing/pending',
         canActivate: [permissionGuard('production.invoicing.view')],
-        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
-        data: { stageKey: 'invoicing' },
+        loadComponent: () =>
+          import('./features/invoicing-workflow/pages/invoicing-workflow/invoicing-workflow.component').then(
+            (m) => m.InvoicingWorkflowComponent
+          ),
+        data: { invoicingTab: 'pending' },
+      },
+      {
+        path: 'production/invoicing/created',
+        canActivate: [permissionGuard('production.invoicing.view')],
+        loadComponent: () =>
+          import('./features/invoicing-workflow/pages/invoicing-workflow/invoicing-workflow.component').then(
+            (m) => m.InvoicingWorkflowComponent
+          ),
+        data: { invoicingTab: 'invoices' },
       },
       {
         path: 'production/dispatch',
@@ -200,6 +219,12 @@ export const routes: Routes = [
         canActivate: [permissionGuard('production.dispatch.view')],
         loadComponent: () => import('./features/dispatch-workflow/pages/dispatch-workflow/dispatch-workflow.component').then(m => m.DispatchWorkflowComponent),
         data: { dispatchTab: 'ready_to_dispatch' },
+      },
+      {
+        path: 'production/dispatch/dispatched',
+        canActivate: [permissionGuard('production.dispatch.view')],
+        loadComponent: () => import('./features/dispatch-workflow/pages/dispatch-workflow/dispatch-workflow.component').then(m => m.DispatchWorkflowComponent),
+        data: { dispatchTab: 'dispatched' },
       },
       {
         path: 'production/completed',

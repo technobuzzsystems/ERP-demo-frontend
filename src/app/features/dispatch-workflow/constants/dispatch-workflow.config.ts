@@ -1,8 +1,9 @@
-export type DispatchTab = 'ready_for_dispatch' | 'ready_to_dispatch';
+export type DispatchTab = 'ready_for_dispatch' | 'ready_to_dispatch' | 'dispatched';
 
 export interface DispatchTabConfig {
   key: DispatchTab;
   label: string;
+  subtitle: string;
   badgeClass: string;
   emptyMessage: string;
 }
@@ -10,20 +11,30 @@ export interface DispatchTabConfig {
 export const DISPATCH_TAB_ROUTES: Record<DispatchTab, string> = {
   ready_for_dispatch: '/production/dispatch/ready-for-dispatch',
   ready_to_dispatch: '/production/dispatch/ready-to-dispatch',
+  dispatched: '/production/dispatch/dispatched',
 };
 
 export const DISPATCH_TABS: DispatchTabConfig[] = [
   {
     key: 'ready_for_dispatch',
     label: 'Ready for Dispatch',
+    subtitle: 'Invoiced jobs waiting for delivery challan creation.',
     badgeClass: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
     emptyMessage: 'No invoiced jobs waiting for delivery challan.',
   },
   {
     key: 'ready_to_dispatch',
     label: 'Ready to Dispatch',
+    subtitle: 'Generate challan, print documents, and mark jobs as dispatched.',
     badgeClass: 'bg-teal-500/10 text-teal-400 border-teal-500/20',
     emptyMessage: 'No jobs with challan ready for final dispatch.',
+  },
+  {
+    key: 'dispatched',
+    label: 'Dispatched Jobs',
+    subtitle: 'Completed jobs that have been dispatched to the customer.',
+    badgeClass: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+    emptyMessage: 'No dispatched jobs yet.',
   },
 ];
 
@@ -40,6 +51,13 @@ export const DISPATCH_PRODUCTION_MENU = [
     path: '/production/dispatch/ready-to-dispatch',
     icon: '🚚',
     dispatchTab: 'ready_to_dispatch' as DispatchTab,
+    permission: 'production.dispatch.view',
+  },
+  {
+    label: 'Dispatched Jobs',
+    path: '/production/dispatch/dispatched',
+    icon: '✅',
+    dispatchTab: 'dispatched' as DispatchTab,
     permission: 'production.dispatch.view',
   },
 ];
@@ -73,5 +91,12 @@ export function challanNumber(job: {
 }
 
 export function dispatchStatusLabel(job: { dispatch_status_label?: string; dispatch_status?: string | null; status?: string }): string {
+  if (job.status === 'Completed') return 'Dispatched';
   return job.dispatch_status_label || job.dispatch_status || job.status || 'N/A';
+}
+
+export function dispatchedDate(job: { dispatched_at?: string | null; date_of_dispatch?: string | null }): string {
+  const raw = job.dispatched_at || job.date_of_dispatch;
+  if (!raw) return 'N/A';
+  return new Date(raw).toLocaleDateString('en-IN');
 }

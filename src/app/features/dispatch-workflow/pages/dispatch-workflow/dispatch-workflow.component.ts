@@ -1,16 +1,19 @@
 import { Component, OnDestroy, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { InvoicePrintComponent } from '../../../invoicing-workflow/components/invoice-print/invoice-print.component';
+import { InvoiceDetail } from '../../../invoicing-workflow/models/invoice.model';
 import { DispatchWorkflowService } from '../../services/dispatch-workflow.service';
 import {
   DISPATCH_TABS,
   DispatchTab,
   challanNumber,
   customerLabel,
+  dispatchedDate,
   dispatchStatusLabel,
   invoiceAmount,
   invoiceDate,
@@ -20,13 +23,21 @@ import {
 @Component({
   selector: 'app-dispatch-workflow',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, InvoicePrintComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [`
+    .print-only { display: none; }
+    @media print {
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+    }
+  `],
   templateUrl: './dispatch-workflow.component.html',
   styleUrl: './dispatch-workflow.component.scss',
 })
 export class DispatchWorkflowComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly workflowService = inject(DispatchWorkflowService);
   private readonly notification = inject(NotificationService);
@@ -41,6 +52,7 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
   readonly invoiceAmount = invoiceAmount;
   readonly challanNumber = challanNumber;
   readonly dispatchStatusLabel = dispatchStatusLabel;
+  readonly dispatchedDate = dispatchedDate;
 
   activeTab = signal<DispatchTab>('ready_for_dispatch');
   jobCards = signal<any[]>([]);
@@ -65,6 +77,8 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
 
   showInvoiceDialog = signal(false);
   invoiceTargetJob = signal<any | null>(null);
+  displayedInvoice = signal<InvoiceDetail | null>(null);
+  invoiceLoading = signal(false);
   invoiceDialogMode = signal<'view' | 'print'>('view');
 
   showChallanPrintDialog = signal(false);
@@ -113,6 +127,7 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
         if (dispatchTab && dispatchTab !== this.activeTab()) {
           this.activeTab.set(dispatchTab);
           this.page.set(1);
+          this.searchQuery = '';
           this.reload$.next();
         }
       });
@@ -133,8 +148,16 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
     return this.tabConfig(this.activeTab())?.label ?? 'Dispatch';
   }
 
+  pageSubtitle(): string {
+    return this.tabConfig(this.activeTab())?.subtitle ?? '';
+  }
+
   tabConfig(tab: DispatchTab) {
     return this.tabs.find((item) => item.key === tab);
+  }
+
+  currentRoute(): string {
+    return this.router.url.split('?')[0];
   }
 
   onSearchChange(): void {
@@ -208,17 +231,40 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
   }
 
   openInvoiceDialog(job: any, mode: 'view' | 'print'): void {
+    const invoiceId = job?.tax_invoice_id || job?.taxInvoice?.id;
+    if (!invoiceId) {
+      this.notification.error('No invoice found for this job.');
+      return;
+    }
+
     this.invoiceTargetJob.set(job);
     this.invoiceDialogMode.set(mode);
+    this.invoiceLoading.set(true);
     this.showInvoiceDialog.set(true);
-    if (mode === 'print') {
-      setTimeout(() => this.printActiveDialog('invoice-print-area'), 300);
-    }
+    this.displayedInvoice.set(null);
+
+    this.workflowService.getInvoice(invoiceId).subscribe({
+      next: (invoice) => {
+        this.displayedInvoice.set(invoice);
+        this.invoiceLoading.set(false);
+        if (mode === 'print') {
+          setTimeout(() => this.printInvoice(), 300);
+        }
+      },
+      error: () => {
+        this.invoiceLoading.set(false);
+        this.showInvoiceDialog.set(false);
+        this.invoiceTargetJob.set(null);
+        this.notification.error('Failed to load invoice.');
+      },
+    });
   }
 
   closeInvoiceDialog(): void {
     this.showInvoiceDialog.set(false);
     this.invoiceTargetJob.set(null);
+    this.displayedInvoice.set(null);
+    this.invoiceLoading.set(false);
   }
 
   openChallanPrintDialog(job: any): void {
@@ -250,7 +296,7 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
   }
 
   printInvoice(): void {
-    this.printActiveDialog('invoice-print-area');
+    setTimeout(() => window.print(), 150);
   }
 
   printChallan(): void {

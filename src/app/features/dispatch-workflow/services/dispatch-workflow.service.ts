@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
+import { InvoiceDetail } from '../../invoicing-workflow/models/invoice.model';
 import { DispatchTab } from '../constants/dispatch-workflow.config';
 
 export interface DispatchWorkflowResponse {
@@ -46,5 +47,9 @@ export class DispatchWorkflowService {
 
   markDispatched(jobCardId: number): Observable<any> {
     return this.runAction(jobCardId, 'mark_dispatched');
+  }
+
+  getInvoice(id: number): Observable<InvoiceDetail> {
+    return this.api.get<InvoiceDetail>(`invoices/${id}`);
   }
 }

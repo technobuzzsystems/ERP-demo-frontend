@@ -1,4 +1,4 @@
-<div class="dispatch-workflow space-y-6">
+<div class="dispatch-workflow space-y-6 no-print">
   <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
     <div>
       <div class="flex items-center gap-2 text-xs text-teal-400 font-semibold uppercase tracking-wider mb-1">
@@ -6,9 +6,7 @@
         <span>Production Workflow</span>
       </div>
       <h2 class="text-xl font-bold text-slate-100">{{ pageTitle() }}</h2>
-      <p class="text-xs text-slate-400 mt-1">
-        Generate challan, print documents, and mark jobs as dispatched.
-      </p>
+      <p class="text-xs text-slate-400 mt-1">{{ pageSubtitle() }}</p>
     </div>
     <span class="px-3 py-1.5 rounded-xl bg-teal-500/10 text-teal-400 text-xs font-bold border border-teal-500/20 self-start">
       {{ total() }} Jobs
@@ -59,11 +57,18 @@
                 <th class="py-3 px-3">Material</th>
                 <th class="py-3 px-3">Qty</th>
                 <th class="py-3 px-3">Dispatch Status</th>
-              } @else {
+              } @else if (activeTab() === 'ready_to_dispatch') {
                 <th class="py-3 px-3">Invoice No</th>
                 <th class="py-3 px-3">Challan No</th>
                 <th class="py-3 px-3">Vehicle</th>
                 <th class="py-3 px-3">Driver</th>
+              } @else {
+                <th class="py-3 px-3">Customer</th>
+                <th class="py-3 px-3">Invoice No</th>
+                <th class="py-3 px-3">Challan No</th>
+                <th class="py-3 px-3">Vehicle</th>
+                <th class="py-3 px-3">Driver</th>
+                <th class="py-3 px-3">Dispatch Date</th>
               }
               <th class="py-3 px-3 text-right">Actions</th>
             </tr>
@@ -89,18 +94,25 @@
                       {{ dispatchStatusLabel(job) }}
                     </span>
                   </td>
-                } @else {
+                } @else if (activeTab() === 'ready_to_dispatch') {
                   <td class="py-3 px-3 text-slate-300 font-mono">{{ invoiceNumber(job) }}</td>
                   <td class="py-3 px-3 text-slate-300 font-mono">{{ challanNumber(job) }}</td>
                   <td class="py-3 px-3 text-slate-300">{{ job.vehicle_number || 'N/A' }}</td>
                   <td class="py-3 px-3 text-slate-300">{{ job.driver_name || 'N/A' }}</td>
+                } @else {
+                  <td class="py-3 px-3 text-slate-200">{{ customerLabel(job) }}</td>
+                  <td class="py-3 px-3 text-slate-300 font-mono">{{ invoiceNumber(job) }}</td>
+                  <td class="py-3 px-3 text-slate-300 font-mono">{{ challanNumber(job) }}</td>
+                  <td class="py-3 px-3 text-slate-300">{{ job.vehicle_number || 'N/A' }}</td>
+                  <td class="py-3 px-3 text-slate-300">{{ job.driver_name || 'N/A' }}</td>
+                  <td class="py-3 px-3 text-slate-300">{{ dispatchedDate(job) }}</td>
                 }
 
                 <td class="py-3 px-3">
                   <div class="flex flex-wrap gap-1.5 justify-end">
                     <a
-                      [routerLink]="['/job-cards', job.id]"
-                      [queryParams]="{ view: 'workbench' }"
+                      [routerLink]="['/production/job-cards', job.id, 'view']"
+                      [queryParams]="{ returnTo: currentRoute() }"
                       class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-slate-700/40 hover:bg-slate-700 text-slate-200 transition-all"
                     >
                       View Job Card
@@ -149,6 +161,19 @@
                           Mark as Dispatched
                         </button>
                       }
+                    }
+
+                    @if (activeTab() === 'dispatched') {
+                      <button
+                        type="button"
+                        (click)="openChallanPrintDialog(job)"
+                        class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-slate-700/40 hover:bg-slate-700 text-slate-200 transition-all"
+                      >
+                        Print Challan
+                      </button>
+                      <span class="px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        Dispatched
+                      </span>
                     }
                   </div>
                 </td>
@@ -303,62 +328,53 @@
 }
 
 @if (showInvoiceDialog()) {
-  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-    <div class="w-full max-w-md rounded-2xl glass-panel border border-slate-700 shadow-2xl p-5 md:p-6 space-y-4">
-      <div class="flex items-start justify-between gap-3">
+  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm no-print">
+    <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl glass-panel border border-slate-700 shadow-2xl p-5 md:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h3 class="text-lg font-bold text-slate-100">Tax Invoice</h3>
-          <p class="text-xs text-slate-400 mt-1">Job {{ invoiceTargetJob()?.job_number }}</p>
+          <h3 class="text-lg font-bold text-slate-100">
+            Invoice — {{ displayedInvoice()?.invoice_number || invoiceNumber(invoiceTargetJob()) }}
+          </h3>
+          <p class="text-xs text-slate-400 mt-1">
+            Job Card {{ invoiceTargetJob()?.job_number }} | {{ customerLabel(invoiceTargetJob()) }}
+          </p>
         </div>
-        <button type="button" (click)="closeInvoiceDialog()" class="text-slate-400 hover:text-slate-200 text-xl leading-none">&times;</button>
-      </div>
-
-      <div id="invoice-print-area" class="space-y-3 text-sm">
-        <div class="flex justify-between gap-3">
-          <span class="text-slate-400">Invoice Number</span>
-          <span class="font-semibold text-slate-100 font-mono">{{ invoiceNumber(invoiceTargetJob()) }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-slate-400">Invoice Date</span>
-          <span class="font-semibold text-slate-100">{{ invoiceDate(invoiceTargetJob()) }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-slate-400">Customer</span>
-          <span class="font-semibold text-slate-100 text-right">{{ customerLabel(invoiceTargetJob()) }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-slate-400">Material</span>
-          <span class="font-semibold text-slate-100">{{ invoiceTargetJob()?.material_name }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-slate-400">Quantity</span>
-          <span class="font-semibold text-slate-100">{{ invoiceTargetJob()?.job_qty ?? '—' }}</span>
-        </div>
-        <div class="flex justify-between gap-3 border-t border-slate-700 pt-3">
-          <span class="text-slate-400">Invoice Amount</span>
-          <span class="font-bold text-teal-400 text-lg">{{ invoiceAmount(invoiceTargetJob()) }}</span>
+        <div class="flex gap-2">
+          @if (displayedInvoice()) {
+            <button
+              type="button"
+              (click)="printInvoice()"
+              class="px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white"
+            >
+              Print Invoice
+            </button>
+          }
+          <button
+            type="button"
+            (click)="closeInvoiceDialog()"
+            class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-700 hover:bg-slate-800 text-slate-300"
+          >
+            Close
+          </button>
         </div>
       </div>
 
-      <div class="flex gap-2 pt-2">
-        <button
-          type="button"
-          (click)="closeInvoiceDialog()"
-          class="flex-1 py-2.5 rounded-xl border border-slate-700 hover:bg-slate-800 text-sm font-semibold text-slate-300"
-        >
-          Close
-        </button>
-        <button
-          type="button"
-          (click)="printInvoice()"
-          class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold"
-        >
-          Print
-        </button>
-      </div>
+      @if (invoiceLoading()) {
+        <div class="py-12 text-center text-slate-400 text-sm">Loading invoice...</div>
+      } @else if (displayedInvoice(); as invoice) {
+        <div class="overflow-x-auto rounded-xl border border-slate-700 bg-white">
+          <app-invoice-print [invoice]="invoice" />
+        </div>
+      }
     </div>
   </div>
 }
+
+<div class="print-only">
+  @if (displayedInvoice(); as invoice) {
+    <app-invoice-print [invoice]="invoice" />
+  }
+</div>
 
 @if (showChallanPrintDialog()) {
   <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">

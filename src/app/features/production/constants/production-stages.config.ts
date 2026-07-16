@@ -102,7 +102,7 @@ export const PRODUCTION_STAGES: ProductionStageConfig[] = [
   },
   {
     key: 'invoicing',
-    routePath: '/production/invoicing',
+    routePath: '/production/invoicing/pending',
     title: 'Invoicing',
     subtitle: 'Generate invoices, print, and prepare jobs for dispatch.',
     icon: '🧾',
@@ -110,9 +110,8 @@ export const PRODUCTION_STAGES: ProductionStageConfig[] = [
     viewPermission: 'production.invoicing.view',
     managePermission: 'production.invoicing.manage',
     actions: [
-      { id: 'invoice', label: 'Generate Invoice', workflowAction: 'generate_invoice', type: 'workflow', variant: 'primary', permission: 'production.invoicing.manage' },
+      { id: 'view', label: 'View Job', type: 'navigate', navigatePath: '/production/job-cards', navigateSuffix: 'view', variant: 'secondary' },
       { id: 'print', label: 'Print Job Card', type: 'print', variant: 'secondary', permission: 'jobcards.print' },
-      { id: 'workbench', label: 'Open Job', type: 'navigate', navigatePath: '/job-cards', queryParams: { view: 'workbench' }, variant: 'secondary' },
     ],
   },
   {
