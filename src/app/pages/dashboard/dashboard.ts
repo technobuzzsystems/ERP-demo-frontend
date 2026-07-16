@@ -31,7 +31,7 @@ interface DashboardStats {
           </p>
           <div class="mt-5 flex gap-3 flex-wrap">
             @if (canAccessJobCards()) {
-              <a routerLink="/job-cards" class="px-5 py-2.5 bg-white text-emerald-900 rounded-xl font-bold text-xs shadow-md shadow-black/10 active:scale-[0.98] transition-all">📋 View Job Cards</a>
+              <a routerLink="/job-cards" class="px-5 py-2.5 bg-white text-emerald-900 rounded-xl font-bold text-xs shadow-md shadow-gray-200/50 active:scale-[0.98] transition-all">📋 View Job Cards</a>
             }
             <a routerLink="/inquiries" class="px-5 py-2.5 bg-emerald-950/40 text-white border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-900/40 transition-all">📩 Manage Inquiries</a>
             @if (canAccessProcurement()) {
@@ -47,9 +47,9 @@ interface DashboardStats {
       <!-- Stats Grid -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <!-- Revenue Widget -->
-        <div class="p-5 rounded-2xl glass-panel shadow-sm border border-white/5 flex items-center justify-between">
+        <div class="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
           <div>
-            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Operations Value</p>
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Operations Value</p>
             <h3 class="text-2xl font-bold mt-1.5 bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">₹1,85,420</h3>
             <span class="text-[10px] text-emerald-500 font-medium">✓ Auto Computed</span>
           </div>
@@ -57,11 +57,11 @@ interface DashboardStats {
         </div>
 
         <!-- Cutting Utilization Rate Widget -->
-        <div class="p-5 rounded-2xl glass-panel shadow-sm border border-white/5 flex items-center justify-between">
+        <div class="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
           <div>
-            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Avg Sheet Utilization</p>
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Avg Sheet Utilization</p>
             <h3 class="text-2xl font-bold mt-1.5">{{ stats()?.averageUtilizationPct?.toFixed(1) || '82.5' }}%</h3>
-            <div class="w-24 bg-slate-800 h-1.5 rounded-full mt-2.5 overflow-hidden">
+            <div class="w-24 bg-gray-100 h-1.5 rounded-full mt-2.5 overflow-hidden">
               <div class="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full" [style.width]="(stats()?.averageUtilizationPct || 82.5) + '%'"></div>
             </div>
           </div>
@@ -69,21 +69,21 @@ interface DashboardStats {
         </div>
 
         <!-- Total Meters Cut Widget -->
-        <div class="p-5 rounded-2xl glass-panel shadow-sm border border-white/5 flex items-center justify-between">
+        <div class="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
           <div>
-            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Cut Length</p>
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Cut Length</p>
             <h3 class="text-2xl font-bold mt-1.5">{{ stats()?.totalLengthMeters?.toFixed(2) || '0.51' }} m</h3>
-            <span class="text-[10px] text-slate-400 font-medium">From Nesting Data</span>
+            <span class="text-[10px] text-gray-500 font-medium">From Nesting Data</span>
           </div>
           <span class="text-2xl p-3.5 rounded-xl bg-amber-500/10 text-amber-500">📐</span>
         </div>
 
         <!-- Running Hours Widget -->
-        <div class="p-5 rounded-2xl glass-panel shadow-sm border border-white/5 flex items-center justify-between">
+        <div class="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
           <div>
-            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Laser Job Time</p>
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Laser Job Time</p>
             <h3 class="text-2xl font-bold mt-1.5">{{ stats()?.totalTimeHours?.toFixed(4) || '0.0044' }} Hrs</h3>
-            <span class="text-[10px] text-slate-400 font-medium">Total cutting duration</span>
+            <span class="text-[10px] text-gray-500 font-medium">Total cutting duration</span>
           </div>
           <span class="text-2xl p-3.5 rounded-xl bg-blue-500/10 text-blue-500">⏱️</span>
         </div>
@@ -93,18 +93,18 @@ interface DashboardStats {
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
         <!-- Left: Recent CNC Nesting Production Reports -->
-        <div class="lg:col-span-2 p-6 rounded-2xl glass-panel shadow-sm space-y-4">
-          <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div class="lg:col-span-2 p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm space-y-4">
+          <div class="flex items-center justify-between border-b border-gray-200 dark:border-gray-200 pb-3">
             <h3 class="font-bold text-base flex items-center gap-2">
               <span>📉</span> Recent Laser Nesting Reports
             </h3>
-            <span class="text-xs text-slate-400">Auto parsed from CNC</span>
+            <span class="text-xs text-gray-500">Auto parsed from CNC</span>
           </div>
 
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs border-collapse">
               <thead>
-                <tr class="text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <tr class="text-gray-500 border-b border-gray-200 dark:border-gray-200 ">
                   <th class="py-3 px-2">Job Card</th>
                   <th class="py-3 px-2">Client / Drawing</th>
                   <th class="py-3 px-2">Material / Thk</th>
@@ -115,11 +115,11 @@ interface DashboardStats {
               </thead>
               <tbody>
                 <tr *ngFor="let rep of stats()?.recentReports ?? []" 
-                    class="border-b border-slate-200/50 dark:border-slate-800/30 hover:bg-slate-200/20 dark:hover:bg-slate-800/20 transition-all">
+                    class="border-b border-gray-200 dark:border-gray-200 hover:bg-gray-50/50 dark:hover:bg-gray-100/50 transition-all">
                   <td class="py-4 px-2 font-semibold text-emerald-500">{{ rep.job_num }}</td>
                   <td class="py-4 px-2">
                     <div class="font-medium">{{ rep.client_name }}</div>
-                    <div class="text-[10px] text-slate-400 truncate max-w-[150px]">{{ rep.plate_num }}</div>
+                    <div class="text-[10px] text-gray-500 truncate max-w-[150px]">{{ rep.plate_num }}</div>
                   </td>
                   <td class="py-4 px-2">{{ rep.material_name }} / {{ rep.thickness }}</td>
                   <td class="py-4 px-2">{{ rep.sheet_size }}</td>
@@ -132,7 +132,7 @@ interface DashboardStats {
                   </td>
                 </tr>
                 <tr *ngIf="!stats()?.recentReports?.length">
-                  <td colspan="6" class="text-center py-6 text-slate-400">No CNC production reports registered yet.</td>
+                  <td colspan="6" class="text-center py-6 text-gray-500">No CNC production reports registered yet.</td>
                 </tr>
               </tbody>
             </table>
@@ -140,27 +140,27 @@ interface DashboardStats {
         </div>
 
         <!-- Right: Active Factory Machines Status -->
-        <div class="p-6 rounded-2xl glass-panel shadow-sm flex flex-col space-y-4">
-          <h3 class="font-bold text-base border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center gap-2">
+        <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm flex flex-col space-y-4">
+          <h3 class="font-bold text-base border-b border-gray-200 dark:border-gray-200 pb-3 flex items-center gap-2">
             <span>⚙️</span> Machine Dashboard
           </h3>
           
           <div class="flex-1 space-y-4">
-            <div *ngFor="let m of machines()" class="p-4 rounded-xl bg-slate-200/30 dark:bg-slate-900/30 border border-white/5 flex items-center justify-between">
+            <div *ngFor="let m of machines()" class="p-4 rounded-xl bg-gray-50 dark:bg-gray-50/30 border border-gray-200 flex items-center justify-between">
               <div>
                 <h4 class="font-semibold text-sm">{{ m.name }}</h4>
-                <p class="text-xs text-slate-400">Cap: {{ m.capacity }} | Run time: {{ m.running_hours }} hrs</p>
+                <p class="text-xs text-gray-500">Cap: {{ m.capacity }} | Run time: {{ m.running_hours }} hrs</p>
               </div>
               <span class="px-2 py-1 text-[9px] font-bold uppercase rounded-lg" 
                     [ngClass]="{
                       'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20': m.status === 'Active',
                       'bg-amber-500/10 text-amber-500 border border-amber-500/20': m.status === 'Under Maintenance',
-                      'bg-slate-500/10 text-slate-400 border border-slate-500/20': m.status === 'Idle'
+                      'bg-slate-500/10 text-gray-500 border border-slate-500/20': m.status === 'Idle'
                     }">
                 {{ m.status }}
               </span>
             </div>
-            <div *ngIf="!machines().length" class="text-center py-6 text-slate-400">No active machines defined.</div>
+            <div *ngIf="!machines().length" class="text-center py-6 text-gray-500">No active machines defined.</div>
           </div>
         </div>
 

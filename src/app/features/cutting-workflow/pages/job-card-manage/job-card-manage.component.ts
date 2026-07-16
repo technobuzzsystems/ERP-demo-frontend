@@ -21,15 +21,15 @@ import { environment } from '../../../../../environments/environment';
   `],
   template: `
     <div class="space-y-6">
-      <div class="flex items-center justify-between no-print border-b border-slate-800 pb-4">
+      <div class="flex items-center justify-between no-print border-b border-gray-200 pb-4">
         <div>
-          <button type="button" (click)="goBack()" class="text-xs text-slate-400 hover:text-white flex items-center gap-1 mb-2">
+          <button type="button" (click)="goBack()" class="text-xs text-gray-500 hover:text-white flex items-center gap-1 mb-2">
             ← Back to jobs
           </button>
           <h2 class="text-xl font-bold flex items-center gap-3">
             <span>Manage Job:</span>
             <span class="text-emerald-500 font-semibold">{{ jobCard()?.job_number }}</span>
-            <span *ngIf="jobCard()?.id" class="text-xs text-slate-500 font-mono">#{{ jobCard()?.id }}</span>
+            <span *ngIf="jobCard()?.id" class="text-xs text-gray-500 font-mono">#{{ jobCard()?.id }}</span>
           </h2>
         </div>
         <div class="flex gap-2">
@@ -47,8 +47,8 @@ import { environment } from '../../../../../environments/environment';
 
       <div *ngIf="jobCard() as card" class="grid grid-cols-1 lg:grid-cols-3 gap-6 no-print">
         <div class="lg:col-span-2 space-y-6">
-          <div class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3 flex justify-between">
+          <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 space-y-4">
+            <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3 flex justify-between">
               <span>Shopfloor Checklist Progress</span>
               <span class="text-[10px] text-amber-500 font-medium">Operator Update Required</span>
             </h3>
@@ -56,7 +56,7 @@ import { environment } from '../../../../../environments/environment';
             <div class="overflow-x-auto text-xs">
               <table class="w-full text-left border-collapse">
                 <thead>
-                  <tr class="text-slate-400 border-b border-slate-800">
+                  <tr class="text-gray-500 border-b border-gray-200 ">
                     <th class="py-2.5">Particular Process</th>
                     <th class="py-2.5 text-center">Required Qty</th>
                     <th class="py-2.5 text-center">Actual Qty</th>
@@ -64,18 +64,18 @@ import { environment } from '../../../../../environments/environment';
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let proc of processes()" class="border-b border-slate-800/40">
-                    <td class="py-3 font-semibold text-slate-300">{{ proc.particular }}</td>
-                    <td class="py-3 text-center font-bold text-slate-400">{{ proc.required_qty }}</td>
+                  <tr *ngFor="let proc of processes()" class="border-b border-gray-200 /40">
+                    <td class="py-3 font-semibold text-gray-900">{{ proc.particular }}</td>
+                    <td class="py-3 text-center font-bold text-gray-500">{{ proc.required_qty }}</td>
                     <td class="py-3 text-center">
                       <input type="number"
                              [(ngModel)]="proc.actual_qty"
-                             class="w-16 p-1.5 rounded bg-zinc-950 border border-white/10 outline-none focus:border-emerald-500 font-semibold text-center text-emerald-400">
+                             class="w-16 p-1.5 rounded bg-zinc-950 border border-gray-200 outline-none focus:border-emerald-500 font-semibold text-center text-emerald-400">
                     </td>
                     <td class="py-3">
                       <input type="text"
                              [(ngModel)]="proc.remark"
-                             class="w-full p-1.5 rounded bg-zinc-950 border border-white/10 outline-none focus:border-emerald-500 text-slate-300"
+                             class="w-full p-1.5 rounded bg-zinc-950 border border-gray-200 outline-none focus:border-emerald-500 text-gray-900"
                              placeholder="Add note...">
                     </td>
                   </tr>
@@ -83,11 +83,11 @@ import { environment } from '../../../../../environments/environment';
               </table>
             </div>
 
-            <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 pt-3 border-t border-slate-800">
+            <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 pt-3 border-t border-gray-200 ">
               <div>
-                <label class="text-xs text-slate-400 mr-2">Transition Stage:</label>
+                <label class="text-xs text-gray-500 mr-2">Transition Stage:</label>
                 <select [(ngModel)]="workbenchStatus"
-                        class="p-2.5 rounded-lg bg-zinc-950 border border-white/10 text-xs text-slate-300 outline-none">
+                        class="p-2.5 rounded-lg bg-zinc-950 border border-gray-200 text-xs text-gray-900 outline-none">
                   <option value="Pending">Pending</option>
                   <option value="Cutting">Cutting</option>
                   <option value="Cutting QC">Cutting QC</option>
@@ -107,76 +107,76 @@ import { environment } from '../../../../../environments/environment';
             </div>
           </div>
 
-          <div class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3 flex items-center gap-2">
+          <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 space-y-4">
+            <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3 flex items-center gap-2">
               <span>Register CNC Nesting Production Report</span>
             </h3>
 
             <form (ngSubmit)="submitNestingReport()" class="space-y-4 text-xs">
               <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
-                  <label class="block text-slate-400 mb-1">Sheet Size (W x H)</label>
+                  <label class="block text-gray-500 mb-1">Sheet Size (W x H)</label>
                   <input type="text" [(ngModel)]="nestSheetSize" name="nestSheetSize" required
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none"
+                         class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none"
                          placeholder="e.g. 2000 x 1000">
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Cutting Size</label>
+                  <label class="block text-gray-500 mb-1">Cutting Size</label>
                   <input type="text" [(ngModel)]="nestCuttingSize" name="nestCuttingSize"
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none"
+                         class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none"
                          placeholder="e.g. 102 x 121">
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Sheet Count</label>
+                  <label class="block text-gray-500 mb-1">Sheet Count</label>
                   <input type="number" [(ngModel)]="nestNumSheets" name="nestNumSheets" required
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                         class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Plate Name/Num</label>
+                  <label class="block text-gray-500 mb-1">Plate Name/Num</label>
                   <input type="text" [(ngModel)]="nestPlateNum" name="nestPlateNum"
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none"
+                         class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none"
                          placeholder="e.g. Base Bracket Nest">
                 </div>
               </div>
 
               <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
-                  <label class="block text-slate-400 mb-1">Utilization Rate (%)</label>
+                  <label class="block text-gray-500 mb-1">Utilization Rate (%)</label>
                   <input type="number" step="0.1" [(ngModel)]="nestUtilRate" name="nestUtilRate" required
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                         class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Scrap Rate (%)</label>
+                  <label class="block text-gray-500 mb-1">Scrap Rate (%)</label>
                   <input type="number" step="0.1" [(ngModel)]="nestScrapRate" name="nestScrapRate"
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                         class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Cut Length (meters)</label>
+                  <label class="block text-gray-500 mb-1">Cut Length (meters)</label>
                   <input type="number" step="0.001" [(ngModel)]="nestCutLength" name="nestCutLength" required
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                         class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Punch Count</label>
+                  <label class="block text-gray-500 mb-1">Punch Count</label>
                   <input type="number" [(ngModel)]="nestPunchNum" name="nestPunchNum" required
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                         class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
                 </div>
               </div>
 
               <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label class="block text-slate-400 mb-1">Sheet Price (₹/m²)</label>
+                  <label class="block text-gray-500 mb-1">Sheet Price (₹/m²)</label>
                   <input type="number" step="0.001" [(ngModel)]="nestSheetPrice" name="nestSheetPrice"
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                         class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Cutting Price (₹/m)</label>
+                  <label class="block text-gray-500 mb-1">Cutting Price (₹/m)</label>
                   <input type="number" step="0.001" [(ngModel)]="nestCuttingPrice" name="nestCuttingPrice"
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                         class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Punch Price (₹/punch)</label>
+                  <label class="block text-gray-500 mb-1">Punch Price (₹/punch)</label>
                   <input type="number" step="0.001" [(ngModel)]="nestPunchPrice" name="nestPunchPrice"
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                         class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
                 </div>
               </div>
 
@@ -190,19 +190,19 @@ import { environment } from '../../../../../environments/environment';
         </div>
 
         <div class="space-y-6">
-          <div class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Uploaded Files</h3>
+          <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 space-y-4">
+            <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3">Uploaded Files</h3>
 
-            <div *ngIf="!hasUploadedFiles(card)" class="text-xs text-slate-500">
+            <div *ngIf="!hasUploadedFiles(card)" class="text-xs text-gray-500">
               No files uploaded for this job card yet.
             </div>
 
             <div *ngIf="card.drawing?.filename"
-                 class="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-zinc-900/50 px-3 py-2.5 text-xs">
+                 class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white/50 px-3 py-2.5 text-xs">
               <div class="min-w-0">
                 <span class="text-emerald-400 font-semibold">Drawing</span>
-                <span class="text-slate-400 mx-2">·</span>
-                <span class="text-slate-200 break-all">{{ card.drawing.filename }}</span>
+                <span class="text-gray-500 mx-2">·</span>
+                <span class="text-gray-900 break-all">{{ card.drawing.filename }}</span>
               </div>
               <a *ngIf="card.drawing.file_path"
                  [href]="fileUrl(card.drawing.file_path)"
@@ -214,12 +214,12 @@ import { environment } from '../../../../../environments/environment';
             </div>
 
             <div *ngFor="let file of card.attachments"
-                 class="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-zinc-900/50 px-3 py-2.5 text-xs">
+                 class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white/50 px-3 py-2.5 text-xs">
               <div class="min-w-0">
                 <span class="text-emerald-400 font-semibold">{{ attachmentTypeLabel(file) }}</span>
-                <span class="text-slate-400 mx-2">·</span>
-                <span class="text-slate-200 break-all">{{ file.filename }}</span>
-                <span *ngIf="file.file_size" class="text-slate-500 ml-2">({{ formatFileSize(file.file_size) }})</span>
+                <span class="text-gray-500 mx-2">·</span>
+                <span class="text-gray-900 break-all">{{ file.filename }}</span>
+                <span *ngIf="file.file_size" class="text-gray-500 ml-2">({{ formatFileSize(file.file_size) }})</span>
               </div>
               <a [href]="fileUrl(file.file_path)"
                  target="_blank"
@@ -230,40 +230,40 @@ import { environment } from '../../../../../environments/environment';
             </div>
           </div>
 
-          <div class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Job Card Specifications</h3>
-            <div class="space-y-3 text-xs text-slate-400">
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
+          <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 space-y-4">
+            <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3">Job Card Specifications</h3>
+            <div class="space-y-3 text-xs text-gray-500">
+              <div class="flex justify-between border-b border-gray-200 /40 pb-2 gap-3">
                 <span>Client:</span>
-                <span class="font-semibold text-slate-100 text-right">{{ card.customer?.company_name || card.customer?.name || 'N/A' }}</span>
+                <span class="font-semibold text-gray-900 text-right">{{ card.customer?.company_name || card.customer?.name || 'N/A' }}</span>
               </div>
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
+              <div class="flex justify-between border-b border-gray-200 /40 pb-2 gap-3">
                 <span>Drawing Name:</span>
-                <span class="font-semibold text-slate-100 font-mono text-right break-all">{{ card.drawing?.filename || 'N/A' }}</span>
+                <span class="font-semibold text-gray-900 font-mono text-right break-all">{{ card.drawing?.filename || 'N/A' }}</span>
               </div>
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
+              <div class="flex justify-between border-b border-gray-200 /40 pb-2 gap-3">
                 <span>Programmer:</span>
-                <span class="font-semibold text-slate-100">{{ card.programmer_name || 'N/A' }}</span>
+                <span class="font-semibold text-gray-900">{{ card.programmer_name || 'N/A' }}</span>
               </div>
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
+              <div class="flex justify-between border-b border-gray-200 /40 pb-2 gap-3">
                 <span>Material Type:</span>
-                <span class="font-semibold text-slate-100">{{ card.material_name }}</span>
+                <span class="font-semibold text-gray-900">{{ card.material_name }}</span>
               </div>
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
+              <div class="flex justify-between border-b border-gray-200 /40 pb-2 gap-3">
                 <span>Thickness:</span>
-                <span class="font-semibold text-slate-100">{{ card.thickness_mm }} mm</span>
+                <span class="font-semibold text-gray-900">{{ card.thickness_mm }} mm</span>
               </div>
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
+              <div class="flex justify-between border-b border-gray-200 /40 pb-2 gap-3">
                 <span>Assist Gas:</span>
-                <span class="font-semibold text-slate-100">{{ card.gas_type }}</span>
+                <span class="font-semibold text-gray-900">{{ card.gas_type }}</span>
               </div>
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
+              <div class="flex justify-between border-b border-gray-200 /40 pb-2 gap-3">
                 <span>Machine Operator:</span>
-                <span class="font-semibold text-slate-100">{{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }}</span>
+                <span class="font-semibold text-gray-900">{{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }}</span>
               </div>
               <div class="flex justify-between gap-3">
                 <span>Bending Operator:</span>
-                <span class="font-semibold text-slate-100">{{ card.bending_required ? (card.bendingOperatorUser?.full_name || card.bending_operator || 'Unassigned') : 'No Bending' }}</span>
+                <span class="font-semibold text-gray-900">{{ card.bending_required ? (card.bendingOperatorUser?.full_name || card.bending_operator || 'Unassigned') : 'No Bending' }}</span>
               </div>
             </div>
           </div>

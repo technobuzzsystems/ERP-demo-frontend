@@ -3,14 +3,14 @@
     <app-page-back-nav label="Back to User Management" route="/users" />
     <app-breadcrumb [items]="breadcrumbs" />
     <div>
-      <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">Edit User</h2>
-      <p class="text-xs text-slate-500 dark:text-slate-400">
+      <h2 class="text-xl font-bold text-slate-900 dark:text-gray-900">Edit User</h2>
+      <p class="text-xs text-gray-500 dark:text-gray-500">
         Update user details and change the assigned role.
       </p>
     </div>
   </div>
 
-  <div class="p-4 md:p-6 rounded-2xl glass-panel shadow-sm max-w-2xl">
+  <div class="p-4 md:p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm max-w-2xl">
     @if (loading()) {
       <div class="space-y-4" aria-label="Loading user">
         @for (row of [1, 2, 3, 4, 5]; track row) {
@@ -19,8 +19,8 @@
       </div>
     } @else {
       @if (userCode()) {
-        <div class="mb-5 p-3 rounded-xl bg-slate-500/10 border border-slate-500/20 text-sm text-slate-500 dark:text-slate-400">
-          User Code: <span class="font-mono font-bold text-slate-700 dark:text-slate-200">{{ userCode() }}</span>
+        <div class="mb-5 p-3 rounded-xl bg-slate-500/10 border border-slate-500/20 text-sm text-gray-500 dark:text-gray-500">
+          User Code: <span class="font-mono font-bold text-slate-700 dark:text-gray-900">{{ userCode() }}</span>
         </div>
       }
 

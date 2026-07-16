@@ -24,15 +24,15 @@ import { environment } from '../../../../environments/environment';
     <div class="space-y-6">
       
       <!-- Top Action Bar (hidden when printing) -->
-      <div class="flex items-center justify-between no-print border-b border-slate-200 dark:border-slate-800 pb-4">
+      <div class="flex items-center justify-between no-print border-b border-gray-200 dark:border-gray-200 pb-4">
         <div>
-          <button (click)="goBack()" class="text-xs text-slate-400 hover:text-white flex items-center gap-1 mb-2">
+          <button (click)="goBack()" class="text-xs text-gray-500 hover:text-white flex items-center gap-1 mb-2">
             ← Back to register
           </button>
           <h2 class="text-xl font-bold flex items-center gap-3">
             <span>Job Card Details:</span>
             <span class="text-emerald-500 font-semibold">{{ jobCard()?.job_number }}</span>
-            <span *ngIf="jobCard()?.id" class="text-xs text-slate-500 font-mono">#{{ jobCard()?.id }}</span>
+            <span *ngIf="jobCard()?.id" class="text-xs text-gray-500 font-mono">#{{ jobCard()?.id }}</span>
           </h2>
         </div>
 
@@ -51,26 +51,26 @@ import { environment } from '../../../../environments/environment';
       <div *ngIf="jobCard() as card" class="grid grid-cols-1 lg:grid-cols-3 gap-6 no-print">
         <!-- Left: Job Card PDF preview -->
         <div class="lg:col-span-2">
-          <div class="p-4 md:p-6 rounded-2xl glass-panel shadow-sm border border-white/5 overflow-x-auto">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3 mb-4">Job Card</h3>
+          <div class="p-4 md:p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 overflow-x-auto">
+            <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3 mb-4">Job Card</h3>
             <app-job-card-print [jobCard]="card"></app-job-card-print>
           </div>
         </div>
 
         <!-- Right: Assignments -->
         <div class="space-y-6">
-          <div class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Uploaded Files</h3>
+          <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 space-y-4">
+            <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3">Uploaded Files</h3>
 
-            <div *ngIf="!hasUploadedFiles(card)" class="text-xs text-slate-500">
+            <div *ngIf="!hasUploadedFiles(card)" class="text-xs text-gray-500">
               No files uploaded for this job card yet.
             </div>
 
-            <div *ngIf="card.drawing?.filename" class="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-zinc-900/50 px-3 py-2.5 text-xs">
+            <div *ngIf="card.drawing?.filename" class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white/50 px-3 py-2.5 text-xs">
               <div class="min-w-0">
                 <span class="text-emerald-400 font-semibold">Drawing</span>
-                <span class="text-slate-400 mx-2">·</span>
-                <span class="text-slate-200 break-all">{{ card.drawing.filename }}</span>
+                <span class="text-gray-500 mx-2">·</span>
+                <span class="text-gray-900 break-all">{{ card.drawing.filename }}</span>
               </div>
               <a *ngIf="card.drawing.file_path"
                  [href]="fileUrl(card.drawing.file_path)"
@@ -82,12 +82,12 @@ import { environment } from '../../../../environments/environment';
             </div>
 
             <div *ngFor="let file of card.attachments"
-                 class="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-zinc-900/50 px-3 py-2.5 text-xs">
+                 class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white/50 px-3 py-2.5 text-xs">
               <div class="min-w-0">
                 <span class="text-emerald-400 font-semibold">{{ attachmentTypeLabel(file) }}</span>
-                <span class="text-slate-400 mx-2">·</span>
-                <span class="text-slate-200 break-all">{{ file.filename }}</span>
-                <span *ngIf="file.file_size" class="text-slate-500 ml-2">({{ formatFileSize(file.file_size) }})</span>
+                <span class="text-gray-500 mx-2">·</span>
+                <span class="text-gray-900 break-all">{{ file.filename }}</span>
+                <span *ngIf="file.file_size" class="text-gray-500 ml-2">({{ formatFileSize(file.file_size) }})</span>
               </div>
               <a [href]="fileUrl(file.file_path)"
                  target="_blank"
@@ -98,12 +98,12 @@ import { environment } from '../../../../environments/environment';
             </div>
           </div>
 
-          <div *ngIf="canAssignDesigner()" class="p-6 rounded-2xl glass-panel shadow-sm border border-sky-500/20 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Assign Designer</h3>
+          <div *ngIf="canAssignDesigner()" class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-sky-500/20 space-y-4">
+            <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3">Assign Designer</h3>
             <div class="space-y-3 text-xs">
               <div>
-                <label class="block text-slate-400 mb-1">Designer</label>
-                <select [(ngModel)]="assignDesignerId" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                <label class="block text-gray-500 mb-1">Designer</label>
+                <select [(ngModel)]="assignDesignerId" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
                   <option value="">Select designer...</option>
                   <option *ngFor="let designer of designers()" [value]="designer.id">{{ designer.full_name }} ({{ designer.username }})</option>
                 </select>
@@ -114,19 +114,19 @@ import { environment } from '../../../../environments/environment';
             </div>
           </div>
 
-          <div *ngIf="canAssignOperators()" class="p-6 rounded-2xl glass-panel shadow-sm border border-emerald-500/20 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Assign Operators</h3>
+          <div *ngIf="canAssignOperators()" class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-emerald-500/20 space-y-4">
+            <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3">Assign Operators</h3>
             <div class="space-y-3 text-xs">
               <div>
-                <label class="block text-slate-400 mb-1">Cutting Operator</label>
-                <select [(ngModel)]="assignMachineOperatorId" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                <label class="block text-gray-500 mb-1">Cutting Operator</label>
+                <select [(ngModel)]="assignMachineOperatorId" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
                   <option value="">Select operator...</option>
                   <option *ngFor="let operator of machineOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
                 </select>
               </div>
               <div *ngIf="jobCard()?.bending_required">
-                <label class="block text-slate-400 mb-1">Bending Operator</label>
-                <select [(ngModel)]="assignBendingOperatorId" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                <label class="block text-gray-500 mb-1">Bending Operator</label>
+                <select [(ngModel)]="assignBendingOperatorId" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
                   <option value="">Select operator...</option>
                   <option *ngFor="let operator of bendingOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
                 </select>
@@ -138,19 +138,19 @@ import { environment } from '../../../../environments/environment';
           </div>
 
           <div *ngIf="canManageInvoicing() && (jobCard()?.status === 'Invoicing' || jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Completed')" 
-               class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3 flex items-center gap-2">
+               class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 space-y-4">
+            <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3 flex items-center gap-2">
               <span>🧾</span> Generate Finance Invoice
             </h3>
             
             <form (ngSubmit)="generateInvoice()" class="space-y-4 text-xs">
               <div>
-                <label class="block text-slate-400 mb-1">Subtotal Amount (₹)</label>
-                <input type="number" [(ngModel)]="invoiceSubtotal" name="invoiceSubtotal" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Subtotal Amount (₹)</label>
+                <input type="number" [(ngModel)]="invoiceSubtotal" name="invoiceSubtotal" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Invoice Type</label>
-                <select [(ngModel)]="invoiceType" name="invoiceType" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                <label class="block text-gray-500 mb-1">Invoice Type</label>
+                <select [(ngModel)]="invoiceType" name="invoiceType" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
                   <option value="Tax Invoice">Tax Invoice (18% GST)</option>
                   <option value="Proforma Invoice">Proforma Invoice</option>
                   <option value="Delivery Challan">Delivery Challan</option>

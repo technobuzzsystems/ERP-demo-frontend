@@ -29,36 +29,34 @@ interface MenuItem {
   standalone: true,
   imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive],
   template: `
-    <div class="min-h-screen flex transition-colors duration-300" 
-         [ngClass]="theme.darkMode() ? 'bg-zinc-950 text-slate-100' : 'bg-slate-50 text-slate-900'">
+    <div class="min-h-screen flex bg-[#FAFAFA] text-gray-900 font-sans font-[Inter]">
       
-      <!-- Glassmorphic Sidebar -->
+      <!-- Clean White Sidebar -->
       <aside [class.translate-x-0]="sidebarOpen()" [class.-translate-x-full]="!sidebarOpen()"
-             class="fixed inset-y-0 left-0 z-50 w-64 h-[calc(100vh-2rem)] glass-panel m-4 rounded-2xl shadow-xl transition-all duration-300 md:translate-x-0 flex flex-col overflow-hidden">
+             class="fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-gray-200 shadow-[4px_0_24px_rgba(0,0,0,0.02)] transition-transform duration-300 md:translate-x-0 flex flex-col overflow-hidden">
         
         <!-- Sidebar Logo -->
-        <div class="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white font-bold text-xl shadow-lg">
+        <div class="p-6 border-b border-gray-100 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#10B981] to-[#059669] flex items-center justify-center text-white font-bold text-xl shadow-[0_4px_12px_rgba(16,185,129,0.3)] border border-[#10B981]/20">
             HL
           </div>
           <div>
-            <h1 class="font-bold tracking-wide text-lg bg-gradient-to-r from-emerald-500 to-teal-400 bg-clip-text text-transparent">HINDUSTAN</h1>
-            <p class="text-[10px] tracking-widest text-slate-400 uppercase">Laser & Bending</p>
+            <h1 class="font-bold tracking-tight text-lg text-gray-900">Hindustan ERP</h1>
+            <p class="text-[10px] font-bold tracking-widest text-[#10B981] uppercase">Enterprise</p>
           </div>
         </div>
 
         <!-- Navigation Menu -->
-        <nav class="flex-1 min-h-0 px-3 py-4 space-y-1 overflow-y-auto overscroll-contain">
+        <nav class="flex-1 min-h-0 px-3 py-4 space-y-1 overflow-y-auto overscroll-contain custom-scrollbar">
           <ng-container *ngFor="let item of menuItems()">
             <!-- Collapsible group -->
             <div *ngIf="item.children; else flatLink">
               <button type="button"
                       (click)="toggleGroup(item.label)"
-                      [class.bg-emerald-600]="isGroupActive(item)"
-                      [class.text-white]="isGroupActive(item)"
-                      [class.shadow-md]="isGroupActive(item)"
-                      [class.shadow-emerald-500/20]="isGroupActive(item)"
-                      class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-sm group">
+                      [class.bg-[#10B981]/10]="isGroupActive(item)"
+                      [class.text-[#10B981]]="isGroupActive(item)"
+                      [class.font-semibold]="isGroupActive(item)"
+                      class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-[10px] text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-all duration-200 font-medium text-sm group">
                 <span class="flex items-center gap-2.5 min-w-0 flex-1">
                   <span class="text-base shrink-0 transition-transform group-hover:scale-110" [ngClass]="item.iconClass">{{ item.icon }}</span>
                   <span class="truncate whitespace-nowrap">{{ item.label }}</span>
@@ -66,13 +64,13 @@ interface MenuItem {
                 <span class="text-xs shrink-0 transition-transform duration-200"
                       [class.rotate-90]="isGroupExpanded(item.label)">›</span>
               </button>
-              <div *ngIf="isGroupExpanded(item.label)" class="ml-3 mt-1 space-y-0.5 border-l-2 border-emerald-500/20 pl-2">
+              <div *ngIf="isGroupExpanded(item.label)" class="ml-3 mt-1 space-y-0.5 border-l-2 border-gray-100 pl-2">
                 <a *ngFor="let child of item.children"
                    [routerLink]="child.path"
                    (click)="closeMobileSidebar()"
-                   routerLinkActive="bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
+                   routerLinkActive="bg-[#10B981]/10 text-[#10B981] font-semibold"
                    [routerLinkActiveOptions]="{ exact: child.exact ?? false }"
-                   class="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-xs group">
+                   class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-gray-500 hover:bg-gray-50 hover:text-gray-900 transition-all duration-200 font-medium text-xs group">
                   <span class="text-sm shrink-0 transition-transform group-hover:scale-110" [ngClass]="child.iconClass">{{ child.icon }}</span>
                   <span class="truncate">{{ child.label }}</span>
                 </a>
@@ -83,9 +81,9 @@ interface MenuItem {
             <ng-template #flatLink>
               <a [routerLink]="item.path"
                  (click)="closeMobileSidebar()"
-                 routerLinkActive="bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
+                 routerLinkActive="bg-[#10B981]/10 text-[#10B981] font-semibold"
                  [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-                 class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-sm group">
+                 class="flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-all duration-200 font-medium text-sm group">
                 <span class="text-base shrink-0 transition-transform group-hover:scale-110" [ngClass]="item.iconClass">{{ item.icon }}</span>
                 <span class="truncate whitespace-nowrap">{{ item.label }}</span>
               </a>
@@ -94,61 +92,57 @@ interface MenuItem {
         </nav>
 
         <!-- Sidebar Footer -->
-        <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-200/20 dark:bg-slate-900/40">
+        <div class="p-4 border-t border-gray-100 bg-gray-50/50">
           <div class="flex items-center gap-3 mb-4">
-            <div class="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center font-bold text-emerald-500">
+            <div class="w-10 h-10 rounded-full bg-[#10B981]/10 flex items-center justify-center font-bold text-[#10B981]">
               {{ auth.currentUser()?.username?.[0]?.toUpperCase() }}
             </div>
             <div class="overflow-hidden">
-              <h4 class="font-semibold text-xs truncate">{{ auth.currentUser()?.username }}</h4>
-              <p class="text-[10px] text-slate-400 truncate">{{ auth.currentUser()?.role }}</p>
+              <h4 class="font-semibold text-xs text-gray-900 truncate">{{ auth.currentUser()?.username }}</h4>
+              <p class="text-[10px] text-gray-500 truncate">{{ auth.currentUser()?.role }}</p>
             </div>
           </div>
           <button (click)="logout()" 
-                  class="w-full py-2.5 rounded-xl border border-slate-300 dark:border-slate-800 hover:bg-rose-500 hover:text-white dark:hover:bg-rose-600/30 dark:hover:text-rose-400 hover:border-transparent transition-all duration-200 text-xs font-semibold flex items-center justify-center gap-2">
+                  class="w-full py-2.5 rounded-[10px] border border-gray-200 bg-white hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-all duration-200 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm text-gray-600">
             <span>🚪</span> Logout
           </button>
         </div>
       </aside>
 
       <!-- Main Workspace Area -->
-      <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden p-4 md:p-6 md:ml-72">
+      <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden p-4 md:p-6 md:ml-64">
         
         <!-- Header -->
-        <header class="w-full flex items-center justify-between mb-6 glass-panel py-3.5 px-6 rounded-2xl shadow-sm">
+        <header class="w-full flex items-center justify-between mb-6 bg-white py-3.5 px-6 rounded-[16px] shadow-sm border border-gray-100 relative z-20">
           
           <!-- Sidebar Toggle -->
-          <button (click)="sidebarOpen.set(!sidebarOpen())" class="md:hidden p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800">
-            ☰
+          <button (click)="sidebarOpen.set(!sidebarOpen())" class="md:hidden p-2 rounded-lg hover:bg-gray-50 text-gray-500">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
           </button>
           
           <!-- Left side header -->
-          <div class="hidden md:flex items-center gap-2 text-sm font-medium text-slate-400">
-            <span>Factory ERP Portal</span>
+          <div class="hidden md:flex items-center gap-2 text-sm font-medium text-gray-400">
+            <span>Technobuzz Systems</span>
             <span>•</span>
-            <span class="text-emerald-500 font-semibold">Live System</span>
+            <span class="text-[#10B981] font-semibold flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-[#10B981] animate-pulse"></span>
+              Live System
+            </span>
           </div>
 
           <!-- Right side toolbar -->
           <div class="flex items-center gap-4">
-            <!-- Theme Toggle -->
-            <button (click)="theme.toggleTheme()" 
-                    class="p-2.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors text-lg" 
-                    title="Toggle Theme">
-              {{ theme.darkMode() ? '☀️' : '🌙' }}
-            </button>
-
             <!-- Notifications -->
-            <div class="relative cursor-pointer p-2.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors" title="Notifications">
-              <span class="text-lg">🔔</span>
-              <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500"></span>
+            <div class="relative cursor-pointer p-2.5 rounded-xl hover:bg-gray-50 text-gray-400 hover:text-gray-900 transition-colors" title="Notifications">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+              <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
             </div>
 
-            <div class="h-6 w-[1px] bg-slate-200 dark:bg-slate-800"></div>
+            <div class="h-6 w-[1px] bg-gray-200"></div>
 
             <!-- Profile Info -->
             <div class="flex items-center gap-2.5">
-              <span class="px-2.5 py-1 text-[10px] font-bold tracking-wider rounded-lg bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 uppercase">
+              <span class="px-2.5 py-1 text-[10px] font-bold tracking-wider rounded-lg bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/20 uppercase">
                 {{ auth.currentUser()?.role }}
               </span>
             </div>
@@ -163,7 +157,7 @@ interface MenuItem {
 
       <!-- Backdrop for mobile sidebar -->
       <div *ngIf="sidebarOpen()" (click)="sidebarOpen.set(false)" 
-           class="fixed inset-0 z-40 bg-black/40 md:hidden backdrop-blur-sm">
+           class="fixed inset-0 z-40 bg-gray-900/40 md:hidden backdrop-blur-sm">
       </div>
     </div>
   `

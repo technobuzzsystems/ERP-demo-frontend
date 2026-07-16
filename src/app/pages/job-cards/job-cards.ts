@@ -26,7 +26,7 @@ interface JobCardListResponse {
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold">Job Cards Register</h2>
-          <p class="text-xs text-slate-400">Create, view, edit, and print job cards. Use Production Workflow for shopfloor execution.</p>
+          <p class="text-xs text-gray-500">Create, view, edit, and print job cards. Use Production Workflow for shopfloor execution.</p>
         </div>
         <a *ngIf="canCreateJobCard()" routerLink="/job-cards/new"
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg flex items-center gap-2">
@@ -39,13 +39,13 @@ interface JobCardListResponse {
                [(ngModel)]="searchQuery"
                (ngModelChange)="onSearchChange()"
                placeholder="Search job number, customer, material..."
-               class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-emerald-500/50" />
+               class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-emerald-500/50" />
       </div>
 
       <!-- Job Cards Grid List -->
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         <div *ngFor="let card of jobCards(); trackBy: trackJobCard" 
-             class="p-5 rounded-2xl glass-panel border border-white/5 shadow-sm space-y-4 hover:shadow-lg transition-all relative overflow-hidden">
+             class="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 shadow-sm space-y-4 hover:shadow-lg transition-all relative overflow-hidden">
           
           <!-- Card Content wrapper to make it clickable and open report view -->
           <a [routerLink]="['/job-cards', card.id]" 
@@ -55,11 +55,11 @@ interface JobCardListResponse {
             <div class="flex justify-between items-center">
               <div class="flex items-center gap-2">
                 <h4 class="font-bold text-sm text-emerald-500 group-hover:text-emerald-400 transition-colors">{{ card.job_number }}</h4>
-                <span class="text-[10px] text-slate-500 font-mono">#{{ card.id }}</span>
+                <span class="text-[10px] text-gray-500 font-mono">#{{ card.id }}</span>
               </div>
               <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded-lg"
                     [ngClass]="{
-                      'bg-slate-500/10 text-slate-400 border border-slate-500/20': card.status === 'Pending',
+                      'bg-slate-500/10 text-gray-500 border border-slate-500/20': card.status === 'Pending',
                       'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20': card.status === 'Cutting',
                       'bg-sky-500/10 text-sky-400 border border-sky-500/20': card.status === 'Cutting QC',
                       'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20': card.status === 'Bending',
@@ -75,73 +75,73 @@ interface JobCardListResponse {
             <!-- Specs Info -->
             <div class="grid grid-cols-1 gap-2.5 text-xs">
               <!-- General Info -->
-              <div class="space-y-1.5 pb-2 border-b border-slate-200/5 dark:border-slate-800/40">
+              <div class="space-y-1.5 pb-2 border-b border-gray-200 /5 dark:border-gray-200 /40">
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Customer:</span>
-                  <span class="font-semibold text-slate-200 truncate max-w-[170px]" [title]="card.customer?.company_name || card.customer?.name">{{ card.customer?.company_name || card.customer?.name }}</span>
+                  <span class="text-gray-500">Customer:</span>
+                  <span class="font-semibold text-gray-900 truncate max-w-[170px]" [title]="card.customer?.company_name || card.customer?.name">{{ card.customer?.company_name || card.customer?.name }}</span>
                 </div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Programmer:</span>
-                  <span class="font-semibold text-slate-200">{{ card.programmer_name || 'N/A' }}</span>
+                  <span class="text-gray-500">Programmer:</span>
+                  <span class="font-semibold text-gray-900">{{ card.programmer_name || 'N/A' }}</span>
                 </div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Drawing File:</span>
-                  <span class="font-semibold text-slate-200 font-mono truncate max-w-[150px]" [title]="card.drawing?.filename">{{ card.drawing?.filename || 'N/A' }}</span>
+                  <span class="text-gray-500">Drawing File:</span>
+                  <span class="font-semibold text-gray-900 font-mono truncate max-w-[150px]" [title]="card.drawing?.filename">{{ card.drawing?.filename || 'N/A' }}</span>
                 </div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Auto Dwg / Material:</span>
-                  <span class="font-semibold text-slate-200">{{ card.auto_card_drawing ? 'Yes' : 'No' }} / {{ card.with_material ? 'Yes' : 'No' }}</span>
+                  <span class="text-gray-500">Auto Dwg / Material:</span>
+                  <span class="font-semibold text-gray-900">{{ card.auto_card_drawing ? 'Yes' : 'No' }} / {{ card.with_material ? 'Yes' : 'No' }}</span>
                 </div>
               </div>
 
               <!-- Process Specs -->
-              <div class="space-y-1.5 pb-2 border-b border-slate-200/5 dark:border-slate-800/40">
+              <div class="space-y-1.5 pb-2 border-b border-gray-200 /5 dark:border-gray-200 /40">
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Material / Thickness:</span>
-                  <span class="font-semibold text-slate-200">{{ card.material_name }} / {{ card.thickness_mm }}mm</span>
+                  <span class="text-gray-500">Material / Thickness:</span>
+                  <span class="font-semibold text-gray-900">{{ card.material_name }} / {{ card.thickness_mm }}mm</span>
                 </div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Assist Gas:</span>
-                  <span class="font-semibold text-slate-200">{{ card.gas_type }}</span>
+                  <span class="text-gray-500">Assist Gas:</span>
+                  <span class="font-semibold text-gray-900">{{ card.gas_type }}</span>
                 </div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Machine / Op:</span>
-                  <span class="font-semibold text-slate-200">M/C No. {{ card.machine_no || 'N/A' }} ({{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }})</span>
+                  <span class="text-gray-500">Machine / Op:</span>
+                  <span class="font-semibold text-gray-900">M/C No. {{ card.machine_no || 'N/A' }} ({{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }})</span>
                 </div>
               </div>
 
               <!-- Bending Specs -->
-              <div class="space-y-1.5 pb-2 border-b border-slate-200/5 dark:border-slate-800/40">
+              <div class="space-y-1.5 pb-2 border-b border-gray-200 /5 dark:border-gray-200 /40">
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Bending Required:</span>
-                  <span class="font-semibold text-slate-200">{{ card.bending_required ? 'Yes' : 'No' }}</span>
+                  <span class="text-gray-500">Bending Required:</span>
+                  <span class="font-semibold text-gray-900">{{ card.bending_required ? 'Yes' : 'No' }}</span>
                 </div>
                 <div class="flex justify-between" *ngIf="card.bending_required">
-                  <span class="text-slate-400">Bending Op / Dwg:</span>
-                  <span class="font-semibold text-slate-200">{{ card.bendingOperatorUser?.full_name || card.bending_operator || 'N/A' }} ({{ card.bending_drawing_attached ? 'Attached' : 'No Dwg' }})</span>
+                  <span class="text-gray-500">Bending Op / Dwg:</span>
+                  <span class="font-semibold text-gray-900">{{ card.bendingOperatorUser?.full_name || card.bending_operator || 'N/A' }} ({{ card.bending_drawing_attached ? 'Attached' : 'No Dwg' }})</span>
                 </div>
               </div>
 
               <!-- Billing & References -->
               <div class="space-y-1.5">
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Cust Challan / PO:</span>
-                  <span class="font-semibold text-slate-200">{{ card.customer_challan_no || 'N/A' }} / {{ card.customer_po_no || 'N/A' }}</span>
+                  <span class="text-gray-500">Cust Challan / PO:</span>
+                  <span class="font-semibold text-gray-900">{{ card.customer_challan_no || 'N/A' }} / {{ card.customer_po_no || 'N/A' }}</span>
                 </div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Our Bill & Challan:</span>
-                  <span class="font-semibold text-slate-200">{{ card.our_bill_challan || 'N/A' }}</span>
+                  <span class="text-gray-500">Our Bill & Challan:</span>
+                  <span class="font-semibold text-gray-900">{{ card.our_bill_challan || 'N/A' }}</span>
                 </div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">PO Date / Dispatch:</span>
-                  <span class="font-semibold text-slate-200">{{ card.billing_date || 'N/A' }} / {{ card.date_of_dispatch || 'N/A' }}</span>
+                  <span class="text-gray-500">PO Date / Dispatch:</span>
+                  <span class="font-semibold text-gray-900">{{ card.billing_date || 'N/A' }} / {{ card.date_of_dispatch || 'N/A' }}</span>
                 </div>
               </div>
             </div>
           </a>
 
           <!-- Action buttons -->
-          <div class="flex gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex gap-2 pt-3 border-t border-gray-200 dark:border-gray-200 ">
             <a *ngIf="canEditJobCard(card)" [routerLink]="['/job-cards', card.id, 'edit']"
                class="flex-1 text-center py-2.5 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 font-bold text-xs rounded-xl transition-all">
               Edit
@@ -154,28 +154,28 @@ interface JobCardListResponse {
 
         </div>
 
-        <div *ngIf="!loading() && !jobCards().length" class="col-span-full text-center py-8 text-slate-400">
+        <div *ngIf="!loading() && !jobCards().length" class="col-span-full text-center py-8 text-gray-500">
           No Job Cards registered in this category.
         </div>
-        <div *ngIf="loading()" class="col-span-full text-center py-8 text-slate-400">
+        <div *ngIf="loading()" class="col-span-full text-center py-8 text-gray-500">
           Loading job cards...
         </div>
       </div>
 
-      <div *ngIf="total() > 0" class="flex items-center justify-between pt-2 text-xs text-slate-400">
+      <div *ngIf="total() > 0" class="flex items-center justify-between pt-2 text-xs text-gray-500">
         <span>Showing {{ jobCards().length }} of {{ total() }} job cards</span>
         <div class="flex items-center gap-2">
           <button type="button"
                   [disabled]="page() <= 1 || loading()"
                   (click)="goToPage(page() - 1)"
-                  class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+                  class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">
             Previous
           </button>
           <span>Page {{ page() }} / {{ totalPages() }}</span>
           <button type="button"
                   [disabled]="page() >= totalPages() || loading()"
                   (click)="goToPage(page() + 1)"
-                  class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+                  class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">
             Next
           </button>
         </div>
@@ -183,15 +183,15 @@ interface JobCardListResponse {
 
       <!-- Create Job Card Modal -->
       <div *ngIf="showCreateModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-2xl p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/90 max-h-[90vh] overflow-y-auto space-y-4">
-          <h3 class="font-bold text-lg border-b border-slate-800 pb-3">Generate Custom Job Card</h3>
+        <div class="w-full max-w-2xl p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 bg-white max-h-[90vh] overflow-y-auto space-y-4">
+          <h3 class="font-bold text-lg border-b border-gray-200 pb-3">Generate Custom Job Card</h3>
           
           <form (ngSubmit)="onCreateJobCard()" class="space-y-4 text-xs">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1">Select Customer</label>
+                <label class="block text-gray-500 mb-1">Select Customer</label>
                 <div class="flex gap-2">
-                  <select [(ngModel)]="formCustomerId" (change)="onCustomerSelect()" name="formCustomerId" required class="min-w-0 flex-1 p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                  <select [(ngModel)]="formCustomerId" (change)="onCustomerSelect()" name="formCustomerId" required class="min-w-0 flex-1 p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
                     <option value="" disabled>Choose customer...</option>
                     <option *ngFor="let c of customers()" [value]="c.id">{{ c.name || c.company_name }}</option>
                   </select>
@@ -205,9 +205,9 @@ interface JobCardListResponse {
               </div>
 
               <div>
-                <label class="block text-slate-400 mb-1">Select Drawing</label>
+                <label class="block text-gray-500 mb-1">Select Drawing</label>
                 <div class="flex gap-2">
-                  <select [(ngModel)]="formDrawingId" name="formDrawingId" class="min-w-0 flex-1 p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                  <select [(ngModel)]="formDrawingId" name="formDrawingId" class="min-w-0 flex-1 p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
                     <option value="">Choose drawing...</option>
                     <option *ngFor="let d of drawings()" [value]="d.id">{{ d.drawing_code || ('#' + d.id) }} — {{ d.filename }} (v{{ d.version }})</option>
                   </select>
@@ -223,38 +223,38 @@ interface JobCardListResponse {
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1">Programmer Name</label>
-                <input type="text" [(ngModel)]="formProgrammer" name="formProgrammer" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Programmer Name</label>
+                <input type="text" [(ngModel)]="formProgrammer" name="formProgrammer" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Material Name (e.g. MS, SS)</label>
-                <input type="text" [(ngModel)]="formMaterial" name="formMaterial" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Material Name (e.g. MS, SS)</label>
+                <input type="text" [(ngModel)]="formMaterial" name="formMaterial" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Thickness (mm)</label>
-                <input type="number" step="0.01" [(ngModel)]="formThickness" name="formThickness" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Thickness (mm)</label>
+                <input type="number" step="0.01" [(ngModel)]="formThickness" name="formThickness" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1">Gas Type</label>
-                <select [(ngModel)]="formGas" name="formGas" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                <label class="block text-gray-500 mb-1">Gas Type</label>
+                <select [(ngModel)]="formGas" name="formGas" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
                   <option value="Oxygen">Oxygen</option>
                   <option value="Nitrogen">Nitrogen</option>
                   <option value="Air">Air</option>
                 </select>
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Machine Assign</label>
-                <select [(ngModel)]="formMachineNo" name="formMachineNo" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                <label class="block text-gray-500 mb-1">Machine Assign</label>
+                <select [(ngModel)]="formMachineNo" name="formMachineNo" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
                   <option [value]="1">Machine No. 1 (3kW)</option>
                   <option [value]="2">Machine No. 2 (6kW)</option>
                 </select>
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Cutting Operator</label>
-                <select [(ngModel)]="formMachineOperatorId" name="formMachineOperatorId" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                <label class="block text-gray-500 mb-1">Cutting Operator</label>
+                <select [(ngModel)]="formMachineOperatorId" name="formMachineOperatorId" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
                   <option value="">Select operator...</option>
                   <option *ngFor="let operator of machineOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
                 </select>
@@ -262,23 +262,23 @@ interface JobCardListResponse {
             </div>
 
             <!-- Bending details -->
-            <div class="p-4 rounded-xl bg-slate-900/60 border border-white/5 space-y-3">
-              <h4 class="font-bold text-slate-300">Bending Process Details</h4>
+            <div class="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
+              <h4 class="font-bold text-gray-900">Bending Process Details</h4>
               <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div class="flex items-center gap-2 py-2">
                   <input type="checkbox" [(ngModel)]="formBendingRequired" name="formBendingRequired" id="formBendingRequired" class="w-4 h-4 rounded accent-emerald-500">
-                  <label for="formBendingRequired" class="text-slate-300 cursor-pointer">Bending Required</label>
+                  <label for="formBendingRequired" class="text-gray-900 cursor-pointer">Bending Required</label>
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Bending Operator</label>
-                  <select [(ngModel)]="formBendingOperatorId" name="formBendingOperatorId" [disabled]="!formBendingRequired" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300 disabled:opacity-50">
+                  <label class="block text-gray-500 mb-1">Bending Operator</label>
+                  <select [(ngModel)]="formBendingOperatorId" name="formBendingOperatorId" [disabled]="!formBendingRequired" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 disabled:opacity-50">
                     <option value="">Select operator...</option>
                     <option *ngFor="let operator of bendingOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
                   </select>
                 </div>
                 <div class="flex items-center gap-2 py-2">
                   <input type="checkbox" [(ngModel)]="formBendingDrawingAttached" name="formBendingDrawingAttached" [disabled]="!formBendingRequired" id="formBendingDrawingAttached" class="w-4 h-4 rounded accent-emerald-500 disabled:opacity-50">
-                  <label for="formBendingDrawingAttached" class="text-slate-300 cursor-pointer disabled:opacity-50">Bending Drawing Attached</label>
+                  <label for="formBendingDrawingAttached" class="text-gray-900 cursor-pointer disabled:opacity-50">Bending Drawing Attached</label>
                 </div>
               </div>
             </div>
@@ -286,48 +286,48 @@ interface JobCardListResponse {
             <!-- Quantities specifications -->
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1">Job Qty Required</label>
-                <input type="number" [(ngModel)]="formQtyJob" name="formQtyJob" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Job Qty Required</label>
+                <input type="number" [(ngModel)]="formQtyJob" name="formQtyJob" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Bending Stroke Required</label>
-                <input type="number" [(ngModel)]="formQtyBending" name="formQtyBending" [disabled]="!formBendingRequired" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none disabled:opacity-50">
+                <label class="block text-gray-500 mb-1">Bending Stroke Required</label>
+                <input type="number" [(ngModel)]="formQtyBending" name="formQtyBending" [disabled]="!formBendingRequired" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none disabled:opacity-50">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Welding Qty Required</label>
-                <input type="number" [(ngModel)]="formQtyWelding" name="formQtyWelding" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Welding Qty Required</label>
+                <input type="number" [(ngModel)]="formQtyWelding" name="formQtyWelding" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Buffing Qty Required</label>
-                <input type="number" [(ngModel)]="formQtyBuffing" name="formQtyBuffing" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Buffing Qty Required</label>
+                <input type="number" [(ngModel)]="formQtyBuffing" name="formQtyBuffing" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
             </div>
 
             <!-- Billing references (Monochrome prints reference) -->
-            <div class="p-4 rounded-xl bg-slate-900/60 border border-white/5 space-y-3">
-              <h4 class="font-bold text-slate-300">Monochrome Printing References</h4>
+            <div class="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
+              <h4 class="font-bold text-gray-900">Monochrome Printing References</h4>
               <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div>
-                  <label class="block text-slate-400 mb-1">Customer Challan No.</label>
-                  <input type="text" [(ngModel)]="formChallanNo" name="formChallanNo" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                  <label class="block text-gray-500 mb-1">Customer Challan No.</label>
+                  <input type="text" [(ngModel)]="formChallanNo" name="formChallanNo" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Our Bill & Challan</label>
-                  <input type="text" [(ngModel)]="formOurBill" name="formOurBill" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                  <label class="block text-gray-500 mb-1">Our Bill & Challan</label>
+                  <input type="text" [(ngModel)]="formOurBill" name="formOurBill" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Customer PO No.</label>
-                  <input type="text" [(ngModel)]="formPONo" name="formPONo" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                  <label class="block text-gray-500 mb-1">Customer PO No.</label>
+                  <input type="text" [(ngModel)]="formPONo" name="formPONo" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Date of PO</label>
-                  <input type="date" [(ngModel)]="formBillingDate" name="formBillingDate" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                  <label class="block text-gray-500 mb-1">Date of PO</label>
+                  <input type="date" [(ngModel)]="formBillingDate" name="formBillingDate" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
                 </div>
               </div>
             </div>
 
             <div class="flex justify-end gap-3 pt-3">
-              <button type="button" (click)="showCreateModal.set(false)" class="px-4 py-2 border border-slate-800 rounded-lg hover:bg-slate-900 font-semibold">Cancel</button>
+              <button type="button" (click)="showCreateModal.set(false)" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold">Cancel</button>
               <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Generate</button>
             </div>
           </form>
@@ -338,44 +338,44 @@ interface JobCardListResponse {
 
       <!-- Register Customer Modal -->
       <div *ngIf="showCreateCustomerModal()" class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-        <div class="w-full max-w-lg p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/95 max-h-[90vh] overflow-y-auto space-y-4">
-          <h3 class="font-bold text-lg border-b border-slate-800 pb-3">Register New Customer</h3>
+        <div class="w-full max-w-lg p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 bg-slate-950/95 max-h-[90vh] overflow-y-auto space-y-4">
+          <h3 class="font-bold text-lg border-b border-gray-200 pb-3">Register New Customer</h3>
           
           <form (ngSubmit)="onCreateCustomer()" class="space-y-4 text-xs">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1">Company Name</label>
-                <input type="text" [(ngModel)]="newCompany" name="newCompany" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Company Name</label>
+                <input type="text" [(ngModel)]="newCompany" name="newCompany" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Contact Person</label>
-                <input type="text" [(ngModel)]="newName" name="newName" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Contact Person</label>
+                <input type="text" [(ngModel)]="newName" name="newName" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1">Mobile</label>
-                <input type="text" [(ngModel)]="newMobile" name="newMobile" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Mobile</label>
+                <input type="text" [(ngModel)]="newMobile" name="newMobile" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Email</label>
-                <input type="email" [(ngModel)]="newEmail" name="newEmail" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Email</label>
+                <input type="email" [(ngModel)]="newEmail" name="newEmail" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
             </div>
 
             <div>
-              <label class="block text-slate-400 mb-1">GST Number</label>
-              <input type="text" [(ngModel)]="newGST" name="newGST" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              <label class="block text-gray-500 mb-1">GST Number</label>
+              <input type="text" [(ngModel)]="newGST" name="newGST" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
             </div>
 
             <div>
-              <label class="block text-slate-400 mb-1">Address</label>
-              <textarea [(ngModel)]="newAddress" name="newAddress" rows="3" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none"></textarea>
+              <label class="block text-gray-500 mb-1">Address</label>
+              <textarea [(ngModel)]="newAddress" name="newAddress" rows="3" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none"></textarea>
             </div>
 
             <div class="flex justify-end gap-3 pt-3">
-              <button type="button" (click)="showCreateCustomerModal.set(false)" class="px-4 py-2 border border-slate-800 rounded-lg hover:bg-slate-900 font-semibold">Cancel</button>
+              <button type="button" (click)="showCreateCustomerModal.set(false)" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold">Cancel</button>
               <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Save</button>
             </div>
           </form>

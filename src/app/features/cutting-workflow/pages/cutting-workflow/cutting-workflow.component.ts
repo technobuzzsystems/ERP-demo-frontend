@@ -111,7 +111,7 @@ export class CuttingWorkflowComponent implements OnInit, OnDestroy {
 
   jobStatusClass(status: string): string {
     const map: Record<string, string> = {
-      Pending: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
+      Pending: 'bg-slate-500/10 text-gray-500 border-slate-500/20',
       Cutting: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
       'Cutting QC': 'bg-sky-500/10 text-sky-400 border-sky-500/20',
       Bending: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
@@ -120,7 +120,7 @@ export class CuttingWorkflowComponent implements OnInit, OnDestroy {
       Dispatch: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
       Completed: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
     };
-    return map[status] ?? 'bg-slate-500/10 text-slate-400 border-slate-500/20';
+    return map[status] ?? 'bg-slate-500/10 text-gray-500 border-slate-500/20';
   }
 
   workflowTabLabel(): string {

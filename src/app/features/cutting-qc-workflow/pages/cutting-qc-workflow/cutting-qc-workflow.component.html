@@ -5,8 +5,8 @@
         <span>📁</span>
         <span>Production Workflow</span>
       </div>
-      <h2 class="text-xl font-bold text-slate-100">{{ pageTitle() }}</h2>
-      <p class="text-xs text-slate-400 mt-1">
+      <h2 class="text-xl font-bold text-gray-900">{{ pageTitle() }}</h2>
+      <p class="text-xs text-gray-500 mt-1">
         Inspect completed cutting jobs and pass or reject quality checks.
       </p>
     </div>
@@ -21,24 +21,24 @@
       [(ngModel)]="searchQuery"
       (ngModelChange)="onSearchChange()"
       placeholder="Search job number, customer, material..."
-      class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-emerald-500/50"
+      class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-emerald-500/50"
     />
   </div>
 
   @if (loading()) {
-    <div class="py-16 text-center text-slate-400 text-sm">Loading jobs...</div>
+    <div class="py-16 text-center text-gray-500 text-sm">Loading jobs...</div>
   } @else if (!jobCards().length) {
-    <div class="py-16 text-center text-slate-400 text-sm rounded-2xl glass-panel">
+    <div class="py-16 text-center text-gray-500 text-sm rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl">
       {{ tabConfig(activeTab())?.emptyMessage }}
     </div>
   } @else {
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
       @for (job of jobCards(); track job.id) {
-        <article class="p-5 rounded-2xl glass-panel border border-white/5 shadow-sm space-y-4 hover:shadow-lg transition-all relative overflow-hidden">
+        <article class="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 shadow-sm space-y-4 hover:shadow-lg transition-all relative overflow-hidden">
           <div class="flex justify-between items-start gap-2">
             <div class="flex items-center gap-2 min-w-0">
               <h4 class="font-bold text-sm text-emerald-500">{{ job.job_number }}</h4>
-              <span class="text-[10px] text-slate-500 font-mono shrink-0">#{{ job.id }}</span>
+              <span class="text-[10px] text-gray-500 font-mono shrink-0">#{{ job.id }}</span>
             </div>
             <div class="flex flex-wrap gap-1.5 justify-end shrink-0">
               <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded-lg border"
@@ -67,55 +67,55 @@
           }
 
           <div class="grid grid-cols-1 gap-2.5 text-xs">
-            <div class="space-y-1.5 pb-2 border-b border-slate-800/40">
+            <div class="space-y-1.5 pb-2 border-b border-gray-200 /40">
               <div class="flex justify-between gap-3">
-                <span class="text-slate-400 shrink-0">Customer:</span>
-                <span class="font-semibold text-slate-200 text-right truncate" [title]="customerLabel(job)">{{ customerLabel(job) }}</span>
+                <span class="text-gray-500 shrink-0">Customer:</span>
+                <span class="font-semibold text-gray-900 text-right truncate" [title]="customerLabel(job)">{{ customerLabel(job) }}</span>
               </div>
               <div class="flex justify-between gap-3">
-                <span class="text-slate-400 shrink-0">Programmer:</span>
-                <span class="font-semibold text-slate-200 text-right">{{ job.programmer_name || 'N/A' }}</span>
+                <span class="text-gray-500 shrink-0">Programmer:</span>
+                <span class="font-semibold text-gray-900 text-right">{{ job.programmer_name || 'N/A' }}</span>
               </div>
               <div class="flex justify-between gap-3">
-                <span class="text-slate-400 shrink-0">Drawing File:</span>
-                <span class="font-semibold text-slate-200 font-mono text-right truncate" [title]="job.drawing?.filename">{{ job.drawing?.filename || drawingLabel(job) }}</span>
+                <span class="text-gray-500 shrink-0">Drawing File:</span>
+                <span class="font-semibold text-gray-900 font-mono text-right truncate" [title]="job.drawing?.filename">{{ job.drawing?.filename || drawingLabel(job) }}</span>
               </div>
               <div class="flex justify-between gap-3">
-                <span class="text-slate-400 shrink-0">Auto Dwg / Material:</span>
-                <span class="font-semibold text-slate-200">{{ job.auto_card_drawing ? 'Yes' : 'No' }} / {{ job.with_material ? 'Yes' : 'No' }}</span>
+                <span class="text-gray-500 shrink-0">Auto Dwg / Material:</span>
+                <span class="font-semibold text-gray-900">{{ job.auto_card_drawing ? 'Yes' : 'No' }} / {{ job.with_material ? 'Yes' : 'No' }}</span>
               </div>
             </div>
 
-            <div class="space-y-1.5 pb-2 border-b border-slate-800/40">
+            <div class="space-y-1.5 pb-2 border-b border-gray-200 /40">
               <div class="flex justify-between gap-3">
-                <span class="text-slate-400 shrink-0">Material / Thickness:</span>
-                <span class="font-semibold text-slate-200">{{ job.material_name }} / {{ job.thickness_mm }}mm</span>
+                <span class="text-gray-500 shrink-0">Material / Thickness:</span>
+                <span class="font-semibold text-gray-900">{{ job.material_name }} / {{ job.thickness_mm }}mm</span>
               </div>
               <div class="flex justify-between gap-3">
-                <span class="text-slate-400 shrink-0">Assist Gas:</span>
-                <span class="font-semibold text-slate-200">{{ job.gas_type }}</span>
+                <span class="text-gray-500 shrink-0">Assist Gas:</span>
+                <span class="font-semibold text-gray-900">{{ job.gas_type }}</span>
               </div>
               <div class="flex justify-between gap-3">
-                <span class="text-slate-400 shrink-0">Quantity:</span>
-                <span class="font-semibold text-slate-200">{{ job.job_qty ?? '—' }}</span>
+                <span class="text-gray-500 shrink-0">Quantity:</span>
+                <span class="font-semibold text-gray-900">{{ job.job_qty ?? '—' }}</span>
               </div>
               <div class="flex justify-between gap-3">
-                <span class="text-slate-400 shrink-0">Machine / Op:</span>
-                <span class="font-semibold text-slate-200 text-right">
+                <span class="text-gray-500 shrink-0">Machine / Op:</span>
+                <span class="font-semibold text-gray-900 text-right">
                   M/C No. {{ job.machine_no || 'N/A' }} ({{ job.machineOperatorUser?.full_name || job.machine_operator || 'Unassigned' }})
                 </span>
               </div>
             </div>
 
-            <div class="space-y-1.5 pb-2 border-b border-slate-800/40">
+            <div class="space-y-1.5 pb-2 border-b border-gray-200 /40">
               <div class="flex justify-between gap-3">
-                <span class="text-slate-400 shrink-0">Bending Required:</span>
-                <span class="font-semibold text-slate-200">{{ job.bending_required ? 'Yes' : 'No' }}</span>
+                <span class="text-gray-500 shrink-0">Bending Required:</span>
+                <span class="font-semibold text-gray-900">{{ job.bending_required ? 'Yes' : 'No' }}</span>
               </div>
               @if (job.bending_required) {
                 <div class="flex justify-between gap-3">
-                  <span class="text-slate-400 shrink-0">Bending Op / Dwg:</span>
-                  <span class="font-semibold text-slate-200 text-right">
+                  <span class="text-gray-500 shrink-0">Bending Op / Dwg:</span>
+                  <span class="font-semibold text-gray-900 text-right">
                     {{ job.bendingOperatorUser?.full_name || job.bending_operator || 'N/A' }}
                     ({{ job.bending_drawing_attached ? 'Attached' : 'No Dwg' }})
                   </span>
@@ -125,24 +125,24 @@
 
             <div class="space-y-1.5">
               <div class="flex justify-between gap-3">
-                <span class="text-slate-400 shrink-0">Cust Challan / PO:</span>
-                <span class="font-semibold text-slate-200 text-right">{{ job.customer_challan_no || 'N/A' }} / {{ job.customer_po_no || 'N/A' }}</span>
+                <span class="text-gray-500 shrink-0">Cust Challan / PO:</span>
+                <span class="font-semibold text-gray-900 text-right">{{ job.customer_challan_no || 'N/A' }} / {{ job.customer_po_no || 'N/A' }}</span>
               </div>
               <div class="flex justify-between gap-3">
-                <span class="text-slate-400 shrink-0">Our Bill &amp; Challan:</span>
-                <span class="font-semibold text-slate-200 text-right">{{ job.our_bill_challan || 'N/A' }}</span>
+                <span class="text-gray-500 shrink-0">Our Bill &amp; Challan:</span>
+                <span class="font-semibold text-gray-900 text-right">{{ job.our_bill_challan || 'N/A' }}</span>
               </div>
               <div class="flex justify-between gap-3">
-                <span class="text-slate-400 shrink-0">PO Date / Dispatch:</span>
-                <span class="font-semibold text-slate-200 text-right">{{ job.billing_date || 'N/A' }} / {{ job.date_of_dispatch || 'N/A' }}</span>
+                <span class="text-gray-500 shrink-0">PO Date / Dispatch:</span>
+                <span class="font-semibold text-gray-900 text-right">{{ job.billing_date || 'N/A' }} / {{ job.date_of_dispatch || 'N/A' }}</span>
               </div>
             </div>
           </div>
 
-          <div class="flex flex-wrap gap-2 pt-3 border-t border-slate-800">
+          <div class="flex flex-wrap gap-2 pt-3 border-t border-gray-200 ">
             <a [routerLink]="['/production/job-cards', job.id, 'view']"
                [queryParams]="{ returnTo: currentRoute() }"
-               class="px-3 py-2.5 rounded-xl text-[11px] font-semibold bg-slate-700/40 hover:bg-slate-700 text-slate-200 transition-all">
+               class="px-3 py-2.5 rounded-xl text-[11px] font-semibold bg-gray-200/40 hover:bg-gray-200 text-gray-900 transition-all">
               View Details
             </a>
 
@@ -165,14 +165,14 @@
       }
     </div>
 
-    <div class="flex items-center justify-between pt-2 text-xs text-slate-400">
+    <div class="flex items-center justify-between pt-2 text-xs text-gray-500">
       <span>Showing {{ jobCards().length }} of {{ total() }} jobs</span>
       <div class="flex items-center gap-2">
         <button type="button" [disabled]="page() <= 1 || loading()" (click)="goToPage(page() - 1)"
-                class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">Previous</button>
+                class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">Previous</button>
         <span>Page {{ page() }} / {{ totalPages() }}</span>
         <button type="button" [disabled]="page() >= totalPages() || loading()" (click)="goToPage(page() + 1)"
-                class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">Next</button>
+                class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">Next</button>
       </div>
     </div>
   }
@@ -180,20 +180,20 @@
 
 @if (showRejectDialog()) {
   <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-    <div class="w-full max-w-md rounded-2xl glass-panel border border-slate-700 shadow-2xl p-5 md:p-6 space-y-4">
+    <div class="w-full max-w-md rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4">
       <div>
-        <h3 class="text-lg font-bold text-slate-100">Reject QC</h3>
-        <p class="text-xs text-slate-400 mt-1">
+        <h3 class="text-lg font-bold text-gray-900">Reject QC</h3>
+        <p class="text-xs text-gray-500 mt-1">
           Job {{ rejectTargetJob()?.job_number }} will be returned to cutting pending jobs for rework.
         </p>
       </div>
 
       <div>
-        <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">
+        <label class="block text-[10px] uppercase tracking-wider text-gray-500 mb-1 font-semibold">
           Reject Reason <span class="text-rose-500">*</span>
         </label>
         <select [(ngModel)]="rejectReason"
-                class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-emerald-500/50 text-slate-300">
+                class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-emerald-500/50 text-gray-900">
           <option value="">Select reason...</option>
           @for (reason of rejectReasons; track reason) {
             <option [value]="reason">{{ reason }}</option>
@@ -203,13 +203,13 @@
 
       @if (rejectReason === 'Other') {
         <div>
-          <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">
+          <label class="block text-[10px] uppercase tracking-wider text-gray-500 mb-1 font-semibold">
             Details <span class="text-rose-500">*</span>
           </label>
           <textarea [(ngModel)]="rejectReasonNote"
                     rows="3"
                     placeholder="Enter reject reason details..."
-                    class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-emerald-500/50 text-slate-300 resize-none"></textarea>
+                    class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-emerald-500/50 text-gray-900 resize-none"></textarea>
         </div>
       }
 
@@ -217,7 +217,7 @@
         <button type="button"
                 [disabled]="actionLoading()"
                 (click)="closeRejectDialog()"
-                class="flex-1 py-2.5 rounded-xl border border-slate-700 hover:bg-slate-800 text-sm font-semibold text-slate-300">
+                class="flex-1 py-2.5 rounded-xl border border-gray-200 hover:bg-gray-100 text-sm font-semibold text-gray-900">
           Cancel
         </button>
         <button type="button"

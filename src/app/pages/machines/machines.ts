@@ -16,7 +16,7 @@ import { extractListItems } from '../../core/utils/api-response.helper';
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold">Industrial Machine Assets</h2>
-          <p class="text-xs text-slate-400">Track shopfloor machine status, running logs, and capacity details.</p>
+          <p class="text-xs text-gray-500">Track shopfloor machine status, running logs, and capacity details.</p>
         </div>
         <button (click)="showCreateModal.set(true)" 
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg flex items-center gap-2">
@@ -27,30 +27,30 @@ import { extractListItems } from '../../core/utils/api-response.helper';
       <!-- Machines Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <div *ngFor="let m of machines()" 
-             class="p-5 rounded-2xl glass-panel border border-white/5 shadow-sm space-y-4 flex flex-col justify-between">
+             class="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 shadow-sm space-y-4 flex flex-col justify-between">
           <div>
             <div class="flex justify-between items-start mb-2">
-              <h3 class="font-bold text-base text-slate-200">{{ m.name }}</h3>
+              <h3 class="font-bold text-base text-gray-900">{{ m.name }}</h3>
               <span class="px-2.5 py-1 text-[9px] font-bold uppercase rounded-lg"
                     [ngClass]="{
                       'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20': m.status === 'Active',
                       'bg-amber-500/10 text-amber-500 border border-amber-500/20': m.status === 'Under Maintenance',
-                      'bg-slate-500/10 text-slate-400 border border-slate-500/20': m.status === 'Idle'
+                      'bg-slate-500/10 text-gray-500 border border-slate-500/20': m.status === 'Idle'
                     }">
                 {{ m.status }}
               </span>
             </div>
             
-            <div class="space-y-1.5 text-xs text-slate-400">
-              <div class="flex justify-between"><span>Machine Type:</span><span class="font-semibold text-slate-200">{{ m.type }}</span></div>
-              <div class="flex justify-between"><span>Capacity Rating:</span><span class="font-semibold text-slate-200">{{ m.capacity || 'N/A' }}</span></div>
-              <div class="flex justify-between"><span>Accumulated Log:</span><span class="font-semibold text-slate-200">{{ m.running_hours }} hours</span></div>
+            <div class="space-y-1.5 text-xs text-gray-500">
+              <div class="flex justify-between"><span>Machine Type:</span><span class="font-semibold text-gray-900">{{ m.type }}</span></div>
+              <div class="flex justify-between"><span>Capacity Rating:</span><span class="font-semibold text-gray-900">{{ m.capacity || 'N/A' }}</span></div>
+              <div class="flex justify-between"><span>Accumulated Log:</span><span class="font-semibold text-gray-900">{{ m.running_hours }} hours</span></div>
             </div>
           </div>
 
-          <div class="pt-3 border-t border-slate-800 flex gap-2">
+          <div class="pt-3 border-t border-gray-200 flex gap-2">
             <button (click)="toggleStatus(m)" 
-                    class="flex-1 py-2 rounded-lg border border-slate-800 hover:bg-slate-800 text-[10px] font-bold text-slate-300">
+                    class="flex-1 py-2 rounded-lg border border-gray-200 hover:bg-gray-100 text-[10px] font-bold text-gray-900">
               Toggle Maintenance
             </button>
           </div>
@@ -59,35 +59,35 @@ import { extractListItems } from '../../core/utils/api-response.helper';
 
       <!-- Create Machine Modal -->
       <div *ngIf="showCreateModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-md p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/90 space-y-4">
-          <h3 class="font-bold text-lg border-b border-slate-800 pb-3">Register Machine</h3>
+        <div class="w-full max-w-md p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 bg-white space-y-4">
+          <h3 class="font-bold text-lg border-b border-gray-200 pb-3">Register Machine</h3>
           
           <form (ngSubmit)="onCreateMachine()" class="space-y-4 text-xs">
             <div>
-              <label class="block text-slate-400 mb-1">Machine Name</label>
-              <input type="text" [(ngModel)]="newName" name="newName" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              <label class="block text-gray-500 mb-1">Machine Name</label>
+              <input type="text" [(ngModel)]="newName" name="newName" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
             </div>
 
             <div>
-              <label class="block text-slate-400 mb-1">Machine Type</label>
-              <select [(ngModel)]="newType" name="newType" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+              <label class="block text-gray-500 mb-1">Machine Type</label>
+              <select [(ngModel)]="newType" name="newType" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
                 <option value="Laser">Laser Cutter</option>
                 <option value="Bending">Bending Press Brake</option>
               </select>
             </div>
 
             <div>
-              <label class="block text-slate-400 mb-1">Capacity Capacity (e.g. 3kW, 100 Ton)</label>
-              <input type="text" [(ngModel)]="newCapacity" name="newCapacity" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              <label class="block text-gray-500 mb-1">Capacity Capacity (e.g. 3kW, 100 Ton)</label>
+              <input type="text" [(ngModel)]="newCapacity" name="newCapacity" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
             </div>
 
             <div>
-              <label class="block text-slate-400 mb-1">Initial Running Hours</label>
-              <input type="number" step="0.1" [(ngModel)]="newHours" name="newHours" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              <label class="block text-gray-500 mb-1">Initial Running Hours</label>
+              <input type="number" step="0.1" [(ngModel)]="newHours" name="newHours" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
             </div>
 
             <div class="flex justify-end gap-3 pt-3">
-              <button type="button" (click)="showCreateModal.set(false)" class="px-4 py-2 border border-slate-800 rounded-lg hover:bg-slate-900 font-semibold">Cancel</button>
+              <button type="button" (click)="showCreateModal.set(false)" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold">Cancel</button>
               <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Save</button>
             </div>
           </form>

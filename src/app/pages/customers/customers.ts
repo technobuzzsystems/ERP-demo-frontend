@@ -64,7 +64,7 @@ interface CustomerListResponse {
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold">Customer Management</h2>
-          <p class="text-xs text-slate-400">Add customers, view invoices ledger, and track outstanding collections.</p>
+          <p class="text-xs text-gray-500">Add customers, view invoices ledger, and track outstanding collections.</p>
         </div>
         <button (click)="showCreateModal.set(true)" 
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center gap-2 self-start sm:self-auto">
@@ -73,27 +73,27 @@ interface CustomerListResponse {
       </div>
 
       <!-- Ledger Drawer/Section when customer is selected -->
-      <div *ngIf="selectedCustomerLedger()" class="p-6 rounded-2xl glass-panel border border-emerald-500/20 shadow-md space-y-5">
-        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+      <div *ngIf="selectedCustomerLedger()" class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-emerald-500/20 shadow-md space-y-5">
+        <div class="flex items-center justify-between border-b border-gray-200 dark:border-gray-200 pb-3">
           <div>
             <h3 class="font-bold text-base text-emerald-400">Account Ledger: {{ selectedCustomerLedger()?.customer?.company_name }}</h3>
-            <p class="text-xs text-slate-400">Outstanding: ₹{{ selectedCustomerLedger()?.customer?.outstanding_amount }} | Contact: {{ selectedCustomerLedger()?.customer?.mobile }}</p>
+            <p class="text-xs text-gray-500">Outstanding: ₹{{ selectedCustomerLedger()?.customer?.outstanding_amount }} | Contact: {{ selectedCustomerLedger()?.customer?.mobile }}</p>
           </div>
-          <button (click)="selectedCustomerLedger.set(null)" class="text-xs text-slate-400 hover:text-white">✕ Close Ledger</button>
+          <button (click)="selectedCustomerLedger.set(null)" class="text-xs text-gray-500 hover:text-white">✕ Close Ledger</button>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
           <!-- Invoices column -->
           <div class="space-y-3">
-            <h4 class="font-bold text-slate-300 border-b border-slate-800 pb-1.5 flex justify-between">
+            <h4 class="font-bold text-gray-900 border-b border-gray-200 pb-1.5 flex justify-between">
               <span>🧾 Invoices Issued</span>
               <span class="text-[10px] text-emerald-400 font-medium">Outstanding Debit</span>
             </h4>
             <div class="space-y-2 max-h-60 overflow-y-auto">
-              <div *ngFor="let inv of selectedCustomerLedger()?.invoices; trackBy: trackInvoice" class="p-3 bg-zinc-900/40 rounded-xl border border-white/5 flex justify-between items-center">
+              <div *ngFor="let inv of selectedCustomerLedger()?.invoices; trackBy: trackInvoice" class="p-3 bg-white/40 rounded-xl border border-gray-200 flex justify-between items-center">
                 <div>
-                  <p class="font-semibold text-slate-300">{{ inv.invoice_number }}</p>
-                  <p class="text-[10px] text-slate-500">{{ inv.invoice_type }}</p>
+                  <p class="font-semibold text-gray-900">{{ inv.invoice_number }}</p>
+                  <p class="text-[10px] text-gray-500">{{ inv.invoice_type }}</p>
                 </div>
                 <div class="text-right">
                   <p class="font-semibold">₹{{ inv.total_amount }}</p>
@@ -105,42 +105,42 @@ interface CustomerListResponse {
                         }">{{ inv.status }}</span>
                 </div>
               </div>
-              <p *ngIf="ledgerLoading()" class="text-slate-500 text-center py-4">Loading invoices...</p>
-              <p *ngIf="!ledgerLoading() && !selectedCustomerLedger()?.invoices?.length" class="text-slate-500 text-center py-4">No invoices created.</p>
+              <p *ngIf="ledgerLoading()" class="text-gray-500 text-center py-4">Loading invoices...</p>
+              <p *ngIf="!ledgerLoading() && !selectedCustomerLedger()?.invoices?.length" class="text-gray-500 text-center py-4">No invoices created.</p>
             </div>
-            <div *ngIf="ledgerInvoiceTotal() > 0" class="flex items-center justify-between pt-1 text-[10px] text-slate-500">
+            <div *ngIf="ledgerInvoiceTotal() > 0" class="flex items-center justify-between pt-1 text-[10px] text-gray-500">
               <span>{{ ledgerInvoiceTotal() }} invoices</span>
               <div class="flex gap-1">
-                <button type="button" [disabled]="ledgerInvoicePage() <= 1 || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() - 1)" class="px-2 py-1 border border-slate-700 rounded disabled:opacity-40">Prev</button>
+                <button type="button" [disabled]="ledgerInvoicePage() <= 1 || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() - 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40">Prev</button>
                 <span>{{ ledgerInvoicePage() }}/{{ ledgerInvoiceTotalPages() }}</span>
-                <button type="button" [disabled]="ledgerInvoicePage() >= ledgerInvoiceTotalPages() || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() + 1)" class="px-2 py-1 border border-slate-700 rounded disabled:opacity-40">Next</button>
+                <button type="button" [disabled]="ledgerInvoicePage() >= ledgerInvoiceTotalPages() || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() + 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40">Next</button>
               </div>
             </div>
           </div>
 
           <!-- Payments column -->
           <div class="space-y-3">
-            <h4 class="font-bold text-slate-300 border-b border-slate-800 pb-1.5 flex justify-between">
+            <h4 class="font-bold text-gray-900 border-b border-gray-200 pb-1.5 flex justify-between">
               <span>💳 Payments Received</span>
               <span class="text-[10px] text-teal-400 font-medium">Credit Log</span>
             </h4>
             <div class="space-y-2 max-h-60 overflow-y-auto">
-              <div *ngFor="let pay of selectedCustomerLedger()?.payments; trackBy: trackPayment" class="p-3 bg-zinc-900/40 rounded-xl border border-white/5 flex justify-between items-center">
+              <div *ngFor="let pay of selectedCustomerLedger()?.payments; trackBy: trackPayment" class="p-3 bg-white/40 rounded-xl border border-gray-200 flex justify-between items-center">
                 <div>
-                  <p class="font-semibold text-slate-300">₹{{ pay.amount }}</p>
-                  <p class="text-[10px] text-slate-500">{{ pay.payment_mode }} | Ref: {{ pay.reference_no || 'None' }}</p>
+                  <p class="font-semibold text-gray-900">₹{{ pay.amount }}</p>
+                  <p class="text-[10px] text-gray-500">{{ pay.payment_mode }} | Ref: {{ pay.reference_no || 'None' }}</p>
                 </div>
-                <p class="text-[10px] text-slate-400">{{ pay.payment_date }}</p>
+                <p class="text-[10px] text-gray-500">{{ pay.payment_date }}</p>
               </div>
-              <p *ngIf="ledgerLoading()" class="text-slate-500 text-center py-4">Loading payments...</p>
-              <p *ngIf="!ledgerLoading() && !selectedCustomerLedger()?.payments?.length" class="text-slate-500 text-center py-4">No payments recorded.</p>
+              <p *ngIf="ledgerLoading()" class="text-gray-500 text-center py-4">Loading payments...</p>
+              <p *ngIf="!ledgerLoading() && !selectedCustomerLedger()?.payments?.length" class="text-gray-500 text-center py-4">No payments recorded.</p>
             </div>
-            <div *ngIf="ledgerPaymentTotal() > 0" class="flex items-center justify-between pt-1 text-[10px] text-slate-500">
+            <div *ngIf="ledgerPaymentTotal() > 0" class="flex items-center justify-between pt-1 text-[10px] text-gray-500">
               <span>{{ ledgerPaymentTotal() }} payments</span>
               <div class="flex gap-1">
-                <button type="button" [disabled]="ledgerPaymentPage() <= 1 || ledgerLoading()" (click)="goLedgerPaymentPage(ledgerPaymentPage() - 1)" class="px-2 py-1 border border-slate-700 rounded disabled:opacity-40">Prev</button>
+                <button type="button" [disabled]="ledgerPaymentPage() <= 1 || ledgerLoading()" (click)="goLedgerPaymentPage(ledgerPaymentPage() - 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40">Prev</button>
                 <span>{{ ledgerPaymentPage() }}/{{ ledgerPaymentTotalPages() }}</span>
-                <button type="button" [disabled]="ledgerPaymentPage() >= ledgerPaymentTotalPages() || ledgerLoading()" (click)="goLedgerPaymentPage(ledgerPaymentPage() + 1)" class="px-2 py-1 border border-slate-700 rounded disabled:opacity-40">Next</button>
+                <button type="button" [disabled]="ledgerPaymentPage() >= ledgerPaymentTotalPages() || ledgerLoading()" (click)="goLedgerPaymentPage(ledgerPaymentPage() + 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40">Next</button>
               </div>
             </div>
           </div>
@@ -148,22 +148,22 @@ interface CustomerListResponse {
       </div>
 
       <!-- Customers Directory List -->
-      <div class="p-6 rounded-2xl glass-panel shadow-sm space-y-4">
+      <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm space-y-4">
         <!-- Search & filters -->
         <div class="flex flex-col sm:flex-row gap-3">
           <input type="text" 
                  [(ngModel)]="searchQuery" 
                  (ngModelChange)="onSearchChange()"
-                 class="flex-1 px-4 py-3 rounded-xl bg-zinc-900/80 border border-white/10 text-sm outline-none focus:border-emerald-500"
+                 class="flex-1 px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-sm outline-none focus:border-emerald-500"
                  placeholder="🔍 Search customers by name, company, or contact...">
           <select [(ngModel)]="outstandingFilter" (ngModelChange)="onFilterChange()"
-                  class="px-4 py-3 rounded-xl bg-zinc-900/80 border border-white/10 text-sm outline-none">
+                  class="px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-sm outline-none">
             <option value="">All balances</option>
             <option value="true">Outstanding only</option>
             <option value="false">Cleared only</option>
           </select>
           <select [(ngModel)]="sortBy" (ngModelChange)="onFilterChange()"
-                  class="px-4 py-3 rounded-xl bg-zinc-900/80 border border-white/10 text-sm outline-none">
+                  class="px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-sm outline-none">
             <option value="company_name">Sort: Company</option>
             <option value="outstanding_amount">Sort: Outstanding</option>
             <option value="created_at">Sort: Newest</option>
@@ -174,7 +174,7 @@ interface CustomerListResponse {
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
             <thead>
-              <tr class="text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr class="text-gray-500 border-b border-gray-200 dark:border-gray-200 ">
                 <th class="py-3 px-3">Code / ID</th>
                 <th class="py-3 px-3">Company / Client Name</th>
                 <th class="py-3 px-3">GST Number</th>
@@ -186,20 +186,20 @@ interface CustomerListResponse {
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let c of customers(); trackBy: trackCustomer" class="border-b border-slate-200/50 dark:border-slate-800/30 hover:bg-slate-200/20 dark:hover:bg-slate-800/20 transition-all">
+              <tr *ngFor="let c of customers(); trackBy: trackCustomer" class="border-b border-gray-200 dark:border-gray-200 hover:bg-gray-50/50 dark:hover:bg-gray-100/50 transition-all">
                 <td class="py-4 px-3 font-mono text-emerald-400">
                   <div>{{ c.customer_code }}</div>
-                  <div class="text-[10px] text-slate-500">#{{ c.id }}</div>
+                  <div class="text-[10px] text-gray-500">#{{ c.id }}</div>
                 </td>
                 <td class="py-4 px-3">
-                  <div class="font-semibold text-slate-200">{{ c.company_name }}</div>
-                  <div class="text-[10px] text-slate-400">{{ c.name }}</div>
+                  <div class="font-semibold text-gray-900">{{ c.company_name }}</div>
+                  <div class="text-[10px] text-gray-500">{{ c.name }}</div>
                 </td>
                 <td class="py-4 px-3 font-mono">{{ c.gst_number || 'N/A' }}</td>
                 <td class="py-4 px-3">{{ c.mobile }}</td>
                 <td class="py-4 px-3">{{ c.email || 'N/A' }}</td>
                 <td class="py-4 px-3 truncate max-w-[150px]">{{ c.address || 'N/A' }}</td>
-                <td class="py-4 px-3 font-semibold" [ngClass]="c.outstanding_amount > 0 ? 'text-amber-500' : 'text-slate-400'">
+                <td class="py-4 px-3 font-semibold" [ngClass]="c.outstanding_amount > 0 ? 'text-amber-500' : 'text-gray-500'">
                   ₹{{ c.outstanding_amount }}
                 </td>
                 <td class="py-4 px-3 text-right space-x-2">
@@ -209,29 +209,29 @@ interface CustomerListResponse {
                 </td>
               </tr>
               <tr *ngIf="!loading() && !customers().length">
-                <td colspan="8" class="text-center py-6 text-slate-400">No customers found.</td>
+                <td colspan="8" class="text-center py-6 text-gray-500">No customers found.</td>
               </tr>
               <tr *ngIf="loading()">
-                <td colspan="8" class="text-center py-6 text-slate-400">Loading customers...</td>
+                <td colspan="8" class="text-center py-6 text-gray-500">Loading customers...</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <div *ngIf="total() > 0" class="flex items-center justify-between pt-2 text-xs text-slate-400">
+        <div *ngIf="total() > 0" class="flex items-center justify-between pt-2 text-xs text-gray-500">
           <span>Showing {{ customers().length }} of {{ total() }} customers</span>
           <div class="flex items-center gap-2">
             <button type="button"
                     [disabled]="page() <= 1 || loading()"
                     (click)="goToPage(page() - 1)"
-                    class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+                    class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">
               Previous
             </button>
             <span>Page {{ page() }} / {{ totalPages() }}</span>
             <button type="button"
                     [disabled]="page() >= totalPages() || loading()"
                     (click)="goToPage(page() + 1)"
-                    class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+                    class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">
               Next
             </button>
           </div>
@@ -240,44 +240,44 @@ interface CustomerListResponse {
 
       <!-- Create Customer Modal -->
       <div *ngIf="showCreateModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-lg p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/90 max-h-[90vh] overflow-y-auto space-y-4">
-          <h3 class="font-bold text-lg border-b border-slate-800 pb-3">Register New Customer</h3>
+        <div class="w-full max-w-lg p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 bg-white max-h-[90vh] overflow-y-auto space-y-4">
+          <h3 class="font-bold text-lg border-b border-gray-200 pb-3">Register New Customer</h3>
           
           <form (ngSubmit)="onCreateCustomer()" class="space-y-4 text-xs">
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1">Company Name</label>
-                <input type="text" [(ngModel)]="newCompany" name="newCompany" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Company Name</label>
+                <input type="text" [(ngModel)]="newCompany" name="newCompany" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Contact Person</label>
-                <input type="text" [(ngModel)]="newName" name="newName" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Contact Person</label>
+                <input type="text" [(ngModel)]="newName" name="newName" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1">Mobile</label>
-                <input type="text" [(ngModel)]="newMobile" name="newMobile" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Mobile</label>
+                <input type="text" [(ngModel)]="newMobile" name="newMobile" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Email</label>
-                <input type="email" [(ngModel)]="newEmail" name="newEmail" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Email</label>
+                <input type="email" [(ngModel)]="newEmail" name="newEmail" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
               </div>
             </div>
 
             <div>
-              <label class="block text-slate-400 mb-1">GST Number</label>
-              <input type="text" [(ngModel)]="newGST" name="newGST" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              <label class="block text-gray-500 mb-1">GST Number</label>
+              <input type="text" [(ngModel)]="newGST" name="newGST" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
             </div>
 
             <div>
-              <label class="block text-slate-400 mb-1">Address</label>
-              <textarea [(ngModel)]="newAddress" name="newAddress" rows="3" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none"></textarea>
+              <label class="block text-gray-500 mb-1">Address</label>
+              <textarea [(ngModel)]="newAddress" name="newAddress" rows="3" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none"></textarea>
             </div>
 
             <div class="flex justify-end gap-3 pt-3">
-              <button type="button" (click)="showCreateModal.set(false)" class="px-4 py-2 border border-slate-800 rounded-lg hover:bg-slate-900 font-semibold">Cancel</button>
+              <button type="button" (click)="showCreateModal.set(false)" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold">Cancel</button>
               <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Save</button>
             </div>
           </form>

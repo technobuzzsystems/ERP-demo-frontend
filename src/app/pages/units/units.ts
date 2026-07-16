@@ -17,7 +17,7 @@ import { NotificationService } from '../../core/services/notification.service';
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold">Unit Master</h2>
-          <p class="text-xs text-slate-400">Manage stock and measurement units (e.g. PCS, KG, BOX, SHEET).</p>
+          <p class="text-xs text-gray-500">Manage stock and measurement units (e.g. PCS, KG, BOX, SHEET).</p>
         </div>
         <button *ngIf="canCreate()" (click)="openCreateModal()" 
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center gap-2 self-start sm:self-auto transition-all">
@@ -26,12 +26,12 @@ import { NotificationService } from '../../core/services/notification.service';
       </div>
 
       <!-- Search & Filters -->
-      <div class="p-6 rounded-2xl glass-panel shadow-sm space-y-4">
+      <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm space-y-4">
         <div class="max-w-md">
           <input type="text" 
                  [(ngModel)]="searchQuery" 
                  (ngModelChange)="loadUnits()"
-                 class="w-full px-4 py-3 rounded-xl bg-zinc-900/80 border border-white/10 text-sm outline-none focus:border-emerald-500 transition-colors"
+                 class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-sm outline-none focus:border-emerald-500 transition-colors"
                  placeholder="🔍 Search units by name or short code...">
         </div>
 
@@ -39,16 +39,16 @@ import { NotificationService } from '../../core/services/notification.service';
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
             <thead>
-              <tr class="text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr class="text-gray-500 border-b border-gray-200 dark:border-gray-200 ">
                 <th class="py-3 px-3">Unit Name</th>
                 <th class="py-3 px-3">Short Code / Symbol</th>
                 <th class="py-3 px-3 text-right" *ngIf="canManage()">Actions</th>
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let u of units()" class="border-b border-slate-200/50 dark:border-slate-800/30 hover:bg-slate-200/20 dark:hover:bg-slate-800/20 transition-all">
+              <tr *ngFor="let u of units()" class="border-b border-gray-200 dark:border-gray-200 hover:bg-gray-50/50 dark:hover:bg-gray-100/50 transition-all">
                 <td class="py-4 px-3">
-                  <div class="font-semibold text-slate-200">{{ u.unit_name }}</div>
+                  <div class="font-semibold text-gray-900">{{ u.unit_name }}</div>
                 </td>
                 <td class="py-4 px-3">
                   <span class="px-2.5 py-1 text-[10px] font-mono font-bold tracking-wider rounded-lg bg-teal-500/10 text-teal-400 border border-teal-500/20 uppercase">
@@ -65,7 +65,7 @@ import { NotificationService } from '../../core/services/notification.service';
                 </td>
               </tr>
               <tr *ngIf="!units().length">
-                <td colspan="3" class="text-center py-6 text-slate-400">No measurement units found.</td>
+                <td colspan="3" class="text-center py-6 text-gray-500">No measurement units found.</td>
               </tr>
             </tbody>
           </table>
@@ -74,34 +74,34 @@ import { NotificationService } from '../../core/services/notification.service';
 
       <!-- Add/Edit Unit Modal -->
       <div *ngIf="showModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-md p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/90 space-y-4">
-          <h3 class="font-bold text-lg border-b border-slate-800 pb-3">
+        <div class="w-full max-w-md p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 bg-white space-y-4">
+          <h3 class="font-bold text-lg border-b border-gray-200 pb-3">
             {{ isEditMode() ? 'Modify Unit Details' : 'Register New Unit' }}
           </h3>
           
           <form (ngSubmit)="onSubmit()" class="space-y-4 text-xs">
             <div>
-              <label class="block text-slate-400 mb-1">Unit Name</label>
+              <label class="block text-gray-500 mb-1">Unit Name</label>
               <input type="text" 
                      [(ngModel)]="unitName" 
                      name="unitName" 
                      required 
                      placeholder="e.g. Pieces, Kilograms"
-                     class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none focus:border-emerald-500 text-slate-200">
+                     class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500 text-gray-900">
             </div>
 
             <div>
-              <label class="block text-slate-400 mb-1">Short Code / Symbol</label>
+              <label class="block text-gray-500 mb-1">Short Code / Symbol</label>
               <input type="text" 
                      [(ngModel)]="shortName" 
                      name="shortName" 
                      required 
                      placeholder="e.g. PCS, KG"
-                     class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none focus:border-emerald-500 text-slate-200">
+                     class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500 text-gray-900">
             </div>
 
             <div class="flex justify-end gap-3 pt-3 border-t border-slate-850">
-              <button type="button" (click)="closeModal()" class="px-4 py-2 border border-slate-800 rounded-lg hover:bg-slate-900 font-semibold transition-colors">Cancel</button>
+              <button type="button" (click)="closeModal()" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold transition-colors">Cancel</button>
               <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white transition-colors">Save</button>
             </div>
           </form>

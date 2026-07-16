@@ -3,14 +3,14 @@
     <app-page-back-nav label="Back to User Management" route="/users" />
     <app-breadcrumb [items]="breadcrumbs" />
     <div>
-      <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">Add User</h2>
-      <p class="text-xs text-slate-500 dark:text-slate-400">
+      <h2 class="text-xl font-bold text-slate-900 dark:text-gray-900">Add User</h2>
+      <p class="text-xs text-gray-500 dark:text-gray-500">
         Create a new user and assign exactly one active role.
       </p>
     </div>
   </div>
 
-  <div class="p-4 md:p-6 rounded-2xl glass-panel shadow-sm max-w-2xl">
+  <div class="p-4 md:p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm max-w-2xl">
     @if (backendError()) {
       <div class="mb-5 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 dark:text-rose-400 text-sm">
         {{ backendError() }}

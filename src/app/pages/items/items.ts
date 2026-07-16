@@ -14,7 +14,7 @@ import { NotificationService } from '../../core/services/notification.service';
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold">Item Master</h2>
-          <p class="text-xs text-slate-400">Register items linked to vendors with unit and GST configuration.</p>
+          <p class="text-xs text-gray-500">Register items linked to vendors with unit and GST configuration.</p>
         </div>
         <button *ngIf="canCreate()" (click)="openCreateModal()"
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center gap-2 self-start sm:self-auto transition-all">
@@ -22,16 +22,16 @@ import { NotificationService } from '../../core/services/notification.service';
         </button>
       </div>
 
-      <div class="p-6 rounded-2xl glass-panel shadow-sm space-y-4">
+      <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm space-y-4">
         <div class="flex flex-col md:flex-row gap-4">
           <div class="flex-1 max-w-md">
             <input type="text" [(ngModel)]="searchQuery" (ngModelChange)="loadItems()"
-                   class="w-full px-4 py-3 rounded-xl bg-zinc-900/80 border border-white/10 text-sm outline-none focus:border-emerald-500 transition-colors"
+                   class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-sm outline-none focus:border-emerald-500 transition-colors"
                    placeholder="🔍 Search items by name, category or code...">
           </div>
           <div class="w-full md:w-48">
             <select [(ngModel)]="categoryFilter" (ngModelChange)="loadItems()"
-                    class="w-full px-4 py-3.5 rounded-xl bg-zinc-900/80 border border-white/10 text-sm outline-none focus:border-emerald-500 text-slate-300">
+                    class="w-full px-4 py-3.5 rounded-xl bg-white/80 border border-gray-200 text-sm outline-none focus:border-emerald-500 text-gray-900">
               <option value="">All Categories</option>
               <option *ngFor="let cat of categories()" [value]="cat">{{ cat }}</option>
             </select>
@@ -41,7 +41,7 @@ import { NotificationService } from '../../core/services/notification.service';
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
             <thead>
-              <tr class="text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr class="text-gray-500 border-b border-gray-200 dark:border-gray-200 ">
                 <th class="py-3 px-3">Item Code</th>
                 <th class="py-3 px-3">Item Name</th>
                 <th class="py-3 px-3">Vendor</th>
@@ -53,28 +53,28 @@ import { NotificationService } from '../../core/services/notification.service';
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let item of items()" class="border-b border-slate-200/50 dark:border-slate-800/30 hover:bg-slate-200/20 dark:hover:bg-slate-800/20 transition-all">
+              <tr *ngFor="let item of items()" class="border-b border-gray-200 dark:border-gray-200 hover:bg-gray-50/50 dark:hover:bg-gray-100/50 transition-all">
                 <td class="py-4 px-3 font-mono font-semibold text-emerald-400">{{ item.item_code }}</td>
                 <td class="py-4 px-3">
-                  <div class="font-semibold text-slate-200">{{ item.item_name }}</div>
-                  <div class="text-[10px] text-slate-400 truncate max-w-[200px]">{{ item.description || '—' }}</div>
+                  <div class="font-semibold text-gray-900">{{ item.item_name }}</div>
+                  <div class="text-[10px] text-gray-500 truncate max-w-[200px]">{{ item.description || '—' }}</div>
                 </td>
-                <td class="py-4 px-3 text-slate-300">{{ item.vendor?.vendor_name || '—' }}</td>
-                <td class="py-4 px-3 text-slate-300">{{ item.category || '—' }}</td>
+                <td class="py-4 px-3 text-gray-900">{{ item.vendor?.vendor_name || '—' }}</td>
+                <td class="py-4 px-3 text-gray-900">{{ item.category || '—' }}</td>
                 <td class="py-4 px-3">{{ item.unit?.unit_name }} ({{ item.unit?.short_name }})</td>
                 <td class="py-4 px-3">
                   <span class="px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase"
-                        [ngClass]="item.gst_applicable ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-slate-500/10 text-slate-400 border border-slate-500/20'">
+                        [ngClass]="item.gst_applicable ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-slate-500/10 text-gray-500 border border-slate-500/20'">
                     {{ item.gst_applicable ? 'YES' : 'NO' }}
                   </span>
                 </td>
-                <td class="py-4 px-3 font-mono text-slate-300">
+                <td class="py-4 px-3 font-mono text-gray-900">
                   <span *ngIf="item.gst_applicable">
                     {{ item.gst_percentage }}% —
                     <span *ngIf="item.gst_type === 'IGST'">IGST {{ item.igst_pct }}%</span>
                     <span *ngIf="item.gst_type !== 'IGST'">CGST {{ item.cgst_pct }}% + SGST {{ item.sgst_pct }}%</span>
                   </span>
-                  <span *ngIf="!item.gst_applicable" class="text-slate-500">—</span>
+                  <span *ngIf="!item.gst_applicable" class="text-gray-500">—</span>
                 </td>
                 <td class="py-4 px-3 text-right space-x-2" *ngIf="canManage()">
                   <button *ngIf="canEdit()" (click)="openEditModal(item)" class="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white rounded-lg font-semibold transition-all">Edit</button>
@@ -82,7 +82,7 @@ import { NotificationService } from '../../core/services/notification.service';
                 </td>
               </tr>
               <tr *ngIf="!items().length">
-                <td colspan="8" class="text-center py-6 text-slate-400">No items registered yet.</td>
+                <td colspan="8" class="text-center py-6 text-gray-500">No items registered yet.</td>
               </tr>
             </tbody>
           </table>
@@ -90,38 +90,38 @@ import { NotificationService } from '../../core/services/notification.service';
       </div>
 
       <div *ngIf="showModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-lg p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/90 space-y-4 max-h-[90vh] overflow-y-auto">
-          <h3 class="font-bold text-lg border-b border-slate-800 pb-3">
+        <div class="w-full max-w-lg p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 bg-white space-y-4 max-h-[90vh] overflow-y-auto">
+          <h3 class="font-bold text-lg border-b border-gray-200 pb-3">
             {{ isEditMode() ? 'Modify Item' : 'Register New Item' }}
           </h3>
 
           <form (ngSubmit)="onSubmit()" class="space-y-4 text-xs">
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1">Item Name</label>
+                <label class="block text-gray-500 mb-1">Item Name</label>
                 <input type="text" [(ngModel)]="itemName" name="itemName" required
-                       class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
+                       class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Category</label>
+                <label class="block text-gray-500 mb-1">Category</label>
                 <input type="text" [(ngModel)]="category" name="category" placeholder="e.g. Raw Material"
-                       class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
+                       class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1">Vendor</label>
+                <label class="block text-gray-500 mb-1">Vendor</label>
                 <select [(ngModel)]="vendorId" name="vendorId" required
-                        class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
+                        class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
                   <option value="">Select Vendor</option>
                   <option *ngFor="let v of vendorsList()" [value]="v.id">{{ v.vendor_name }} ({{ v.vendor_code }})</option>
                 </select>
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Measurement Unit</label>
+                <label class="block text-gray-500 mb-1">Measurement Unit</label>
                 <select [(ngModel)]="unitId" name="unitId" required
-                        class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
+                        class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
                   <option value="">Select Unit</option>
                   <option *ngFor="let u of unitsList()" [value]="u.id">{{ u.unit_name }} ({{ u.short_name }})</option>
                 </select>
@@ -129,24 +129,24 @@ import { NotificationService } from '../../core/services/notification.service';
             </div>
 
             <div>
-              <label class="block text-slate-400 mb-1">Description</label>
+              <label class="block text-gray-500 mb-1">Description</label>
               <textarea [(ngModel)]="description" name="description" rows="2"
-                        class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500"></textarea>
+                        class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500"></textarea>
             </div>
 
             <div>
-              <label class="block text-slate-400 mb-1">GST Applicable?</label>
+              <label class="block text-gray-500 mb-1">GST Applicable?</label>
               <select [(ngModel)]="gstApplicable" (ngModelChange)="onGstToggle()" name="gstApplicable"
-                      class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
+                      class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
                 <option [ngValue]="false">No</option>
                 <option [ngValue]="true">Yes</option>
               </select>
             </div>
 
-            <div *ngIf="gstApplicable" class="p-4 rounded-xl border border-white/5 bg-zinc-900/40 space-y-3">
-              <h4 class="font-bold text-slate-300 text-[10px] uppercase tracking-wider">GST Configuration</h4>
+            <div *ngIf="gstApplicable" class="p-4 rounded-xl border border-gray-200 bg-white/40 space-y-3">
+              <h4 class="font-bold text-gray-900 text-[10px] uppercase tracking-wider">GST Configuration</h4>
               <div>
-                <label class="block text-slate-400 mb-2">Tax Type (select one)</label>
+                <label class="block text-gray-500 mb-2">Tax Type (select one)</label>
                 <div class="flex gap-4">
                   <label class="flex items-center gap-2 cursor-pointer">
                     <input type="radio" [(ngModel)]="gstType" name="gstType" value="CGST_SGST" (change)="onGstTypeChange()"
@@ -159,20 +159,20 @@ import { NotificationService } from '../../core/services/notification.service';
                 </div>
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">GST Percentage (%)</label>
+                <label class="block text-gray-500 mb-1">GST Percentage (%)</label>
                 <input type="number" step="0.01" [(ngModel)]="gstPercentage" (ngModelChange)="onGstPercentChange()" name="gstPercentage"
-                       class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 font-mono">
+                       class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 font-mono">
               </div>
-              <div *ngIf="gstType === 'CGST_SGST'" class="text-[10px] text-slate-400 font-mono">
+              <div *ngIf="gstType === 'CGST_SGST'" class="text-[10px] text-gray-500 font-mono">
                 CGST: {{ displayCgst }}% &nbsp; SGST: {{ displaySgst }}%
               </div>
-              <div *ngIf="gstType === 'IGST'" class="text-[10px] text-slate-400 font-mono">
+              <div *ngIf="gstType === 'IGST'" class="text-[10px] text-gray-500 font-mono">
                 IGST: {{ displayIgst }}%
               </div>
             </div>
 
             <div class="flex justify-end gap-3 pt-3 border-t border-slate-850">
-              <button type="button" (click)="closeModal()" class="px-4 py-2 border border-slate-800 rounded-lg hover:bg-slate-900 font-semibold">Cancel</button>
+              <button type="button" (click)="closeModal()" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold">Cancel</button>
               <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Save</button>
             </div>
           </form>

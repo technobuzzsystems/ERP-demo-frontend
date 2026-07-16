@@ -38,7 +38,7 @@ interface POLineItem {
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold">Purchase Orders</h2>
-          <p class="text-xs text-slate-400">Select a vendor to load their items, adjust quantities and GST per line.</p>
+          <p class="text-xs text-gray-500">Select a vendor to load their items, adjust quantities and GST per line.</p>
         </div>
         <button *ngIf="canCreate()" (click)="openCreateModal()"
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center gap-2 self-start sm:self-auto transition-all">
@@ -46,38 +46,38 @@ interface POLineItem {
         </button>
       </div>
 
-      <div class="p-6 rounded-2xl glass-panel shadow-sm space-y-4">
+      <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm space-y-4">
         <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
           <div class="md:col-span-2">
-            <label class="block text-[10px] text-slate-400 mb-1 font-semibold uppercase">Search</label>
+            <label class="block text-[10px] text-gray-500 mb-1 font-semibold uppercase">Search</label>
             <input type="text" [(ngModel)]="searchQuery" (ngModelChange)="loadPOs()"
-                   class="w-full px-4 py-3 rounded-xl bg-zinc-900/80 border border-white/10 text-xs outline-none focus:border-emerald-500 text-slate-200"
+                   class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-xs outline-none focus:border-emerald-500 text-gray-900"
                    placeholder="🔍 PO number or vendor name...">
           </div>
           <div>
-            <label class="block text-[10px] text-slate-400 mb-1 font-semibold uppercase">Vendor</label>
+            <label class="block text-[10px] text-gray-500 mb-1 font-semibold uppercase">Vendor</label>
             <select [(ngModel)]="vendorFilter" (ngModelChange)="loadPOs()"
-                    class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/80 border border-white/10 text-xs outline-none focus:border-emerald-500 text-slate-200">
+                    class="w-full px-4 py-2.5 rounded-xl bg-white/80 border border-gray-200 text-xs outline-none focus:border-emerald-500 text-gray-900">
               <option value="">All Vendors</option>
               <option *ngFor="let v of vendorsList()" [value]="v.id">{{ v.vendor_name }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-[10px] text-slate-400 mb-1 font-semibold uppercase">From Date</label>
+            <label class="block text-[10px] text-gray-500 mb-1 font-semibold uppercase">From Date</label>
             <input type="date" [(ngModel)]="fromDate" (ngModelChange)="loadPOs()"
-                   class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/80 border border-white/10 text-xs outline-none focus:border-emerald-500 text-slate-200 font-mono text-center">
+                   class="w-full px-4 py-2.5 rounded-xl bg-white/80 border border-gray-200 text-xs outline-none focus:border-emerald-500 text-gray-900 font-mono text-center">
           </div>
           <div>
-            <label class="block text-[10px] text-slate-400 mb-1 font-semibold uppercase">To Date</label>
+            <label class="block text-[10px] text-gray-500 mb-1 font-semibold uppercase">To Date</label>
             <input type="date" [(ngModel)]="toDate" (ngModelChange)="loadPOs()"
-                   class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/80 border border-white/10 text-xs outline-none focus:border-emerald-500 text-slate-200 font-mono text-center">
+                   class="w-full px-4 py-2.5 rounded-xl bg-white/80 border border-gray-200 text-xs outline-none focus:border-emerald-500 text-gray-900 font-mono text-center">
           </div>
         </div>
 
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
             <thead>
-              <tr class="text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr class="text-gray-500 border-b border-gray-200 dark:border-gray-200 ">
                 <th class="py-3 px-3">PO Number</th>
                 <th class="py-3 px-3">Vendor</th>
                 <th class="py-3 px-3">PO Date</th>
@@ -88,15 +88,15 @@ interface POLineItem {
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let po of purchaseOrders()" class="border-b border-slate-200/50 dark:border-slate-800/30 hover:bg-slate-200/20 dark:hover:bg-slate-800/20">
-                <td class="py-4 px-3 font-mono font-bold text-slate-200">{{ po.po_number }}</td>
+              <tr *ngFor="let po of purchaseOrders()" class="border-b border-gray-200 dark:border-gray-200 hover:bg-gray-50/50 dark:hover:bg-gray-100/50">
+                <td class="py-4 px-3 font-mono font-bold text-gray-900">{{ po.po_number }}</td>
                 <td class="py-4 px-3">
-                  <div class="font-semibold text-slate-200">{{ po.vendor?.vendor_name }}</div>
-                  <div class="text-[10px] text-slate-400 font-mono">{{ po.vendor?.vendor_code }}</div>
+                  <div class="font-semibold text-gray-900">{{ po.vendor?.vendor_name }}</div>
+                  <div class="text-[10px] text-gray-500 font-mono">{{ po.vendor?.vendor_code }}</div>
                 </td>
-                <td class="py-4 px-3 font-mono text-slate-300">{{ po.po_date }}</td>
-                <td class="py-4 px-3 text-slate-300">₹{{ po.subtotal | number:'1.2-2' }}</td>
-                <td class="py-4 px-3 text-slate-400">₹{{ po.total_gst | number:'1.2-2' }}</td>
+                <td class="py-4 px-3 font-mono text-gray-900">{{ po.po_date }}</td>
+                <td class="py-4 px-3 text-gray-900">₹{{ po.subtotal | number:'1.2-2' }}</td>
+                <td class="py-4 px-3 text-gray-500">₹{{ po.total_gst | number:'1.2-2' }}</td>
                 <td class="py-4 px-3 font-bold text-emerald-400">₹{{ po.grand_total | number:'1.2-2' }}</td>
                 <td class="py-4 px-3 text-right space-x-1.5 whitespace-nowrap">
                   <button (click)="viewPODetails(po.id)" class="px-2.5 py-1.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-500 hover:text-white rounded-lg font-semibold">View</button>
@@ -105,7 +105,7 @@ interface POLineItem {
                 </td>
               </tr>
               <tr *ngIf="!purchaseOrders().length">
-                <td colspan="7" class="text-center py-6 text-slate-400">No purchase orders found.</td>
+                <td colspan="7" class="text-center py-6 text-gray-500">No purchase orders found.</td>
               </tr>
             </tbody>
           </table>
@@ -114,32 +114,32 @@ interface POLineItem {
 
       <!-- Detail Modal -->
       <div *ngIf="selectedPODetails()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-4xl p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/95 space-y-6 max-h-[90vh] overflow-y-auto">
-          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-            <h3 class="font-bold text-lg text-slate-200 font-mono">{{ selectedPODetails().po_number }}</h3>
-            <button (click)="selectedPODetails.set(null)" class="text-slate-400 hover:text-white text-lg">✕</button>
+        <div class="w-full max-w-4xl p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 bg-slate-950/95 space-y-6 max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between border-b border-gray-200 pb-3">
+            <h3 class="font-bold text-lg text-gray-900 font-mono">{{ selectedPODetails().po_number }}</h3>
+            <button (click)="selectedPODetails.set(null)" class="text-gray-500 hover:text-white text-lg">✕</button>
           </div>
           <div class="grid grid-cols-2 md:grid-cols-3 gap-4 text-xs">
-            <div class="p-3 bg-zinc-900/40 rounded-xl border border-white/5">
-              <span class="text-slate-400 block mb-0.5">Vendor</span>
-              <span class="font-bold text-slate-200">{{ selectedPODetails().vendor?.vendor_name }}</span>
+            <div class="p-3 bg-white/40 rounded-xl border border-gray-200 ">
+              <span class="text-gray-500 block mb-0.5">Vendor</span>
+              <span class="font-bold text-gray-900">{{ selectedPODetails().vendor?.vendor_name }}</span>
             </div>
-            <div class="p-3 bg-zinc-900/40 rounded-xl border border-white/5">
-              <span class="text-slate-400 block mb-0.5">PO Date</span>
-              <span class="font-bold text-slate-200 font-mono">{{ selectedPODetails().po_date }}</span>
+            <div class="p-3 bg-white/40 rounded-xl border border-gray-200 ">
+              <span class="text-gray-500 block mb-0.5">PO Date</span>
+              <span class="font-bold text-gray-900 font-mono">{{ selectedPODetails().po_date }}</span>
             </div>
-            <div class="p-3 bg-zinc-900/40 rounded-xl border border-white/5">
-              <span class="text-slate-400 block mb-0.5">Grand Total</span>
+            <div class="p-3 bg-white/40 rounded-xl border border-gray-200 ">
+              <span class="text-gray-500 block mb-0.5">Grand Total</span>
               <span class="font-bold text-emerald-400">₹{{ selectedPODetails().grand_total | number:'1.2-2' }}</span>
             </div>
           </div>
-          <div *ngIf="selectedPODetails().remarks" class="p-3 bg-zinc-900/40 rounded-xl border border-white/5 text-xs text-slate-300">
-            <span class="font-bold text-slate-400">Remarks:</span> {{ selectedPODetails().remarks }}
+          <div *ngIf="selectedPODetails().remarks" class="p-3 bg-white/40 rounded-xl border border-gray-200 text-xs text-gray-900">
+            <span class="font-bold text-gray-500">Remarks:</span> {{ selectedPODetails().remarks }}
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead>
-                <tr class="text-slate-400 border-b border-slate-800">
+                <tr class="text-gray-500 border-b border-gray-200 ">
                   <th class="py-2 px-2">Item</th>
                   <th class="py-2 px-2 text-right">Qty</th>
                   <th class="py-2 px-2">Unit</th>
@@ -150,11 +150,11 @@ interface POLineItem {
               </thead>
               <tbody>
                 <tr *ngFor="let item of selectedPODetails().items" class="border-b border-slate-900">
-                  <td class="py-3 px-2 font-semibold text-slate-200">{{ item.item_name }}</td>
+                  <td class="py-3 px-2 font-semibold text-gray-900">{{ item.item_name }}</td>
                   <td class="py-3 px-2 text-right font-mono">{{ item.quantity }}</td>
                   <td class="py-3 px-2">{{ item.unit?.short_name }}</td>
                   <td class="py-3 px-2 text-right font-mono">₹{{ item.current_purchase_price | number:'1.2-2' }}</td>
-                  <td class="py-3 px-2 text-right text-slate-400">
+                  <td class="py-3 px-2 text-right text-gray-500">
                     <span *ngIf="item.gst_applicable">{{ item.gst_percentage }}% (₹{{ item.total_gst | number:'1.2-2' }})</span>
                     <span *ngIf="!item.gst_applicable">No Tax</span>
                   </td>
@@ -168,41 +168,41 @@ interface POLineItem {
 
       <!-- Create / Edit Modal -->
       <div *ngIf="showModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-5xl p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/95 space-y-6 max-h-[90vh] overflow-y-auto">
-          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-            <h3 class="font-bold text-lg text-slate-200">
+        <div class="w-full max-w-5xl p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 bg-slate-950/95 space-y-6 max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between border-b border-gray-200 pb-3">
+            <h3 class="font-bold text-lg text-gray-900">
               {{ isEditMode() ? 'Modify PO: ' + poNumber : 'Create Purchase Order' }}
             </h3>
-            <button (click)="closeModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+            <button (click)="closeModal()" class="text-gray-500 hover:text-white text-lg">✕</button>
           </div>
 
           <form (ngSubmit)="onSubmit()" class="space-y-6 text-xs">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1.5 font-semibold">Select Vendor</label>
+                <label class="block text-gray-500 mb-1.5 font-semibold">Select Vendor</label>
                 <select [(ngModel)]="vendorId" name="vendorId" required (change)="onVendorChange()"
-                        class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
+                        class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
                   <option value="">Choose Supplier</option>
                   <option *ngFor="let v of vendorsList()" [value]="v.id">{{ v.vendor_name }} ({{ v.vendor_code }})</option>
                 </select>
               </div>
               <div>
-                <label class="block text-slate-400 mb-1.5 font-semibold">PO Date</label>
+                <label class="block text-gray-500 mb-1.5 font-semibold">PO Date</label>
                 <input type="date" [(ngModel)]="poDate" name="poDate" required
-                       class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 font-mono text-center">
+                       class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 font-mono text-center">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1.5 font-semibold">Remarks</label>
+                <label class="block text-gray-500 mb-1.5 font-semibold">Remarks</label>
                 <input type="text" [(ngModel)]="remarks" name="remarks" placeholder="Optional notes"
-                       class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200">
+                       class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
               </div>
             </div>
 
             <div class="space-y-3">
               <div class="border-b border-slate-900 pb-2 flex items-center justify-between">
                 <div>
-                  <h4 class="font-bold text-slate-300">Vendor Items</h4>
-                  <p class="text-[10px] text-slate-500 mt-1">Items linked to the selected vendor appear below. Remove lines you don't need for this PO only.</p>
+                  <h4 class="font-bold text-gray-900">Vendor Items</h4>
+                  <p class="text-[10px] text-gray-500 mt-1">Items linked to the selected vendor appear below. Remove lines you don't need for this PO only.</p>
                 </div>
                 <button *ngIf="vendorId" type="button" (click)="showAddRow.set(true)"
                         class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/45 text-emerald-450 font-bold text-xs flex items-center gap-1.5 transition-all border border-emerald-500/20">
@@ -214,38 +214,38 @@ interface POLineItem {
               <div *ngIf="showAddRow()"
                    class="p-4 rounded-xl border border-dashed border-emerald-500/35 bg-emerald-950/20 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end relative">
                 <button type="button" (click)="showAddRow.set(false); resetNewItem()"
-                        class="absolute top-2 right-2 text-slate-500 hover:text-slate-400 text-base font-bold" title="Cancel">✕</button>
+                        class="absolute top-2 right-2 text-gray-500 hover:text-gray-500 text-base font-bold" title="Cancel">✕</button>
 
                 <div class="sm:col-span-3 relative item-dropdown-container">
-                  <label class="block text-slate-400 text-[10px] mb-1 font-semibold">Select Item</label>
+                  <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Select Item</label>
                   <div class="relative">
                     <button type="button" (click)="isDropdownOpen.set(!isDropdownOpen())"
-                            class="w-full p-2 rounded-lg bg-zinc-950 border border-white/10 text-left text-xs text-slate-200 flex justify-between items-center outline-none focus:border-emerald-500 min-h-[38px]">
+                            class="w-full p-2 rounded-lg bg-zinc-950 border border-gray-200 text-left text-xs text-gray-900 flex justify-between items-center outline-none focus:border-emerald-500 min-h-[38px]">
                       <span *ngIf="newItem().item_id">
-                        <div class="font-semibold text-slate-200">{{ newItem().item_name }}</div>
-                        <div class="text-[9px] font-mono text-slate-500">{{ newItem().item_code }}</div>
+                        <div class="font-semibold text-gray-900">{{ newItem().item_name }}</div>
+                        <div class="text-[9px] font-mono text-gray-500">{{ newItem().item_code }}</div>
                       </span>
-                      <span *ngIf="!newItem().item_id" class="text-slate-500">Search & Select Item...</span>
-                      <span class="text-slate-400 text-[10px]">▼</span>
+                      <span *ngIf="!newItem().item_id" class="text-gray-500">Search & Select Item...</span>
+                      <span class="text-gray-500 text-[10px]">▼</span>
                     </button>
 
-                    <div *ngIf="isDropdownOpen()" class="absolute z-50 left-0 right-0 mt-1 p-2 rounded-xl bg-slate-900 border border-white/10 shadow-2xl space-y-2 max-h-60 overflow-y-auto">
+                    <div *ngIf="isDropdownOpen()" class="absolute z-50 left-0 right-0 mt-1 p-2 rounded-xl bg-gray-50 border border-gray-200 shadow-2xl space-y-2 max-h-60 overflow-y-auto">
                       <input type="text" 
                              [ngModel]="dropdownSearchQuery()" 
                              (ngModelChange)="dropdownSearchQuery.set($event)"
                              name="dropdownSearch"
                              placeholder="🔍 Search item by name/code..."
-                             class="w-full px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-white/10 text-[11px] outline-none text-slate-200 focus:border-emerald-500"
+                             class="w-full px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-gray-200 text-[11px] outline-none text-gray-900 focus:border-emerald-500"
                              (click)="$event.stopPropagation()">
                       
                       <div class="space-y-0.5 max-h-40 overflow-y-auto">
                         <button type="button" *ngFor="let item of filteredCatalogItems()" 
                                 (click)="selectDropdownItem(item)"
-                                class="w-full p-2 text-left hover:bg-zinc-800 rounded-lg text-[11px] text-slate-300 hover:text-white transition-all flex flex-col">
+                                class="w-full p-2 text-left hover:bg-zinc-800 rounded-lg text-[11px] text-gray-900 hover:text-white transition-all flex flex-col">
                           <span class="font-semibold">{{ item.item_name }}</span>
-                          <span class="text-[9px] font-mono text-slate-500">{{ item.item_code }}</span>
+                          <span class="text-[9px] font-mono text-gray-500">{{ item.item_code }}</span>
                         </button>
-                        <div *ngIf="!filteredCatalogItems().length" class="text-center py-2 text-slate-500 text-[10px]">
+                        <div *ngIf="!filteredCatalogItems().length" class="text-center py-2 text-gray-500 text-[10px]">
                           No items found
                         </div>
                       </div>
@@ -254,39 +254,39 @@ interface POLineItem {
                 </div>
 
                 <div class="sm:col-span-1">
-                  <label class="block text-slate-500 text-[10px] mb-1">Unit</label>
+                  <label class="block text-gray-500 text-[10px] mb-1">Unit</label>
                   <input type="text" [value]="newItem().unit_short || 'N/A'" readonly
-                         class="w-full p-2 rounded-lg bg-zinc-950 border border-white/5 text-slate-500 text-center text-xs">
+                         class="w-full p-2 rounded-lg bg-zinc-950 border border-gray-200 text-gray-500 text-center text-xs">
                 </div>
 
                 <div class="sm:col-span-1">
-                  <label class="block text-slate-500 text-[10px] mb-1">Quantity</label>
+                  <label class="block text-gray-500 text-[10px] mb-1">Quantity</label>
                   <input type="number" step="1" [(ngModel)]="newItem().quantity" name="new_qty"
                          (ngModelChange)="calculateNewItemTotals()" required
-                         class="w-full p-2 rounded-lg bg-zinc-900 border border-white/10 text-slate-200 font-mono text-center text-xs">
+                         class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-center text-xs">
                 </div>
 
                 <div class="sm:col-span-1.5">
-                  <label class="block text-slate-500 text-[10px] mb-1">Price (₹)</label>
+                  <label class="block text-gray-500 text-[10px] mb-1">Price (₹)</label>
                   <input type="number" step="0.01" [(ngModel)]="newItem().current_purchase_price" name="new_price"
                          (ngModelChange)="calculateNewItemTotals()" required
-                         class="w-full p-2 rounded-lg bg-zinc-900 border border-white/10 text-slate-200 font-mono text-right text-xs">
+                         class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-right text-xs">
                 </div>
 
                 <div class="sm:col-span-1.5">
-                  <label class="block text-slate-500 text-[10px] mb-1">Default Price</label>
-                  <div class="p-2 text-right font-mono text-slate-500 text-xs">₹{{ newItem().last_purchase_price | number:'1.2-2' }}</div>
+                  <label class="block text-gray-500 text-[10px] mb-1">Default Price</label>
+                  <div class="p-2 text-right font-mono text-gray-500 text-xs">₹{{ newItem().last_purchase_price | number:'1.2-2' }}</div>
                 </div>
 
                 <div class="sm:col-span-1.5">
-                  <label class="block text-slate-500 text-[10px] mb-1">GST</label>
+                  <label class="block text-gray-500 text-[10px] mb-1">GST</label>
                   <div *ngIf="newItem().item_has_gst" class="space-y-1">
                     <label class="flex items-center gap-1.5 cursor-pointer">
                       <input type="checkbox" [(ngModel)]="newItem().gst_applicable" name="new_gst"
                              (ngModelChange)="calculateNewItemTotals()" class="accent-emerald-500">
                       <span class="text-emerald-450 font-semibold text-[10px]">GST</span>
                     </label>
-                    <div *ngIf="newItem().gst_applicable" class="text-[9px] text-slate-400 font-mono">
+                    <div *ngIf="newItem().gst_applicable" class="text-[9px] text-gray-500 font-mono">
                       {{ newItem().gst_percentage }}%
                     </div>
                   </div>
@@ -308,52 +308,52 @@ interface POLineItem {
 
               <div class="space-y-3 max-h-72 overflow-y-auto pr-1">
                 <div *ngFor="let item of lineItems(); let i = index"
-                     class="p-4 rounded-xl border border-white/5 bg-zinc-900/30 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end relative">
+                     class="p-4 rounded-xl border border-gray-200 bg-white/30 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end relative">
                   <button type="button" (click)="removeLineItem(i)"
                           class="absolute top-2 right-2 text-rose-500 hover:text-rose-400 text-base font-bold" title="Remove from this PO">✕</button>
 
                   <div class="sm:col-span-3">
-                    <label class="block text-slate-500 text-[10px] mb-1 font-semibold">Item</label>
-                    <div class="p-2 rounded-lg bg-zinc-950 border border-white/5 text-slate-200 text-xs">
+                    <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Item</label>
+                    <div class="p-2 rounded-lg bg-zinc-950 border border-gray-200 text-gray-900 text-xs">
                       <div class="font-semibold">{{ item.item_name }}</div>
-                      <div class="text-[9px] font-mono text-slate-500">{{ item.item_code }}</div>
+                      <div class="text-[9px] font-mono text-gray-500">{{ item.item_code }}</div>
                     </div>
                   </div>
 
                   <div class="sm:col-span-1">
-                    <label class="block text-slate-500 text-[10px] mb-1">Unit</label>
+                    <label class="block text-gray-500 text-[10px] mb-1">Unit</label>
                     <input type="text" [value]="item.unit_short || 'N/A'" readonly
-                           class="w-full p-2 rounded-lg bg-zinc-950 border border-white/5 text-slate-500 text-center text-xs">
+                           class="w-full p-2 rounded-lg bg-zinc-950 border border-gray-200 text-gray-500 text-center text-xs">
                   </div>
 
                   <div class="sm:col-span-1.5">
-                    <label class="block text-slate-500 text-[10px] mb-1">Quantity</label>
+                    <label class="block text-gray-500 text-[10px] mb-1">Quantity</label>
                     <input type="number" step="1" [(ngModel)]="item.quantity" [name]="'qty_' + i"
                            (ngModelChange)="calculateLineTotals(i)" required
-                           class="w-full p-2 rounded-lg bg-zinc-900 border border-white/10 text-slate-200 font-mono text-center text-xs">
+                           class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-center text-xs">
                   </div>
 
                   <div class="sm:col-span-2">
-                    <label class="block text-slate-500 text-[10px] mb-1">Current Price (₹)</label>
+                    <label class="block text-gray-500 text-[10px] mb-1">Current Price (₹)</label>
                     <input type="number" step="0.01" [(ngModel)]="item.current_purchase_price" [name]="'price_' + i"
                            (ngModelChange)="calculateLineTotals(i)" required
-                           class="w-full p-2 rounded-lg bg-zinc-900 border border-white/10 text-slate-200 font-mono text-right text-xs">
+                           class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-right text-xs">
                   </div>
 
                   <div class="sm:col-span-1.5">
-                    <label class="block text-slate-500 text-[10px] mb-1">Last Price</label>
-                    <div class="p-2 text-right font-mono text-slate-500 text-xs">₹{{ item.last_purchase_price | number:'1.2-2' }}</div>
+                    <label class="block text-gray-500 text-[10px] mb-1">Last Price</label>
+                    <div class="p-2 text-right font-mono text-gray-500 text-xs">₹{{ item.last_purchase_price | number:'1.2-2' }}</div>
                   </div>
 
                   <div class="sm:col-span-2">
-                    <label class="block text-slate-500 text-[10px] mb-1">GST</label>
+                    <label class="block text-gray-500 text-[10px] mb-1">GST</label>
                     <div *ngIf="item.item_has_gst" class="space-y-1">
                       <label class="flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" [(ngModel)]="item.gst_applicable" [name]="'gst_' + i"
                                (ngModelChange)="calculateLineTotals(i)" class="accent-emerald-500">
                         <span class="text-emerald-400 font-semibold">Apply GST</span>
                       </label>
-                      <div *ngIf="item.gst_applicable" class="text-[9px] text-slate-400 font-mono">
+                      <div *ngIf="item.gst_applicable" class="text-[9px] text-gray-500 font-mono">
                         {{ item.gst_percentage }}%
                         <span *ngIf="item.gst_type === 'IGST'"> IGST {{ item.igst_pct }}%</span>
                         <span *ngIf="item.gst_type !== 'IGST'"> CGST {{ item.cgst_pct }}% + SGST {{ item.sgst_pct }}%</span>
@@ -369,21 +369,21 @@ interface POLineItem {
                 </div>
               </div>
 
-              <p *ngIf="vendorId && !lineItems().length && !showAddRow()" class="text-slate-500 text-center py-4">No items added to this PO.</p>
-              <p *ngIf="!vendorId" class="text-slate-500 text-center py-4">Select a vendor to load items.</p>
+              <p *ngIf="vendorId && !lineItems().length && !showAddRow()" class="text-gray-500 text-center py-4">No items added to this PO.</p>
+              <p *ngIf="!vendorId" class="text-gray-500 text-center py-4">Select a vendor to load items.</p>
             </div>
 
             <div class="flex justify-end pt-4 border-t border-slate-900">
               <div class="w-64 space-y-2 text-right text-xs">
-                <div class="flex justify-between text-slate-400">
+                <div class="flex justify-between text-gray-500">
                   <span>Subtotal:</span>
-                  <span class="font-mono text-slate-200">₹{{ totalSubtotal | number:'1.2-2' }}</span>
+                  <span class="font-mono text-gray-900">₹{{ totalSubtotal | number:'1.2-2' }}</span>
                 </div>
-                <div class="flex justify-between text-slate-400">
+                <div class="flex justify-between text-gray-500">
                   <span>Total GST:</span>
-                  <span class="font-mono text-slate-200">₹{{ totalGstAmount | number:'1.2-2' }}</span>
+                  <span class="font-mono text-gray-900">₹{{ totalGstAmount | number:'1.2-2' }}</span>
                 </div>
-                <div class="flex justify-between text-emerald-400 font-bold border-t border-slate-800 pt-2 text-sm">
+                <div class="flex justify-between text-emerald-400 font-bold border-t border-gray-200 pt-2 text-sm">
                   <span>Grand Total:</span>
                   <span class="font-mono">₹{{ totalGrandTotal | number:'1.2-2' }}</span>
                 </div>
@@ -391,7 +391,7 @@ interface POLineItem {
             </div>
 
             <div class="flex justify-end gap-3 pt-3 border-t border-slate-850">
-              <button type="button" (click)="closeModal()" class="px-4 py-2 border border-slate-800 rounded-lg hover:bg-slate-900 font-semibold">Cancel</button>
+              <button type="button" (click)="closeModal()" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold">Cancel</button>
               <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Save Purchase Order</button>
             </div>
           </form>

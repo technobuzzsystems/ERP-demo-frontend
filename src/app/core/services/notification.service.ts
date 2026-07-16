@@ -28,7 +28,7 @@ export class NotificationService {
   info(message: string, duration = 3000) {
     this.snackBar.open(message, 'Close', {
       duration,
-      panelClass: ['bg-slate-700', 'text-white'],
+      panelClass: ['bg-gray-200', 'text-white'],
       horizontalPosition: 'right',
       verticalPosition: 'top'
     });

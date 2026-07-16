@@ -5,32 +5,32 @@
         <span>🚚</span>
         <span>Production Workflow</span>
       </div>
-      <h2 class="text-xl font-bold text-slate-100">{{ pageTitle() }}</h2>
-      <p class="text-xs text-slate-400 mt-1">{{ pageSubtitle() }}</p>
+      <h2 class="text-xl font-bold text-gray-900">{{ pageTitle() }}</h2>
+      <p class="text-xs text-gray-500 mt-1">{{ pageSubtitle() }}</p>
     </div>
     <span class="px-3 py-1.5 rounded-xl bg-teal-500/10 text-teal-400 text-xs font-bold border border-teal-500/20 self-start">
       {{ total() }} Jobs
     </span>
   </div>
 
-  <div class="p-4 md:p-6 rounded-2xl glass-panel shadow-sm space-y-4">
+  <div class="p-4 md:p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm space-y-4">
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
       <div class="md:col-span-2">
-        <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">Search</label>
+        <label class="block text-[10px] uppercase tracking-wider text-gray-500 mb-1 font-semibold">Search</label>
         <input
           type="text"
           [(ngModel)]="searchQuery"
           (ngModelChange)="onSearchChange()"
           placeholder="Search job number, customer, material..."
-          class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-teal-500/50"
+          class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-teal-500/50"
         />
       </div>
       <div>
-        <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">Page Size</label>
+        <label class="block text-[10px] uppercase tracking-wider text-gray-500 mb-1 font-semibold">Page Size</label>
         <select
           [(ngModel)]="limit"
           (ngModelChange)="onLimitChange()"
-          class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-teal-500/50 text-slate-300"
+          class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-teal-500/50 text-gray-900"
         >
           <option [ngValue]="10">10 per page</option>
           <option [ngValue]="20">20 per page</option>
@@ -40,14 +40,14 @@
     </div>
 
     @if (loading()) {
-      <div class="py-12 text-center text-slate-400 text-sm">Loading jobs...</div>
+      <div class="py-12 text-center text-gray-500 text-sm">Loading jobs...</div>
     } @else if (!jobCards().length) {
-      <div class="py-12 text-center text-slate-400 text-sm">{{ tabConfig(activeTab())?.emptyMessage }}</div>
+      <div class="py-12 text-center text-gray-500 text-sm">{{ tabConfig(activeTab())?.emptyMessage }}</div>
     } @else {
       <div class="overflow-x-auto">
         <table class="w-full text-left text-xs border-collapse min-w-[960px]">
           <thead>
-            <tr class="text-slate-400 border-b border-slate-800">
+            <tr class="text-gray-500 border-b border-gray-200 ">
               <th class="py-3 px-3">Job Card No</th>
               @if (activeTab() === 'ready_for_dispatch') {
                 <th class="py-3 px-3">Customer</th>
@@ -75,19 +75,19 @@
           </thead>
           <tbody>
             @for (job of jobCards(); track job.id) {
-              <tr class="border-b border-slate-800/40 hover:bg-slate-800/20">
+              <tr class="border-b border-gray-200 /40 hover:bg-gray-100/50">
                 <td class="py-3 px-3">
                   <div class="font-bold text-teal-400">{{ job.job_number }}</div>
-                  <div class="text-[10px] text-slate-500 font-mono">#{{ job.id }}</div>
+                  <div class="text-[10px] text-gray-500 font-mono">#{{ job.id }}</div>
                 </td>
 
                 @if (activeTab() === 'ready_for_dispatch') {
-                  <td class="py-3 px-3 text-slate-200">{{ customerLabel(job) }}</td>
-                  <td class="py-3 px-3 text-slate-300 font-mono">{{ invoiceNumber(job) }}</td>
-                  <td class="py-3 px-3 text-slate-300">{{ invoiceDate(job) }}</td>
-                  <td class="py-3 px-3 text-slate-200 font-semibold">{{ invoiceAmount(job) }}</td>
-                  <td class="py-3 px-3 text-slate-300">{{ job.material_name }}</td>
-                  <td class="py-3 px-3 text-slate-300">{{ job.job_qty ?? '—' }}</td>
+                  <td class="py-3 px-3 text-gray-900">{{ customerLabel(job) }}</td>
+                  <td class="py-3 px-3 text-gray-900 font-mono">{{ invoiceNumber(job) }}</td>
+                  <td class="py-3 px-3 text-gray-900">{{ invoiceDate(job) }}</td>
+                  <td class="py-3 px-3 text-gray-900 font-semibold">{{ invoiceAmount(job) }}</td>
+                  <td class="py-3 px-3 text-gray-900">{{ job.material_name }}</td>
+                  <td class="py-3 px-3 text-gray-900">{{ job.job_qty ?? '—' }}</td>
                   <td class="py-3 px-3">
                     <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded-lg border"
                           [ngClass]="tabConfig(activeTab())?.badgeClass">
@@ -95,17 +95,17 @@
                     </span>
                   </td>
                 } @else if (activeTab() === 'ready_to_dispatch') {
-                  <td class="py-3 px-3 text-slate-300 font-mono">{{ invoiceNumber(job) }}</td>
-                  <td class="py-3 px-3 text-slate-300 font-mono">{{ challanNumber(job) }}</td>
-                  <td class="py-3 px-3 text-slate-300">{{ job.vehicle_number || 'N/A' }}</td>
-                  <td class="py-3 px-3 text-slate-300">{{ job.driver_name || 'N/A' }}</td>
+                  <td class="py-3 px-3 text-gray-900 font-mono">{{ invoiceNumber(job) }}</td>
+                  <td class="py-3 px-3 text-gray-900 font-mono">{{ challanNumber(job) }}</td>
+                  <td class="py-3 px-3 text-gray-900">{{ job.vehicle_number || 'N/A' }}</td>
+                  <td class="py-3 px-3 text-gray-900">{{ job.driver_name || 'N/A' }}</td>
                 } @else {
-                  <td class="py-3 px-3 text-slate-200">{{ customerLabel(job) }}</td>
-                  <td class="py-3 px-3 text-slate-300 font-mono">{{ invoiceNumber(job) }}</td>
-                  <td class="py-3 px-3 text-slate-300 font-mono">{{ challanNumber(job) }}</td>
-                  <td class="py-3 px-3 text-slate-300">{{ job.vehicle_number || 'N/A' }}</td>
-                  <td class="py-3 px-3 text-slate-300">{{ job.driver_name || 'N/A' }}</td>
-                  <td class="py-3 px-3 text-slate-300">{{ dispatchedDate(job) }}</td>
+                  <td class="py-3 px-3 text-gray-900">{{ customerLabel(job) }}</td>
+                  <td class="py-3 px-3 text-gray-900 font-mono">{{ invoiceNumber(job) }}</td>
+                  <td class="py-3 px-3 text-gray-900 font-mono">{{ challanNumber(job) }}</td>
+                  <td class="py-3 px-3 text-gray-900">{{ job.vehicle_number || 'N/A' }}</td>
+                  <td class="py-3 px-3 text-gray-900">{{ job.driver_name || 'N/A' }}</td>
+                  <td class="py-3 px-3 text-gray-900">{{ dispatchedDate(job) }}</td>
                 }
 
                 <td class="py-3 px-3">
@@ -113,21 +113,21 @@
                     <a
                       [routerLink]="['/production/job-cards', job.id, 'view']"
                       [queryParams]="{ returnTo: currentRoute() }"
-                      class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-slate-700/40 hover:bg-slate-700 text-slate-200 transition-all"
+                      class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-gray-200/40 hover:bg-gray-200 text-gray-900 transition-all"
                     >
                       View Job Card
                     </a>
                     <button
                       type="button"
                       (click)="openInvoiceDialog(job, 'view')"
-                      class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-slate-700/40 hover:bg-slate-700 text-slate-200 transition-all"
+                      class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-gray-200/40 hover:bg-gray-200 text-gray-900 transition-all"
                     >
                       View Invoice
                     </button>
                     <button
                       type="button"
                       (click)="openInvoiceDialog(job, 'print')"
-                      class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-slate-700/40 hover:bg-slate-700 text-slate-200 transition-all"
+                      class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-gray-200/40 hover:bg-gray-200 text-gray-900 transition-all"
                     >
                       Print Invoice
                     </button>
@@ -147,7 +147,7 @@
                       <button
                         type="button"
                         (click)="openChallanPrintDialog(job)"
-                        class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-slate-700/40 hover:bg-slate-700 text-slate-200 transition-all"
+                        class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-gray-200/40 hover:bg-gray-200 text-gray-900 transition-all"
                       >
                         Print Challan
                       </button>
@@ -167,7 +167,7 @@
                       <button
                         type="button"
                         (click)="openChallanPrintDialog(job)"
-                        class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-slate-700/40 hover:bg-slate-700 text-slate-200 transition-all"
+                        class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-gray-200/40 hover:bg-gray-200 text-gray-900 transition-all"
                       >
                         Print Challan
                       </button>
@@ -183,14 +183,14 @@
         </table>
       </div>
 
-      <div class="flex items-center justify-between pt-2 text-xs text-slate-400">
+      <div class="flex items-center justify-between pt-2 text-xs text-gray-500">
         <span>Showing {{ jobCards().length }} of {{ total() }} jobs</span>
         <div class="flex items-center gap-2">
           <button
             type="button"
             [disabled]="page() <= 1 || loading()"
             (click)="goToPage(page() - 1)"
-            class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800"
+            class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100"
           >
             Previous
           </button>
@@ -199,7 +199,7 @@
             type="button"
             [disabled]="page() >= totalPages() || loading()"
             (click)="goToPage(page() + 1)"
-            class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800"
+            class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100"
           >
             Next
           </button>
@@ -211,10 +211,10 @@
 
 @if (showChallanDialog()) {
   <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-    <div class="w-full max-w-lg rounded-2xl glass-panel border border-slate-700 shadow-2xl p-5 md:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+    <div class="w-full max-w-lg rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
       <div>
-        <h3 class="text-lg font-bold text-slate-100">Create Delivery Challan</h3>
-        <p class="text-xs text-slate-400 mt-1">
+        <h3 class="text-lg font-bold text-gray-900">Create Delivery Challan</h3>
+        <p class="text-xs text-gray-500 mt-1">
           Job {{ challanTargetJob()?.job_number }} — Invoice {{ invoiceNumber(challanTargetJob()) }}
         </p>
       </div>
@@ -226,82 +226,82 @@
           [(ngModel)]="autoGenerateChallan"
           class="rounded border-slate-600"
         />
-        <label for="autoChallan" class="text-sm text-slate-300">Auto-generate challan number</label>
+        <label for="autoChallan" class="text-sm text-gray-900">Auto-generate challan number</label>
       </div>
 
       @if (!autoGenerateChallan) {
         <div>
-          <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">
+          <label class="block text-[10px] uppercase tracking-wider text-gray-500 mb-1 font-semibold">
             Challan Number <span class="text-rose-500">*</span>
           </label>
           <input
             type="text"
             [(ngModel)]="challanNumberInput"
             placeholder="Enter challan number"
-            class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-teal-500/50 text-slate-300"
+            class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-teal-500/50 text-gray-900"
           />
         </div>
       }
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">
+          <label class="block text-[10px] uppercase tracking-wider text-gray-500 mb-1 font-semibold">
             Challan Date <span class="text-rose-500">*</span>
           </label>
           <input
             type="date"
             [(ngModel)]="challanDate"
-            class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-teal-500/50 text-slate-300"
+            class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-teal-500/50 text-gray-900"
           />
         </div>
         <div>
-          <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">
+          <label class="block text-[10px] uppercase tracking-wider text-gray-500 mb-1 font-semibold">
             Vehicle Number <span class="text-rose-500">*</span>
           </label>
           <input
             type="text"
             [(ngModel)]="vehicleNumber"
             placeholder="e.g. MH-12-AB-1234"
-            class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-teal-500/50 text-slate-300"
+            class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-teal-500/50 text-gray-900"
           />
         </div>
         <div>
-          <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">
+          <label class="block text-[10px] uppercase tracking-wider text-gray-500 mb-1 font-semibold">
             Driver Name <span class="text-rose-500">*</span>
           </label>
           <input
             type="text"
             [(ngModel)]="driverName"
-            class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-teal-500/50 text-slate-300"
+            class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-teal-500/50 text-gray-900"
           />
         </div>
         <div>
-          <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">
+          <label class="block text-[10px] uppercase tracking-wider text-gray-500 mb-1 font-semibold">
             Transporter Name <span class="text-rose-500">*</span>
           </label>
           <input
             type="text"
             [(ngModel)]="transporterName"
-            class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-teal-500/50 text-slate-300"
+            class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-teal-500/50 text-gray-900"
           />
         </div>
         <div>
-          <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">LR Number</label>
+          <label class="block text-[10px] uppercase tracking-wider text-gray-500 mb-1 font-semibold">LR Number</label>
           <input
             type="text"
             [(ngModel)]="lrNumber"
-            class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-teal-500/50 text-slate-300"
+            class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-teal-500/50 text-gray-900"
           />
         </div>
       </div>
 
       <div>
-        <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">Remarks</label>
+        <label class="block text-[10px] uppercase tracking-wider text-gray-500 mb-1 font-semibold">Remarks</label>
         <textarea
           [(ngModel)]="challanRemarks"
           rows="3"
           placeholder="Optional remarks..."
-          class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-teal-500/50 text-slate-300 resize-none"
+          class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-teal-500/50 text-gray-900 resize-none"
         ></textarea>
       </div>
 
@@ -310,7 +310,7 @@
           type="button"
           [disabled]="actionLoading()"
           (click)="closeChallanDialog()"
-          class="flex-1 py-2.5 rounded-xl border border-slate-700 hover:bg-slate-800 text-sm font-semibold text-slate-300"
+          class="flex-1 py-2.5 rounded-xl border border-gray-200 hover:bg-gray-100 text-sm font-semibold text-gray-900"
         >
           Cancel
         </button>
@@ -329,13 +329,13 @@
 
 @if (showInvoiceDialog()) {
   <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm no-print">
-    <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl glass-panel border border-slate-700 shadow-2xl p-5 md:p-6 space-y-4">
+    <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h3 class="text-lg font-bold text-slate-100">
+          <h3 class="text-lg font-bold text-gray-900">
             Invoice — {{ displayedInvoice()?.invoice_number || invoiceNumber(invoiceTargetJob()) }}
           </h3>
-          <p class="text-xs text-slate-400 mt-1">
+          <p class="text-xs text-gray-500 mt-1">
             Job Card {{ invoiceTargetJob()?.job_number }} | {{ customerLabel(invoiceTargetJob()) }}
           </p>
         </div>
@@ -352,7 +352,7 @@
           <button
             type="button"
             (click)="closeInvoiceDialog()"
-            class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-700 hover:bg-slate-800 text-slate-300"
+            class="px-4 py-2 rounded-xl text-xs font-semibold border border-gray-200 hover:bg-gray-100 text-gray-900"
           >
             Close
           </button>
@@ -360,9 +360,9 @@
       </div>
 
       @if (invoiceLoading()) {
-        <div class="py-12 text-center text-slate-400 text-sm">Loading invoice...</div>
+        <div class="py-12 text-center text-gray-500 text-sm">Loading invoice...</div>
       } @else if (displayedInvoice(); as invoice) {
-        <div class="overflow-x-auto rounded-xl border border-slate-700 bg-white">
+        <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white ">
           <app-invoice-print [invoice]="invoice" />
         </div>
       }
@@ -378,54 +378,54 @@
 
 @if (showChallanPrintDialog()) {
   <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-    <div class="w-full max-w-md rounded-2xl glass-panel border border-slate-700 shadow-2xl p-5 md:p-6 space-y-4">
+    <div class="w-full max-w-md rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4">
       <div class="flex items-start justify-between gap-3">
         <div>
-          <h3 class="text-lg font-bold text-slate-100">Delivery Challan</h3>
-          <p class="text-xs text-slate-400 mt-1">Job {{ challanPrintTargetJob()?.job_number }}</p>
+          <h3 class="text-lg font-bold text-gray-900">Delivery Challan</h3>
+          <p class="text-xs text-gray-500 mt-1">Job {{ challanPrintTargetJob()?.job_number }}</p>
         </div>
-        <button type="button" (click)="closeChallanPrintDialog()" class="text-slate-400 hover:text-slate-200 text-xl leading-none">&times;</button>
+        <button type="button" (click)="closeChallanPrintDialog()" class="text-gray-500 hover:text-gray-900 text-xl leading-none">&times;</button>
       </div>
 
       <div id="challan-print-area" class="space-y-3 text-sm">
         <div class="flex justify-between gap-3">
-          <span class="text-slate-400">Challan Number</span>
-          <span class="font-semibold text-slate-100 font-mono">{{ challanNumber(challanPrintTargetJob()) }}</span>
+          <span class="text-gray-500">Challan Number</span>
+          <span class="font-semibold text-gray-900 font-mono">{{ challanNumber(challanPrintTargetJob()) }}</span>
         </div>
         <div class="flex justify-between gap-3">
-          <span class="text-slate-400">Challan Date</span>
-          <span class="font-semibold text-slate-100">{{ challanPrintTargetJob()?.challan_date || 'N/A' }}</span>
+          <span class="text-gray-500">Challan Date</span>
+          <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.challan_date || 'N/A' }}</span>
         </div>
         <div class="flex justify-between gap-3">
-          <span class="text-slate-400">Invoice Number</span>
-          <span class="font-semibold text-slate-100 font-mono">{{ invoiceNumber(challanPrintTargetJob()) }}</span>
+          <span class="text-gray-500">Invoice Number</span>
+          <span class="font-semibold text-gray-900 font-mono">{{ invoiceNumber(challanPrintTargetJob()) }}</span>
         </div>
         <div class="flex justify-between gap-3">
-          <span class="text-slate-400">Customer</span>
-          <span class="font-semibold text-slate-100 text-right">{{ customerLabel(challanPrintTargetJob()) }}</span>
+          <span class="text-gray-500">Customer</span>
+          <span class="font-semibold text-gray-900 text-right">{{ customerLabel(challanPrintTargetJob()) }}</span>
         </div>
         <div class="flex justify-between gap-3">
-          <span class="text-slate-400">Vehicle Number</span>
-          <span class="font-semibold text-slate-100">{{ challanPrintTargetJob()?.vehicle_number || 'N/A' }}</span>
+          <span class="text-gray-500">Vehicle Number</span>
+          <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.vehicle_number || 'N/A' }}</span>
         </div>
         <div class="flex justify-between gap-3">
-          <span class="text-slate-400">Driver Name</span>
-          <span class="font-semibold text-slate-100">{{ challanPrintTargetJob()?.driver_name || 'N/A' }}</span>
+          <span class="text-gray-500">Driver Name</span>
+          <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.driver_name || 'N/A' }}</span>
         </div>
         <div class="flex justify-between gap-3">
-          <span class="text-slate-400">Transporter</span>
-          <span class="font-semibold text-slate-100">{{ challanPrintTargetJob()?.transporter_name || 'N/A' }}</span>
+          <span class="text-gray-500">Transporter</span>
+          <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.transporter_name || 'N/A' }}</span>
         </div>
         @if (challanPrintTargetJob()?.lr_number) {
           <div class="flex justify-between gap-3">
-            <span class="text-slate-400">LR Number</span>
-            <span class="font-semibold text-slate-100">{{ challanPrintTargetJob()?.lr_number }}</span>
+            <span class="text-gray-500">LR Number</span>
+            <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.lr_number }}</span>
           </div>
         }
         @if (challanPrintTargetJob()?.challan_remarks) {
           <div class="flex justify-between gap-3">
-            <span class="text-slate-400">Remarks</span>
-            <span class="font-semibold text-slate-100 text-right">{{ challanPrintTargetJob()?.challan_remarks }}</span>
+            <span class="text-gray-500">Remarks</span>
+            <span class="font-semibold text-gray-900 text-right">{{ challanPrintTargetJob()?.challan_remarks }}</span>
           </div>
         }
       </div>
@@ -434,7 +434,7 @@
         <button
           type="button"
           (click)="closeChallanPrintDialog()"
-          class="flex-1 py-2.5 rounded-xl border border-slate-700 hover:bg-slate-800 text-sm font-semibold text-slate-300"
+          class="flex-1 py-2.5 rounded-xl border border-gray-200 hover:bg-gray-100 text-sm font-semibold text-gray-900"
         >
           Close
         </button>
