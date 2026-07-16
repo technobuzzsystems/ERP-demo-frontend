@@ -36,7 +36,6 @@ import {
     MatTableModule,
     MatPaginatorModule,
     MatSortModule,
-    HasPermissionDirective,
   ],
   templateUrl: './permission-list.component.html',
   styleUrl: './permission-list.component.scss',
