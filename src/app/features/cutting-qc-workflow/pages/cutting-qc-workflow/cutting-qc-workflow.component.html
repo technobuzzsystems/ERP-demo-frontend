@@ -140,8 +140,8 @@
           </div>
 
           <div class="flex flex-wrap gap-2 pt-3 border-t border-slate-800">
-            <a [routerLink]="['/job-cards', job.id]"
-               [queryParams]="{ view: 'workbench' }"
+            <a [routerLink]="['/production/job-cards', job.id, 'view']"
+               [queryParams]="{ returnTo: currentRoute() }"
                class="px-3 py-2.5 rounded-xl text-[11px] font-semibold bg-slate-700/40 hover:bg-slate-700 text-slate-200 transition-all">
               View Details
             </a>

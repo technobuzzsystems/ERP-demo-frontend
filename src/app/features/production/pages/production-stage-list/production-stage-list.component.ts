@@ -95,7 +95,7 @@ import { ProductionStageConfig, ProductionStageAction, getProductionStageByKey }
                               {{ action.label }}
                             </button>
                           } @else if (action.type === 'navigate') {
-                            <a [routerLink]="[action.navigatePath, job.id]"
+                            <a [routerLink]="action.navigateSuffix ? [action.navigatePath, job.id, action.navigateSuffix] : [action.navigatePath, job.id]"
                                [queryParams]="action.queryParams || null"
                                [class]="actionButtonClass(action.variant)">
                               {{ action.label }}

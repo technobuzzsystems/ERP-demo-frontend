@@ -65,6 +65,28 @@ export const routes: Routes = [
         data: { cuttingTab: 'pending' },
       },
       {
+        path: 'production/job-cards/:id/manage',
+        canActivate: [permissionGuard(['production.cutting.manage', 'jobcards.view'])],
+        loadComponent: () =>
+          import('./features/cutting-workflow/pages/job-card-manage/job-card-manage.component').then(
+            (m) => m.JobCardManageComponent
+          ),
+      },
+      {
+        path: 'production/job-cards/:id/view',
+        canActivate: [permissionGuard([
+          'jobcards.view',
+          'production.cutting_qc.view',
+          'production.bending_qc.view',
+          'production.cutting.view',
+          'production.bending.view',
+        ])],
+        loadComponent: () =>
+          import('./features/job-card/pages/job-card-view/job-card-view.component').then(
+            (m) => m.JobCardViewComponent
+          ),
+      },
+      {
         path: 'production/cutting',
         redirectTo: 'production/cutting/in-progress',
         pathMatch: 'full',
@@ -192,7 +214,7 @@ export const routes: Routes = [
       },
       {
         path: 'production-report/:jobCardId',
-        canActivate: [permissionGuard(['production.view', 'production.create'])],
+        canActivate: [permissionGuard(['production.view', 'production.create', 'production.cutting.manage'])],
         loadComponent: () => import('./pages/production/production-report/production-report').then(m => m.ProductionReportComponent)
       },
       {

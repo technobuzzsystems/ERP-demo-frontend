@@ -6,6 +6,7 @@ export interface ProductionStageAction {
   variant: 'primary' | 'secondary' | 'danger';
   type: 'workflow' | 'navigate' | 'print';
   navigatePath?: string;
+  navigateSuffix?: string;
   queryParams?: Record<string, string>;
 }
 
@@ -49,7 +50,7 @@ export const PRODUCTION_STAGES: ProductionStageConfig[] = [
     viewPermission: 'production.cutting.view',
     managePermission: 'production.cutting.manage',
     actions: [
-      { id: 'workbench', label: 'Update Production', type: 'navigate', navigatePath: '/job-cards', queryParams: { view: 'workbench' }, variant: 'primary', permission: 'production.cutting.manage' },
+      { id: 'workbench', label: 'Update Production', type: 'navigate', navigatePath: '/production/job-cards', navigateSuffix: 'manage', variant: 'primary', permission: 'production.cutting.manage' },
       { id: 'pause', label: 'Pause', workflowAction: 'pause_cutting', type: 'workflow', variant: 'secondary', permission: 'production.cutting.manage' },
       { id: 'resume', label: 'Resume', workflowAction: 'resume_cutting', type: 'workflow', variant: 'secondary', permission: 'production.cutting.manage' },
       { id: 'complete', label: 'Complete Cutting', workflowAction: 'complete_cutting', type: 'workflow', variant: 'primary', permission: 'production.cutting.manage' },

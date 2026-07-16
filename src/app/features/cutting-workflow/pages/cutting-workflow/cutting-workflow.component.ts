@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { CuttingWorkflowService } from '../../services/cutting-workflow.service';
@@ -25,6 +25,7 @@ import {
 })
 export class CuttingWorkflowComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly workflowService = inject(CuttingWorkflowService);
   private readonly notification = inject(NotificationService);
   private readonly destroy$ = new Subject<void>();
@@ -144,6 +145,10 @@ export class CuttingWorkflowComponent implements OnInit, OnDestroy {
 
   tabConfig(tab: CuttingWorkflowTab) {
     return this.tabs.find((item) => item.key === tab);
+  }
+
+  currentRoute(): string {
+    return this.router.url.split('?')[0];
   }
 
   confirmStart(job: any): void {
