@@ -26,22 +26,12 @@ interface JobCardListResponse {
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold">Job Cards Register</h2>
-          <p class="text-xs text-slate-400">Generate shopfloor job cards, assign cutting operators, bending, and print sheets.</p>
+          <p class="text-xs text-slate-400">Create, view, edit, and print job cards. Use Production Workflow for shopfloor execution.</p>
         </div>
-        <button *ngIf="canCreateJobCard()" (click)="openCreateModal()"
+        <a *ngIf="canCreateJobCard()" routerLink="/job-cards/new"
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg flex items-center gap-2">
-          <span>📋</span> Generate Job Card
-        </button>
-      </div>
-
-      <!-- Filters/Tabs -->
-      <div class="flex gap-2 overflow-x-auto pb-2 border-b border-slate-200 dark:border-slate-800 text-xs">
-        <button *ngFor="let tab of statusTabs" 
-                (click)="onTabChange(tab)"
-                [class]="activeTab() === tab ? 'border-b-2 border-emerald-500 text-emerald-500 font-bold' : 'text-slate-400 hover:text-slate-200'"
-                class="px-4 py-2 capitalize transition-all whitespace-nowrap">
-          {{ tab }}
-        </button>
+          <span>📋</span> Create Job Card
+        </a>
       </div>
 
       <div class="max-w-md">
@@ -59,7 +49,6 @@ interface JobCardListResponse {
           
           <!-- Card Content wrapper to make it clickable and open report view -->
           <a [routerLink]="['/job-cards', card.id]" 
-             [queryParams]="{view: 'print'}" 
              class="block space-y-4 group cursor-pointer text-inherit hover:no-underline">
             
             <!-- Top badge and sequential JC ID -->
@@ -72,10 +61,12 @@ interface JobCardListResponse {
                     [ngClass]="{
                       'bg-slate-500/10 text-slate-400 border border-slate-500/20': card.status === 'Pending',
                       'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20': card.status === 'Cutting',
+                      'bg-sky-500/10 text-sky-400 border border-sky-500/20': card.status === 'Cutting QC',
                       'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20': card.status === 'Bending',
-                      'bg-amber-500/10 text-amber-400 border border-amber-500/20': card.status === 'QC',
+                      'bg-violet-500/10 text-violet-400 border border-violet-500/20': card.status === 'Bending QC',
+                      'bg-amber-500/10 text-amber-400 border border-amber-500/20': card.status === 'Invoicing',
                       'bg-purple-500/10 text-purple-400 border border-purple-500/20': card.status === 'Dispatch',
-                      'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20': card.status === 'Invoiced' || card.status === 'Completed'
+                      'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20': card.status === 'Completed'
                     }">
                 {{ card.status }}
               </span>
@@ -151,10 +142,13 @@ interface JobCardListResponse {
 
           <!-- Action buttons -->
           <div class="flex gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <a [routerLink]="['/job-cards', card.id]" 
-               [queryParams]="{view: 'workbench'}"
+            <a *ngIf="canEditJobCard(card)" [routerLink]="['/job-cards', card.id, 'edit']"
+               class="flex-1 text-center py-2.5 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 font-bold text-xs rounded-xl transition-all">
+              Edit
+            </a>
+            <a [routerLink]="['/job-cards', card.id]"
                class="flex-1 text-center py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow transition-all">
-              Manage Job
+              View Job
             </a>
           </div>
 
@@ -259,10 +253,10 @@ interface JobCardListResponse {
                 </select>
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Machine Operator</label>
+                <label class="block text-slate-400 mb-1">Cutting Operator</label>
                 <select [(ngModel)]="formMachineOperatorId" name="formMachineOperatorId" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
                   <option value="">Select operator...</option>
-                  <option *ngFor="let operator of operators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
+                  <option *ngFor="let operator of machineOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
                 </select>
               </div>
             </div>
@@ -277,9 +271,9 @@ interface JobCardListResponse {
                 </div>
                 <div>
                   <label class="block text-slate-400 mb-1">Bending Operator</label>
-                  <select [(ngModel)]="formBendingOperatorId" name="formBendingOperatorId" [disabled]="!formBendingRequired" [required]="formBendingRequired" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300 disabled:opacity-50">
+                  <select [(ngModel)]="formBendingOperatorId" name="formBendingOperatorId" [disabled]="!formBendingRequired" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300 disabled:opacity-50">
                     <option value="">Select operator...</option>
-                    <option *ngFor="let operator of operators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
+                    <option *ngFor="let operator of bendingOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
                   </select>
                 </div>
                 <div class="flex items-center gap-2 py-2">
@@ -402,19 +396,17 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   jobCards = signal<any[]>([]);
   customers = signal<any[]>([]);
   drawings = signal<any[]>([]);
-  operators = signal<any[]>([]);
+  machineOperators = signal<any[]>([]);
+  bendingOperators = signal<any[]>([]);
 
   showCreateModal = signal<boolean>(false);
   showCreateCustomerModal = signal<boolean>(false);
-  activeTab = signal<string>('all');
   loading = signal(false);
   total = signal(0);
   page = signal(1);
   limit = signal(12);
   totalPages = signal(1);
   searchQuery = '';
-
-  statusTabs = ['all', 'Pending', 'Cutting', 'Bending', 'QC', 'Dispatch', 'Invoiced', 'Completed'];
 
   // Form Fields
   formCustomerId = '';
@@ -472,15 +464,27 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     return this.auth.hasPermission('jobcards.create');
   }
 
+  canEditJobCard(card: { is_locked?: boolean; status?: string }): boolean {
+    if (!this.auth.hasPermission('jobcards.create') && !this.auth.hasPermission('jobcards.edit')) {
+      return false;
+    }
+    return !card.is_locked && card.status === 'Pending';
+  }
+
   openCreateModal(): void {
     this.loadOperators();
     this.showCreateModal.set(true);
   }
 
   loadOperators(): void {
-    this.api.get<{ operators: any[] }>('job-cards/assignable-operators').subscribe({
-      next: (res) => this.operators.set(res.operators || []),
-      error: () => this.notification.error('Failed to load operators.'),
+    this.api.get<{ operators: any[] }>('job-cards/assignable-operators', { type: 'machine' }).subscribe({
+      next: (res) => this.machineOperators.set(res.operators || []),
+      error: () => this.notification.error('Failed to load cutting operators.'),
+    });
+
+    this.api.get<{ operators: any[] }>('job-cards/assignable-operators', { type: 'bending' }).subscribe({
+      next: (res) => this.bendingOperators.set(res.operators || []),
+      error: () => this.notification.error('Failed to load bending operators.'),
     });
   }
 
@@ -511,9 +515,6 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       page: this.page(),
       limit: this.limit(),
     };
-    if (this.activeTab() !== 'all') {
-      params['status'] = this.activeTab();
-    }
     if (this.searchQuery.trim()) {
       params['search'] = this.searchQuery.trim();
     }
@@ -727,12 +728,6 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     });
   }
 
-  onTabChange(tab: string) {
-    this.activeTab.set(tab);
-    this.page.set(1);
-    this.loadJobCards();
-  }
-
   onCreateJobCard() {
     if (!this.formCustomerId) {
       this.notification.error('Please select a customer.');
@@ -741,11 +736,6 @@ export class JobCardsComponent implements OnInit, OnDestroy {
 
     if (!this.formMachineOperatorId) {
       this.notification.error('Please assign a machine operator.');
-      return;
-    }
-
-    if (this.formBendingRequired && !this.formBendingOperatorId) {
-      this.notification.error('Please assign a bending operator.');
       return;
     }
 
@@ -762,7 +752,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       machine_operator_id: Number(this.formMachineOperatorId),
       bending_required: this.formBendingRequired,
       bending_drawing_attached: this.formBendingDrawingAttached,
-      bending_operator_id: this.formBendingRequired ? Number(this.formBendingOperatorId) : null,
+      bending_operator_id: this.formBendingRequired && this.formBendingOperatorId ? Number(this.formBendingOperatorId) : null,
       job_qty_req: this.formQtyJob,
       bending_stroke_req: this.formQtyBending,
       welding_qty_req: this.formQtyWelding,

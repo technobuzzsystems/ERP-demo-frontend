@@ -1,0 +1,318 @@
+<div class="space-y-6">
+  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 no-print">
+    <div>
+      <app-page-back-nav label="Back to Job Cards" route="/job-cards"></app-page-back-nav>
+      <h2 class="text-xl font-bold mt-2">
+        {{ isEditMode() ? 'Edit Job Card' : 'Create Job Card' }}
+        <span *ngIf="jobCard()?.job_number" class="text-emerald-500 font-semibold ml-2">{{ jobCard()?.job_number }}</span>
+      </h2>
+      <p class="text-xs text-slate-400 mt-1">
+        Fill in all sections and create the job card directly. You can edit pending job cards until production starts.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      <button type="button"
+              class="erp-btn-primary"
+              [disabled]="saving() || isLocked()"
+              (click)="submitJobCard()">
+        {{ isEditMode() ? 'Save Changes' : 'Create Job Card' }}
+      </button>
+      <button type="button"
+              *ngIf="canPrint()"
+              class="erp-btn-secondary"
+              [disabled]="!jobCard()"
+              (click)="printJobCard()">
+        Print Job Card
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="isLocked()" class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200 no-print">
+    This job card is locked because production has started. Only department workflow fields can be updated from Production Workflow screens.
+  </div>
+
+  <div *ngIf="loading()" class="flex justify-center py-16 no-print">
+    <mat-spinner diameter="40"></mat-spinner>
+  </div>
+
+  <div *ngIf="!loading()" class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6 no-print">
+    <div class="glass-panel rounded-2xl border border-white/5 p-4 md:p-6">
+      <mat-stepper #stepper linear="false" class="job-card-stepper">
+        <!-- Section 1 -->
+        <mat-step label="Basic Information">
+          <form class="step-form space-y-4 pt-4" [formGroup]="form">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="field-label">Customer *</label>
+                <select formControlName="customer_id" class="erp-input">
+                  <option value="" disabled>Select customer...</option>
+                  <option *ngFor="let c of customers()" [value]="c.id">
+                    {{ c.company_name || c.name }}
+                  </option>
+                </select>
+                <p *ngIf="isInvalid('customer_id')" class="field-error">Customer is required.</p>
+              </div>
+              <div>
+                <label class="field-label">Job Date *</label>
+                <input type="date" formControlName="job_date" class="erp-input" />
+                <p *ngIf="isInvalid('job_date')" class="field-error">Job date is required.</p>
+              </div>
+              <div>
+                <label class="field-label">Company Name</label>
+                <input type="text" class="erp-input" readonly
+                       [value]="selectedCustomer()?.company_name || ''"
+                       placeholder="Auto-filled from customer" />
+              </div>
+              <div>
+                <label class="field-label">Customer Name</label>
+                <input type="text" class="erp-input" readonly
+                       [value]="selectedCustomer()?.name || ''"
+                       placeholder="Auto-filled from customer" />
+              </div>
+              <div>
+                <label class="field-label">Customer Mobile</label>
+                <input type="text" class="erp-input" readonly
+                       [value]="selectedCustomer()?.mobile || ''"
+                       placeholder="Auto-filled from customer" />
+              </div>
+              <div>
+                <label class="field-label">Customer Email</label>
+                <input type="email" formControlName="customer_email" class="erp-input" placeholder="Optional" />
+              </div>
+            </div>
+            <div class="step-actions">
+              <button mat-button matStepperNext type="button" class="step-next">Next</button>
+            </div>
+          </form>
+        </mat-step>
+
+        <!-- Section 2 -->
+        <mat-step label="Job Specification">
+          <form class="step-form space-y-4 pt-4" [formGroup]="form">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="field-label">Programmer Name</label>
+                <input type="text" formControlName="programmer_name" class="erp-input" />
+              </div>
+              <div class="flex items-center gap-6 pt-6">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" formControlName="auto_card_drawing" class="accent-emerald-500" />
+                  <span>AutoCAD Drawing Attached</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" formControlName="with_material" class="accent-emerald-500" />
+                  <span>Material Provided By Customer</span>
+                </label>
+              </div>
+              <div>
+                <label class="field-label">Material *</label>
+                <input type="text" formControlName="material_name" class="erp-input" placeholder="e.g. MS, SS" />
+                <p *ngIf="isInvalid('material_name')" class="field-error">Material is required.</p>
+              </div>
+              <div>
+                <label class="field-label">Thickness (mm) *</label>
+                <input type="number" step="0.01" formControlName="thickness_mm" class="erp-input" />
+                <p *ngIf="isInvalid('thickness_mm')" class="field-error">Enter a valid thickness (min 0.01 mm).</p>
+              </div>
+              <div>
+                <label class="field-label">Gas Type *</label>
+                <select formControlName="gas_type" class="erp-input">
+                  <option *ngFor="let gas of gasTypes" [value]="gas">{{ gas }}</option>
+                </select>
+              </div>
+            </div>
+            <div class="step-actions">
+              <button mat-button matStepperPrevious type="button">Back</button>
+              <button mat-button matStepperNext type="button" class="step-next">Next</button>
+            </div>
+          </form>
+        </mat-step>
+
+        <!-- Section 3 -->
+        <mat-step label="Bending Details">
+          <form class="step-form space-y-4 pt-4" [formGroup]="form">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" formControlName="bending_required" class="accent-emerald-500" />
+              <span class="font-semibold">Bending Required</span>
+            </label>
+            <div *ngIf="form.controls.bending_required.value" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" formControlName="bending_drawing_attached" class="accent-emerald-500" />
+                <span>Bending Drawing Attached</span>
+              </label>
+            </div>
+            <div class="step-actions">
+              <button mat-button matStepperPrevious type="button">Back</button>
+              <button mat-button matStepperNext type="button" class="step-next">Next</button>
+            </div>
+          </form>
+        </mat-step>
+
+        <!-- Section 4 -->
+        <mat-step label="Production Requirements">
+          <form class="step-form space-y-4 pt-4" [formGroup]="form">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="field-label">Required Job Quantity</label>
+                <input type="number" formControlName="job_qty_req" class="erp-input" min="0" placeholder="Optional" />
+              </div>
+              <div>
+                <label class="field-label">Required Bending Strokes</label>
+                <input type="number" formControlName="bending_stroke_req" class="erp-input"
+                       [disabled]="!form.controls.bending_required.value" />
+              </div>
+              <div>
+                <label class="field-label">Welding Quantity</label>
+                <input type="number" formControlName="welding_qty_req" class="erp-input" min="0" />
+              </div>
+              <div>
+                <label class="field-label">Buffing Quantity</label>
+                <input type="number" formControlName="buffing_qty_req" class="erp-input" min="0" />
+              </div>
+            </div>
+            <div class="step-actions">
+              <button mat-button matStepperPrevious type="button">Back</button>
+              <button mat-button matStepperNext type="button" class="step-next">Next</button>
+            </div>
+          </form>
+        </mat-step>
+
+        <!-- Section 5 -->
+        <mat-step label="Machine Assignment">
+          <form class="step-form space-y-4 pt-4" [formGroup]="form">
+            <p class="text-xs text-slate-400">Machine and operator assignment can also be done later by Production Manager.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="field-label">Machine</label>
+                <select formControlName="machine_no" class="erp-input">
+                  <option [ngValue]="null">Unassigned</option>
+                  <option [ngValue]="1">Machine No. 1 (3kW)</option>
+                  <option [ngValue]="2">Machine No. 2 (6kW)</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">Cutting Operator</label>
+                <select formControlName="machine_operator_id" class="erp-input">
+                  <option [ngValue]="null">Select operator...</option>
+                  <option *ngFor="let op of machineOperators()" [ngValue]="op.id">
+                    {{ op.full_name }} ({{ op.username }})
+                  </option>
+                </select>
+              </div>
+              <div *ngIf="form.controls.bending_required.value">
+                <label class="field-label">Bending Operator</label>
+                <select formControlName="bending_operator_id" class="erp-input">
+                  <option [ngValue]="null">Select operator...</option>
+                  <option *ngFor="let op of bendingOperators()" [ngValue]="op.id">
+                    {{ op.full_name }} ({{ op.username }})
+                  </option>
+                </select>
+              </div>
+            </div>
+            <div class="step-actions">
+              <button mat-button matStepperPrevious type="button">Back</button>
+              <button mat-button matStepperNext type="button" class="step-next">Next</button>
+            </div>
+          </form>
+        </mat-step>
+
+        <!-- Section 6 -->
+        <mat-step label="Customer References">
+          <form class="step-form space-y-4 pt-4" [formGroup]="form">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="field-label">Customer Challan Number</label>
+                <input type="text" formControlName="customer_challan_no" class="erp-input" />
+              </div>
+              <div>
+                <label class="field-label">Customer PO Number</label>
+                <input type="text" formControlName="customer_po_no" class="erp-input" />
+              </div>
+            </div>
+            <div class="step-actions">
+              <button mat-button matStepperPrevious type="button">Back</button>
+              <button mat-button matStepperNext type="button" class="step-next">Next</button>
+            </div>
+          </form>
+        </mat-step>
+
+        <!-- Section 7 -->
+        <mat-step label="Attachments">
+          <div class="step-form space-y-4 pt-4">
+            <p class="text-xs text-slate-400">Upload DXF, DWG, NC, NCEX, Nesting Report, and Customer Drawing files after the job card is created.</p>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="field-label">Attachment Type</label>
+                <select class="erp-input" [ngModel]="pendingUploadType()" (ngModelChange)="pendingUploadType.set($event)">
+                  <option *ngFor="let opt of attachmentOptions" [ngValue]="opt.value">{{ opt.label }}</option>
+                </select>
+              </div>
+              <div class="flex items-end">
+                <label class="erp-btn-secondary cursor-pointer inline-flex items-center justify-center w-full">
+                  Upload File
+                  <input type="file" class="hidden" [accept]="getAcceptForType(pendingUploadType())" (change)="onAttachmentSelected($event)" />
+                </label>
+              </div>
+            </div>
+
+            <div *ngIf="attachments().length" class="space-y-2">
+              <div *ngFor="let file of attachments()"
+                   class="flex items-center justify-between rounded-lg border border-white/10 bg-zinc-900/50 px-3 py-2 text-sm">
+                <div>
+                  <span class="text-emerald-400 font-semibold">{{ file.attachment_type }}</span>
+                  <span class="text-slate-400 mx-2">·</span>
+                  <span>{{ file.filename }}</span>
+                </div>
+                <button type="button" class="text-red-400 hover:text-red-300 text-xs" (click)="removeAttachment(file)">
+                  Remove
+                </button>
+              </div>
+            </div>
+
+            <div class="step-actions">
+              <button mat-button matStepperPrevious type="button">Back</button>
+              <button mat-button type="button" class="step-next" (click)="openPrintPreview()">Preview Print</button>
+            </div>
+          </div>
+        </mat-step>
+      </mat-stepper>
+    </div>
+
+    <aside class="space-y-4">
+      <div class="glass-panel rounded-2xl border border-white/5 p-5 space-y-3">
+        <h3 class="font-bold text-sm">Quick Summary</h3>
+        <div class="text-xs space-y-2 text-slate-400">
+          <div class="flex justify-between"><span>Customer</span><span class="text-slate-200">{{ selectedCustomer()?.company_name || '—' }}</span></div>
+          <div class="flex justify-between"><span>Material</span><span class="text-slate-200">{{ form.controls.material_name.value || '—' }}</span></div>
+          <div class="flex justify-between"><span>Thickness</span><span class="text-slate-200">{{ form.controls.thickness_mm.value || '—' }} mm</span></div>
+          <div class="flex justify-between"><span>Job Qty</span><span class="text-slate-200">{{ form.controls.job_qty_req.value || '—' }}</span></div>
+          <div class="flex justify-between"><span>Bending</span><span class="text-slate-200">{{ form.controls.bending_required.value ? 'Yes' : 'No' }}</span></div>
+          <div class="flex justify-between"><span>Status</span><span class="text-emerald-400">{{ jobCard()?.status || 'New' }}</span></div>
+        </div>
+      </div>
+
+      <div class="glass-panel rounded-2xl border border-emerald-500/20 p-5 text-xs text-slate-400">
+        <p class="font-semibold text-slate-200 mb-2">Permissions</p>
+        <ul class="space-y-1 list-disc list-inside">
+          <li>Admin / Designer: create, edit before production, print</li>
+          <li>Production Manager: assign machine &amp; operators</li>
+          <li>Departments: update only their workflow section after creation</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <div *ngIf="showPrintPreview() && previewJobCard() as printable" class="no-print space-y-4">
+    <div class="flex justify-end gap-2">
+      <button type="button" class="erp-btn-secondary" (click)="showPrintPreview.set(false)">Close Preview</button>
+      <button type="button" class="erp-btn-primary" (click)="printJobCard()">Print A4 Sheet</button>
+    </div>
+    <app-job-card-print [jobCard]="printable"></app-job-card-print>
+  </div>
+
+  <div *ngIf="showPrintPreview() && previewJobCard() as printable" class="print-only">
+    <app-job-card-print [jobCard]="printable"></app-job-card-print>
+  </div>
+</div>

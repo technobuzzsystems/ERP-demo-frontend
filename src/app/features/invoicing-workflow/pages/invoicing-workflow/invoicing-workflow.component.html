@@ -1,0 +1,290 @@
+<div class="invoicing-workflow space-y-6 no-print">
+  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2 text-xs text-emerald-500 font-semibold uppercase tracking-wider mb-1">
+        <span>🧾</span>
+        <span>Production Workflow</span>
+      </div>
+      <h2 class="text-xl font-bold text-slate-100">{{ pageTitle() }}</h2>
+      <p class="text-xs text-slate-400 mt-1">{{ pageSubtitle() }}</p>
+    </div>
+    <span class="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-400 text-xs font-bold border border-emerald-500/20 self-start">
+      {{ total() }} {{ countLabel() }}
+    </span>
+  </div>
+
+  <div class="max-w-md">
+    <input
+      type="text"
+      [(ngModel)]="searchQuery"
+      (ngModelChange)="onSearchChange()"
+      [placeholder]="searchPlaceholder()"
+      class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-emerald-500/50"
+    />
+  </div>
+
+  @if (loading()) {
+    <div class="py-16 text-center text-slate-400 text-sm">Loading...</div>
+  } @else if (activeTab() === 'pending') {
+    @if (!jobCards().length) {
+      <div class="py-16 text-center text-slate-400 text-sm rounded-2xl glass-panel">
+        {{ emptyMessage() }}
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        @for (job of jobCards(); track job.id) {
+          <article class="p-5 rounded-2xl glass-panel border border-white/5 shadow-sm space-y-4">
+            <div class="flex justify-between items-start gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <h4 class="font-bold text-sm text-emerald-500">{{ job.job_number }}</h4>
+                <span class="text-[10px] text-slate-500 font-mono shrink-0">#{{ job.id }}</span>
+              </div>
+              <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded-lg border bg-amber-500/10 text-amber-400 border-amber-500/20">
+                Invoicing
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2.5 text-xs">
+              <div class="flex justify-between gap-3">
+                <span class="text-slate-400 shrink-0">Customer:</span>
+                <span class="font-semibold text-slate-200 text-right truncate">{{ job.customer?.company_name || job.customer?.name || 'N/A' }}</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-slate-400 shrink-0">Material / Thickness:</span>
+                <span class="font-semibold text-slate-200">{{ job.material_name }} / {{ job.thickness_mm }}mm</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-slate-400 shrink-0">Quantity:</span>
+                <span class="font-semibold text-slate-200">{{ job.job_qty ?? '—' }}</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-slate-400 shrink-0">Bending QC:</span>
+                <span class="font-semibold text-emerald-400">{{ job.bending_qc_status || (job.bending_required ? 'Pending' : 'N/A') }}</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-slate-400 shrink-0">Cutting QC:</span>
+                <span class="font-semibold text-emerald-400">{{ job.cutting_qc_status || 'N/A' }}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-3 border-t border-slate-800">
+              <a [routerLink]="['/production/job-cards', job.id, 'view']"
+                 [queryParams]="{ returnTo: currentRoute() }"
+                 class="px-3 py-2.5 rounded-xl text-[11px] font-semibold bg-slate-700/40 hover:bg-slate-700 text-slate-200 transition-all">
+                View Job
+              </a>
+              <button type="button"
+                      [disabled]="actionLoading()"
+                      (click)="previewInvoiceForJob(job)"
+                      class="px-3 py-2.5 rounded-xl text-[11px] font-semibold bg-slate-700/40 hover:bg-slate-700 text-slate-200 transition-all disabled:opacity-50">
+                Preview Invoice
+              </button>
+              @if (canManage()) {
+                <button type="button"
+                        [disabled]="actionLoading()"
+                        (click)="openInvoiceDialog(job)"
+                        class="flex-1 min-w-[7rem] py-2.5 rounded-xl text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-all disabled:opacity-50">
+                  Create Invoice
+                </button>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    }
+  } @else {
+    @if (!invoices().length) {
+      <div class="py-16 text-center text-slate-400 text-sm rounded-2xl glass-panel">
+        {{ emptyMessage() }}
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        @for (invoice of invoices(); track invoice.id) {
+          <article class="p-5 rounded-2xl glass-panel border border-white/5 shadow-sm space-y-4">
+            <div class="flex justify-between items-start gap-2">
+              <div class="min-w-0">
+                <h4 class="font-bold text-sm text-emerald-500">{{ invoice.invoice_number }}</h4>
+                <p class="text-[10px] text-slate-500 mt-0.5">{{ invoice.invoice_type }}</p>
+              </div>
+              <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded-lg border"
+                    [class.bg-emerald-500/10]="invoice.status === 'Paid'"
+                    [class.text-emerald-400]="invoice.status === 'Paid'"
+                    [class.border-emerald-500/20]="invoice.status === 'Paid'"
+                    [class.bg-amber-500/10]="invoice.status !== 'Paid'"
+                    [class.text-amber-400]="invoice.status !== 'Paid'"
+                    [class.border-amber-500/20]="invoice.status !== 'Paid'">
+                {{ invoice.status || 'Unpaid' }}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2.5 text-xs">
+              <div class="flex justify-between gap-3">
+                <span class="text-slate-400 shrink-0">Job Card:</span>
+                <span class="font-semibold text-slate-200">{{ invoice.jobCard?.job_number || 'N/A' }}</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-slate-400 shrink-0">Customer:</span>
+                <span class="font-semibold text-slate-200 text-right truncate">{{ invoice.customer?.company_name || 'N/A' }}</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-slate-400 shrink-0">Material:</span>
+                <span class="font-semibold text-slate-200">{{ invoice.jobCard?.material_name || 'N/A' }} / {{ invoice.jobCard?.thickness_mm || '—' }}mm</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-slate-400 shrink-0">Total:</span>
+                <span class="font-bold text-emerald-400">₹{{ invoice.total_amount | number:'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-slate-400 shrink-0">Date:</span>
+                <span class="font-semibold text-slate-200">{{ invoice.invoice_date | date:'dd MMM yyyy' }}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-3 border-t border-slate-800">
+              @if (invoice.jobCard?.id) {
+                <a [routerLink]="['/production/job-cards', invoice.jobCard!.id, 'view']"
+                   [queryParams]="{ returnTo: currentRoute() }"
+                   class="px-3 py-2.5 rounded-xl text-[11px] font-semibold bg-slate-700/40 hover:bg-slate-700 text-slate-200 transition-all">
+                  View Job
+                </a>
+              }
+              <button type="button"
+                      [disabled]="actionLoading()"
+                      (click)="viewInvoice(invoice.id!)"
+                      class="flex-1 min-w-[7rem] py-2.5 rounded-xl text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-all disabled:opacity-50">
+                View Invoice
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  }
+
+  @if (!loading() && (jobCards().length || invoices().length)) {
+    <div class="flex items-center justify-between pt-2 text-xs text-slate-400">
+      <span>
+        Showing {{ activeTab() === 'pending' ? jobCards().length : invoices().length }} of {{ total() }}
+        {{ activeTab() === 'pending' ? 'jobs' : 'invoices' }}
+      </span>
+      <div class="flex items-center gap-2">
+        <button type="button" [disabled]="page() <= 1 || loading()" (click)="goToPage(page() - 1)"
+                class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">Previous</button>
+        <span>Page {{ page() }} / {{ totalPages() }}</span>
+        <button type="button" [disabled]="page() >= totalPages() || loading()" (click)="goToPage(page() + 1)"
+                class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">Next</button>
+      </div>
+    </div>
+  }
+</div>
+
+@if (showInvoiceDialog()) {
+  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm no-print">
+    <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl glass-panel border border-slate-700 shadow-2xl p-5 md:p-6 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+        <div>
+          <h3 class="text-lg font-bold text-slate-100">Create Invoice</h3>
+          <p class="text-xs text-slate-400 mt-1">
+            Job {{ invoiceTargetJob()?.job_number }} will move to Dispatch after invoice creation.
+          </p>
+        </div>
+        <button type="button"
+                (click)="previewDraftFromDialog()"
+                class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200">
+          Preview Invoice
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="space-y-4 text-xs">
+          <div>
+            <label class="block text-slate-400 mb-1">Invoice Type</label>
+            <select [(ngModel)]="invoiceType"
+                    class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-emerald-500/50 text-slate-300">
+              <option value="Tax Invoice">Tax Invoice (18% GST)</option>
+              <option value="Proforma Invoice">Proforma Invoice</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Subtotal Amount (₹)</label>
+            <input type="number"
+                   [(ngModel)]="invoiceSubtotal"
+                   min="0"
+                   step="0.01"
+                   class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-emerald-500/50" />
+          </div>
+          <div class="rounded-xl bg-zinc-900/50 border border-white/10 p-3 space-y-1 text-slate-300">
+            <div class="flex justify-between"><span>GST ({{ taxRatePct }}%)</span><span>₹{{ estimatedTax() | number:'1.2-2' }}</span></div>
+            <div class="flex justify-between font-bold text-emerald-400"><span>Total</span><span>₹{{ estimatedTotal() | number:'1.2-2' }}</span></div>
+          </div>
+
+          <div class="rounded-xl bg-zinc-900/40 border border-white/10 p-3 space-y-1 text-slate-400">
+            <div><span class="text-slate-500">Job Card:</span> {{ invoiceTargetJob()?.job_number }}</div>
+            <div><span class="text-slate-500">Customer:</span> {{ invoiceTargetJob()?.customer?.company_name }}</div>
+            <div><span class="text-slate-500">Material:</span> {{ invoiceTargetJob()?.material_name }} / {{ invoiceTargetJob()?.thickness_mm }}mm</div>
+          </div>
+        </div>
+
+        @if (draftInvoicePreview(); as preview) {
+          <div class="overflow-x-auto rounded-xl border border-slate-700 bg-white">
+            <app-invoice-print [invoice]="preview" [isDraft]="true" />
+          </div>
+        }
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2 pt-2">
+        <button type="button"
+                [disabled]="actionLoading()"
+                (click)="closeInvoiceDialog()"
+                class="flex-1 py-2.5 rounded-xl border border-slate-700 hover:bg-slate-800 text-sm font-semibold text-slate-300">
+          Cancel
+        </button>
+        <button type="button"
+                [disabled]="actionLoading()"
+                (click)="submitInvoice()"
+                class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold disabled:opacity-50">
+          Create & Send to Dispatch
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showInvoiceView() && displayedInvoice(); as invoice) {
+  <div class="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm no-print">
+    <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl glass-panel border border-slate-700 shadow-2xl p-5 md:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-100">
+            {{ invoiceIsDraft() ? 'Invoice Preview' : 'Invoice' }} — {{ invoice.invoice_number }}
+          </h3>
+          <p class="text-xs text-slate-400 mt-1">
+            Job Card {{ invoice.jobCard?.job_number }} | {{ invoice.customer?.company_name }}
+          </p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button"
+                  (click)="printInvoice()"
+                  class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+            Print Invoice
+          </button>
+          <button type="button"
+                  (click)="closeInvoiceView()"
+                  class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-700 hover:bg-slate-800 text-slate-300">
+            Close
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-slate-700 bg-white">
+        <app-invoice-print [invoice]="invoice" [isDraft]="invoiceIsDraft()" />
+      </div>
+    </div>
+  </div>
+}
+
+<div class="print-only">
+  @if (displayedInvoice(); as invoice) {
+    <app-invoice-print [invoice]="invoice" [isDraft]="invoiceIsDraft()" />
+  }
+</div>

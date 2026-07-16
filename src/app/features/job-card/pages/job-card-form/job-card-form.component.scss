@@ -1,0 +1,61 @@
+:host {
+  display: block;
+}
+
+.field-label {
+  @apply block text-xs text-slate-400 mb-1;
+}
+
+.field-error {
+  @apply text-xs text-red-400 mt-1;
+}
+
+.step-form {
+  min-height: 280px;
+}
+
+.step-actions {
+  @apply flex justify-end gap-2 pt-6 border-t border-white/5 mt-6;
+}
+
+.step-next {
+  @apply text-emerald-400;
+}
+
+.job-card-stepper {
+  background: transparent;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+}
+
+::ng-deep .job-card-stepper {
+  .mat-step-header {
+    padding: 12px 8px;
+  }
+
+  .mat-step-label {
+    font-size: 12px;
+  }
+
+  .mat-stepper-horizontal-line,
+  .mat-stepper-vertical-line::before {
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .mat-step-header .mat-step-icon-selected,
+  .mat-step-header .mat-step-icon-state-done {
+    background-color: rgb(5 150 105);
+  }
+}

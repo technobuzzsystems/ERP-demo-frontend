@@ -1,4 +1,5 @@
 import { AuthService } from '../services/auth.service';
+import { canAccessJobCardRegister } from '../constants/role.constants';
 
 export interface LandingRouteOption {
   path: string;
@@ -6,10 +7,12 @@ export interface LandingRouteOption {
 }
 
 export const LANDING_ROUTE_OPTIONS: LandingRouteOption[] = [
+  { path: '/production/invoicing/pending', canAccess: (auth) => auth.hasPermission('production.invoicing.manage') },
+  { path: '/production/dispatch/ready-for-dispatch', canAccess: (auth) => auth.hasPermission('production.dispatch.manage') },
   { path: '/dashboard', canAccess: (auth) => auth.permissions().length > 0 },
   { path: '/purchase-orders', canAccess: (auth) => auth.hasPermission('purchase_orders.view') },
   { path: '/inquiries', canAccess: (auth) => auth.hasPermission('inquiries.view') },
-  { path: '/job-cards', canAccess: (auth) => auth.hasPermission('jobcards.view') },
+  { path: '/job-cards', canAccess: (auth) => canAccessJobCardRegister(auth) },
   { path: '/customers', canAccess: (auth) => auth.hasPermission('customers.view') },
   { path: '/users', canAccess: (auth) => auth.hasPermission('users.view') },
   { path: '/roles', canAccess: (auth) => auth.hasPermission('roles.view') },

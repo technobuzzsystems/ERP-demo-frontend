@@ -30,3 +30,10 @@ export const PROCUREMENT_PERMISSIONS = [
   'purchase_orders.create',
   'purchase_orders.edit',
 ] as const;
+
+/** Job Cards register — Admin and Designer only */
+export const JOB_CARD_REGISTER_PERMISSION = 'jobcards.create';
+
+export function canAccessJobCardRegister(auth: { hasPermission: (code: string) => boolean }): boolean {
+  return auth.hasPermission(JOB_CARD_REGISTER_PERMISSION);
+}

@@ -1,0 +1,196 @@
+<div class="print-container bg-white text-black p-8 border border-slate-300 font-sans mx-auto max-w-[800px] shadow-sm rounded-lg">
+  <div class="flex items-center justify-between border border-black p-4 mb-0 text-center">
+    <div class="w-20 h-20 border border-black flex flex-col items-center justify-center font-bold text-sm leading-tight shrink-0">
+      <span>HL</span>
+      <span class="text-[9px] uppercase tracking-tighter">HINDUSTAN</span>
+      <span class="text-[8px] uppercase">LASER</span>
+    </div>
+    <div class="flex-1 px-4">
+      <h1 class="text-xl font-bold tracking-wider leading-none">HINDUSTAN LASER</h1>
+      <p class="text-[10px] leading-relaxed mt-1 font-medium">
+        Sr. No. 24, Pasalkar Ind. Estate, Near Nanded City technical Office,<br>
+        Nanded, Pune - 411068. Call : Design Dept. - 9588428696<br>
+        Email : hindustanlaser7&#64;gmail.com Web: www.hindustanlaser.com
+      </p>
+    </div>
+  </div>
+
+  <div class="text-center font-bold border-x border-b border-black py-2.5 uppercase tracking-widest text-sm bg-slate-100">
+    JOB CARD - LASER CUTTING &amp; BENDING
+  </div>
+
+  <div class="grid grid-cols-2 border-x border-b border-black text-xs">
+    <div class="p-3 border-r border-black flex gap-2">
+      <span class="font-bold whitespace-nowrap">Job Card No:</span>
+      <span class="font-semibold">{{ jobCard.job_number }}</span>
+    </div>
+    <div class="p-3 flex gap-2">
+      <span class="font-bold">Date:</span>
+      <span>{{ displayDate(jobCard.job_date) || 'N/A' }}</span>
+    </div>
+  </div>
+
+  <div class="border-x border-b border-black p-3 text-xs flex gap-2">
+    <span class="font-bold whitespace-nowrap">Company Name:</span>
+    <span>{{ jobCard.customer?.company_name || 'N/A' }}</span>
+  </div>
+
+  <div class="grid grid-cols-2 border-x border-b border-black text-xs">
+    <div class="p-3 border-r border-black flex gap-2">
+      <span class="font-bold whitespace-nowrap">Customer Name:</span>
+      <span>{{ jobCard.customer?.name || 'N/A' }}</span>
+    </div>
+    <div class="p-3 flex gap-2">
+      <span class="font-bold">Mo:</span>
+      <span>{{ jobCard.customer?.mobile || 'N/A' }}</span>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 border-x border-b border-black text-xs">
+    <div class="p-3 border-r border-black flex gap-4 items-center">
+      <span class="font-bold">Machine No:</span>
+      <div class="flex gap-2">
+        <span class="px-2 border border-black font-bold min-w-[24px] text-center"
+              [class.bg-black]="jobCard.machine_no === 1"
+              [class.text-white]="jobCard.machine_no === 1">1</span>
+        <span class="px-2 border border-black font-bold min-w-[24px] text-center"
+              [class.bg-black]="jobCard.machine_no === 2"
+              [class.text-white]="jobCard.machine_no === 2">2</span>
+      </div>
+    </div>
+    <div class="p-3 flex gap-2">
+      <span class="font-bold whitespace-nowrap">Machine Operator:</span>
+      <span>{{ jobCard.machine_operator || 'N/A' }}</span>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 border-x border-b border-black text-xs">
+    <div class="border-r border-black">
+      <div class="bg-slate-100 text-center font-bold border-b border-black py-1.5 uppercase text-[10px]">JOB SPECIFICATION</div>
+      <div class="grid grid-cols-2 border-b border-black">
+        <div class="p-2 border-r border-black font-bold">Programmer Name</div>
+        <div class="p-2">{{ jobCard.programmer_name || 'N/A' }}</div>
+      </div>
+      <div class="grid grid-cols-2 border-b border-black">
+        <div class="p-2 border-r border-black font-bold">Auto Card Drawing by Customer</div>
+        <div class="p-2 font-bold">{{ jobCard.auto_card_drawing ? 'Yes' : 'No' }}</div>
+      </div>
+      <div class="grid grid-cols-2 border-b border-black">
+        <div class="p-2 border-r border-black font-bold">With Material</div>
+        <div class="p-2 font-bold">{{ jobCard.with_material ? 'Yes' : 'No' }}</div>
+      </div>
+      <div class="grid grid-cols-2 border-b border-black">
+        <div class="p-2 border-r border-black font-bold">Material</div>
+        <div class="p-2">{{ jobCard.material_name }}</div>
+      </div>
+      <div class="grid grid-cols-2 border-b border-black">
+        <div class="p-2 border-r border-black font-bold">Job Thickness in mm</div>
+        <div class="p-2 font-bold">{{ jobCard.thickness_mm }} mm</div>
+      </div>
+      <div class="grid grid-cols-2">
+        <div class="p-2 border-r border-black font-bold">Gas</div>
+        <div class="p-2">{{ jobCard.gas_type }}</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="bg-slate-100 text-center font-bold border-b border-black py-1.5 uppercase text-[10px]">DETAILS</div>
+      <div class="grid grid-cols-2 border-b border-black">
+        <div class="p-2 border-r border-black font-bold">Bending</div>
+        <div class="p-2">{{ jobCard.bending_required ? 'Yes' : 'No' }}</div>
+      </div>
+      <div class="grid grid-cols-2 border-b border-black">
+        <div class="p-2 border-r border-black font-bold">Ben. Drawing Attached</div>
+        <div class="p-2">{{ jobCard.bending_drawing_attached ? 'Yes' : 'No' }}</div>
+      </div>
+      <div class="grid grid-cols-2 border-b border-black">
+        <div class="p-2 border-r border-black font-bold">Operator Name</div>
+        <div class="p-2">{{ jobCard.bending_operator || 'N/A' }}</div>
+      </div>
+      <div class="grid grid-cols-2">
+        <div class="p-2 border-r border-black font-bold">Date of Dispatch</div>
+        <div class="p-2">{{ displayDate(jobCard.date_of_dispatch) || 'N/A' }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="border-x border-b border-black text-xs">
+    <div class="bg-slate-100 text-center font-bold border-b border-black py-1.5 uppercase text-[10px]">AFTER CUTTING PROCESS</div>
+    <table class="w-full text-left border-collapse text-xs">
+      <thead>
+        <tr class="border-b border-black bg-slate-50 font-bold">
+          <th class="py-2 px-3 border-r border-black">PARTICULAR</th>
+          <th class="py-2 px-3 border-r border-black text-center">REQUIRED QTY.</th>
+          <th class="py-2 px-3 border-r border-black text-center">ACTUAL QTY.</th>
+          <th class="py-2 px-3">REMARK</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="border-b border-black">
+          <td class="py-2 px-3 border-r border-black font-bold">Job Qty.</td>
+          <td class="py-2 px-3 border-r border-black text-center font-semibold">{{ getProcessQty('Job Qty') }}</td>
+          <td class="py-2 px-3 border-r border-black text-center font-bold">{{ getProcessQty('Job Qty', 'actual_qty') }}</td>
+          <td class="py-2 px-3 italic">{{ getProcessRemark('Job Qty') }}</td>
+        </tr>
+        <tr class="border-b border-black">
+          <td class="py-2 px-3 border-r border-black font-bold">Bending Stroke</td>
+          <td class="py-2 px-3 border-r border-black text-center font-semibold">{{ getProcessQty('Bending Stroke') }}</td>
+          <td class="py-2 px-3 border-r border-black text-center font-bold">{{ getProcessQty('Bending Stroke', 'actual_qty') }}</td>
+          <td class="py-2 px-3 italic">{{ getProcessRemark('Bending Stroke') }}</td>
+        </tr>
+        <tr class="border-b border-black">
+          <td class="py-2 px-3 border-r border-black font-bold">Welding Qty.</td>
+          <td class="py-2 px-3 border-r border-black text-center font-semibold">{{ getProcessQty('Welding Qty') }}</td>
+          <td class="py-2 px-3 border-r border-black text-center font-bold">{{ getProcessQty('Welding Qty', 'actual_qty') }}</td>
+          <td class="py-2 px-3 italic">{{ getProcessRemark('Welding Qty') }}</td>
+        </tr>
+        <tr>
+          <td class="py-2 px-3 border-r border-black font-bold">Buffing Qty.</td>
+          <td class="py-2 px-3 border-r border-black text-center font-semibold">{{ getProcessQty('Buffing Qty') }}</td>
+          <td class="py-2 px-3 border-r border-black text-center font-bold">{{ getProcessQty('Buffing Qty', 'actual_qty') }}</td>
+          <td class="py-2 px-3 italic">{{ getProcessRemark('Buffing Qty') }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid grid-cols-3 border-x border-b border-black text-[10px] text-center pt-8 pb-3 font-semibold">
+    <div class="px-2">
+      <div class="border-t border-black w-3/4 mx-auto pt-1 mt-4">E-mail &amp; Drawing read,<br>checked Properly</div>
+    </div>
+    <div class="px-2">
+      <div class="border-t border-black w-3/4 mx-auto pt-1 mt-4">Inspecte By</div>
+    </div>
+    <div class="px-2">
+      <div class="border-t border-black w-3/4 mx-auto pt-1 mt-4">Approved By</div>
+    </div>
+  </div>
+
+  <div class="border-x border-b border-black text-xs">
+    <div class="bg-slate-100 text-center font-bold border-b border-black py-1.5 uppercase text-[10px]">REFERENCES FOR BILLING PURPOSE</div>
+    <div class="grid grid-cols-2 border-b border-black">
+      <div class="p-2.5 border-r border-black">
+        <span class="font-bold">Customer Challan No.</span>
+        <div class="mt-1 min-h-[18px]">{{ jobCard.customer_challan_no || '' }}</div>
+      </div>
+      <div class="p-2.5">
+        <span class="font-bold">Our Bill &amp; Challan</span>
+        <div class="mt-1 min-h-[18px]">{{ billDisplay() }}</div>
+      </div>
+    </div>
+    <div class="grid grid-cols-2">
+      <div class="p-2.5 border-r border-black">
+        <span class="font-bold">Customer Po. No.</span>
+        <div class="mt-1 min-h-[18px]">{{ jobCard.customer_po_no || '' }}</div>
+      </div>
+      <div class="p-2.5">
+        <span class="font-bold">Date</span>
+        <div class="mt-1 min-h-[18px]">{{ billDateDisplay() }}</div>
+      </div>
+    </div>
+  </div>
+
+  <p class="text-[10px] text-center font-bold italic mt-3 text-slate-800">
+    Please check the JOB CARD &amp; give us APPROVAL for Cutting.
+  </p>
+</div>

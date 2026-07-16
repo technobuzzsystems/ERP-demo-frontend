@@ -3,6 +3,7 @@ import { authGuard } from './core/guards/auth.guard';
 import { homeRedirectGuard } from './core/guards/role.guard';
 import { anyPermissionGuard, permissionGuard } from './core/guards/permission.guard';
 import { rolePermissionsUnsavedGuard } from './core/guards/unsaved-changes.guard';
+import { JOB_CARD_REGISTER_PERMISSION } from './core/constants/role.constants';
 
 export const routes: Routes = [
   {
@@ -37,17 +38,208 @@ export const routes: Routes = [
       },
       {
         path: 'job-cards',
-        canActivate: [permissionGuard('jobcards.view')],
+        canActivate: [permissionGuard(JOB_CARD_REGISTER_PERMISSION)],
         loadComponent: () => import('./pages/job-cards/job-cards').then(m => m.JobCardsComponent)
       },
       {
+        path: 'job-cards/new',
+        canActivate: [permissionGuard('jobcards.create')],
+        loadComponent: () =>
+          import('./features/job-card/pages/job-card-form/job-card-form.component').then(m => m.JobCardFormComponent)
+      },
+      {
+        path: 'job-cards/:id/edit',
+        canActivate: [permissionGuard(['jobcards.create', 'jobcards.edit'])],
+        loadComponent: () =>
+          import('./features/job-card/pages/job-card-form/job-card-form.component').then(m => m.JobCardFormComponent)
+      },
+      {
         path: 'job-cards/:id',
-        canActivate: [permissionGuard('jobcards.view')],
+        canActivate: [permissionGuard(JOB_CARD_REGISTER_PERMISSION)],
         loadComponent: () => import('./pages/job-cards/job-card-detail/job-card-detail').then(m => m.JobCardDetailComponent)
       },
       {
+        path: 'production/pending',
+        canActivate: [permissionGuard('production.pending.view')],
+        loadComponent: () => import('./features/cutting-workflow/pages/cutting-workflow/cutting-workflow.component').then(m => m.CuttingWorkflowComponent),
+        data: { cuttingTab: 'pending' },
+      },
+      {
+        path: 'production/job-cards/:id/manage',
+        canActivate: [permissionGuard(['production.cutting.manage', 'jobcards.view'])],
+        loadComponent: () =>
+          import('./features/cutting-workflow/pages/job-card-manage/job-card-manage.component').then(
+            (m) => m.JobCardManageComponent
+          ),
+      },
+      {
+        path: 'production/job-cards/:id/view',
+        canActivate: [permissionGuard([
+          'jobcards.view',
+          'production.cutting_qc.view',
+          'production.bending_qc.view',
+          'production.cutting.view',
+          'production.bending.view',
+          'production.invoicing.view',
+          'production.dispatch.view',
+        ])],
+        loadComponent: () =>
+          import('./features/job-card/pages/job-card-view/job-card-view.component').then(
+            (m) => m.JobCardViewComponent
+          ),
+      },
+      {
+        path: 'production/cutting',
+        redirectTo: 'production/cutting/in-progress',
+        pathMatch: 'full',
+      },
+      {
+        path: 'production/cutting/in-progress',
+        canActivate: [permissionGuard('production.cutting.view')],
+        loadComponent: () => import('./features/cutting-workflow/pages/cutting-workflow/cutting-workflow.component').then(m => m.CuttingWorkflowComponent),
+        data: { cuttingTab: 'in_progress' },
+      },
+      {
+        path: 'production/cutting/stopped',
+        canActivate: [permissionGuard('production.cutting.view')],
+        loadComponent: () => import('./features/cutting-workflow/pages/cutting-workflow/cutting-workflow.component').then(m => m.CuttingWorkflowComponent),
+        data: { cuttingTab: 'stopped' },
+      },
+      {
+        path: 'production/cutting/completed',
+        canActivate: [permissionGuard('production.cutting.view')],
+        loadComponent: () => import('./features/cutting-workflow/pages/cutting-workflow/cutting-workflow.component').then(m => m.CuttingWorkflowComponent),
+        data: { cuttingTab: 'completed' },
+      },
+      {
+        path: 'production/cutting-qc',
+        redirectTo: 'production/cutting-qc/pending',
+        pathMatch: 'full',
+      },
+      {
+        path: 'production/cutting-qc/pending',
+        canActivate: [permissionGuard('production.cutting_qc.view')],
+        loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-qc-workflow/cutting-qc-workflow.component').then(m => m.CuttingQcWorkflowComponent),
+        data: { qcTab: 'pending' },
+      },
+      {
+        path: 'production/cutting-qc/passed',
+        canActivate: [permissionGuard('production.cutting_qc.view')],
+        loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-qc-workflow/cutting-qc-workflow.component').then(m => m.CuttingQcWorkflowComponent),
+        data: { qcTab: 'passed' },
+      },
+      {
+        path: 'production/cutting-qc/rejected',
+        canActivate: [permissionGuard('production.cutting_qc.view')],
+        loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-qc-workflow/cutting-qc-workflow.component').then(m => m.CuttingQcWorkflowComponent),
+        data: { qcTab: 'rejected' },
+      },
+      {
+        path: 'production/bending',
+        redirectTo: 'production/bending/pending',
+        pathMatch: 'full',
+      },
+      {
+        path: 'production/bending/pending',
+        canActivate: [permissionGuard('production.bending.view')],
+        loadComponent: () => import('./features/bending-workflow/pages/bending-workflow/bending-workflow.component').then(m => m.BendingWorkflowComponent),
+        data: { bendingTab: 'pending' },
+      },
+      {
+        path: 'production/bending/in-progress',
+        canActivate: [permissionGuard('production.bending.view')],
+        loadComponent: () => import('./features/bending-workflow/pages/bending-workflow/bending-workflow.component').then(m => m.BendingWorkflowComponent),
+        data: { bendingTab: 'in_progress' },
+      },
+      {
+        path: 'production/bending/stopped',
+        canActivate: [permissionGuard('production.bending.view')],
+        loadComponent: () => import('./features/bending-workflow/pages/bending-workflow/bending-workflow.component').then(m => m.BendingWorkflowComponent),
+        data: { bendingTab: 'stopped' },
+      },
+      {
+        path: 'production/bending-qc',
+        redirectTo: 'production/bending-qc/pending',
+        pathMatch: 'full',
+      },
+      {
+        path: 'production/bending-qc/pending',
+        canActivate: [permissionGuard('production.bending_qc.view')],
+        loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-workflow/bending-qc-workflow.component').then(m => m.BendingQcWorkflowComponent),
+        data: { qcTab: 'pending' },
+      },
+      {
+        path: 'production/bending-qc/passed',
+        canActivate: [permissionGuard('production.bending_qc.view')],
+        loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-workflow/bending-qc-workflow.component').then(m => m.BendingQcWorkflowComponent),
+        data: { qcTab: 'passed' },
+      },
+      {
+        path: 'production/bending-qc/rejected',
+        canActivate: [permissionGuard('production.bending_qc.view')],
+        loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-workflow/bending-qc-workflow.component').then(m => m.BendingQcWorkflowComponent),
+        data: { qcTab: 'rejected' },
+      },
+      {
+        path: 'production/invoicing',
+        redirectTo: 'production/invoicing/pending',
+        pathMatch: 'full',
+      },
+      {
+        path: 'production/invoicing/pending',
+        canActivate: [permissionGuard('production.invoicing.view')],
+        loadComponent: () =>
+          import('./features/invoicing-workflow/pages/invoicing-workflow/invoicing-workflow.component').then(
+            (m) => m.InvoicingWorkflowComponent
+          ),
+        data: { invoicingTab: 'pending' },
+      },
+      {
+        path: 'production/invoicing/created',
+        canActivate: [permissionGuard('production.invoicing.view')],
+        loadComponent: () =>
+          import('./features/invoicing-workflow/pages/invoicing-workflow/invoicing-workflow.component').then(
+            (m) => m.InvoicingWorkflowComponent
+          ),
+        data: { invoicingTab: 'invoices' },
+      },
+      {
+        path: 'production/dispatch',
+        redirectTo: 'production/dispatch/ready-for-dispatch',
+        pathMatch: 'full',
+      },
+      {
+        path: 'production/dispatch/ready-for-dispatch',
+        canActivate: [permissionGuard('production.dispatch.view')],
+        loadComponent: () => import('./features/dispatch-workflow/pages/dispatch-workflow/dispatch-workflow.component').then(m => m.DispatchWorkflowComponent),
+        data: { dispatchTab: 'ready_for_dispatch' },
+      },
+      {
+        path: 'production/dispatch/ready-to-dispatch',
+        canActivate: [permissionGuard('production.dispatch.view')],
+        loadComponent: () => import('./features/dispatch-workflow/pages/dispatch-workflow/dispatch-workflow.component').then(m => m.DispatchWorkflowComponent),
+        data: { dispatchTab: 'ready_to_dispatch' },
+      },
+      {
+        path: 'production/dispatch/dispatched',
+        canActivate: [permissionGuard('production.dispatch.view')],
+        loadComponent: () => import('./features/dispatch-workflow/pages/dispatch-workflow/dispatch-workflow.component').then(m => m.DispatchWorkflowComponent),
+        data: { dispatchTab: 'dispatched' },
+      },
+      {
+        path: 'production/completed',
+        canActivate: [permissionGuard('production.completed.view')],
+        loadComponent: () => import('./features/production/pages/production-stage-list/production-stage-list.component').then(m => m.ProductionStageListComponent),
+        data: { stageKey: 'completed' },
+      },
+      {
+        path: 'production',
+        redirectTo: 'production/pending',
+        pathMatch: 'full',
+      },
+      {
         path: 'production-report/:jobCardId',
-        canActivate: [permissionGuard(['production.view', 'production.create'])],
+        canActivate: [permissionGuard(['production.view', 'production.create', 'production.cutting.manage'])],
         loadComponent: () => import('./pages/production/production-report/production-report').then(m => m.ProductionReportComponent)
       },
       {

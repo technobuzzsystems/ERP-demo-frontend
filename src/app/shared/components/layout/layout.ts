@@ -5,6 +5,15 @@ import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
 
+import { PRODUCTION_STAGES } from '../../../features/production/constants/production-stages.config';
+import { CUTTING_PRODUCTION_MENU } from '../../../features/cutting-workflow/constants/cutting-workflow.config';
+import { CUTTING_QC_PRODUCTION_MENU } from '../../../features/cutting-qc-workflow/constants/cutting-qc-workflow.config';
+import { BENDING_PRODUCTION_MENU } from '../../../features/bending-workflow/constants/bending-workflow.config';
+import { BENDING_QC_PRODUCTION_MENU } from '../../../features/bending-qc-workflow/constants/bending-qc-workflow.config';
+import { DISPATCH_PRODUCTION_MENU } from '../../../features/dispatch-workflow/constants/dispatch-workflow.config';
+import { INVOICING_PRODUCTION_MENU } from '../../../features/invoicing-workflow/constants/invoicing-workflow.config';
+import { JOB_CARD_REGISTER_PERMISSION } from '../../../core/constants/role.constants';
+
 interface MenuItem {
   label: string;
   path?: string;
@@ -25,7 +34,7 @@ interface MenuItem {
       
       <!-- Glassmorphic Sidebar -->
       <aside [class.translate-x-0]="sidebarOpen()" [class.-translate-x-full]="!sidebarOpen()"
-             class="fixed inset-y-0 left-0 z-50 w-64 max-h-[calc(100vh-2rem)] glass-panel m-4 rounded-2xl shadow-xl transition-all duration-300 md:translate-x-0 flex flex-col overflow-hidden">
+             class="fixed inset-y-0 left-0 z-50 w-64 h-[calc(100vh-2rem)] glass-panel m-4 rounded-2xl shadow-xl transition-all duration-300 md:translate-x-0 flex flex-col overflow-hidden">
         
         <!-- Sidebar Logo -->
         <div class="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
@@ -39,7 +48,7 @@ interface MenuItem {
         </div>
 
         <!-- Navigation Menu -->
-        <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
+        <nav class="flex-1 min-h-0 px-3 py-4 space-y-1 overflow-y-auto overscroll-contain">
           <ng-container *ngFor="let item of menuItems()">
             <!-- Collapsible group -->
             <div *ngIf="item.children; else flatLink">
@@ -49,23 +58,23 @@ interface MenuItem {
                       [class.text-white]="isGroupActive(item)"
                       [class.shadow-md]="isGroupActive(item)"
                       [class.shadow-emerald-500/20]="isGroupActive(item)"
-                      class="w-full flex items-center justify-between gap-4 px-4 py-3 rounded-xl hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-sm group">
-                <span class="flex items-center gap-4">
-                  <span class="text-lg transition-transform group-hover:scale-110" [ngClass]="item.iconClass">{{ item.icon }}</span>
-                  <span>{{ item.label }}</span>
+                      class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-sm group">
+                <span class="flex items-center gap-2.5 min-w-0 flex-1">
+                  <span class="text-base shrink-0 transition-transform group-hover:scale-110" [ngClass]="item.iconClass">{{ item.icon }}</span>
+                  <span class="truncate whitespace-nowrap">{{ item.label }}</span>
                 </span>
-                <span class="text-xs transition-transform duration-200"
+                <span class="text-xs shrink-0 transition-transform duration-200"
                       [class.rotate-90]="isGroupExpanded(item.label)">›</span>
               </button>
-              <div *ngIf="isGroupExpanded(item.label)" class="ml-4 mt-1 space-y-1 border-l-2 border-emerald-500/20 pl-2">
+              <div *ngIf="isGroupExpanded(item.label)" class="ml-3 mt-1 space-y-0.5 border-l-2 border-emerald-500/20 pl-2">
                 <a *ngFor="let child of item.children"
                    [routerLink]="child.path"
                    (click)="closeMobileSidebar()"
                    routerLinkActive="bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
                    [routerLinkActiveOptions]="{ exact: child.exact ?? false }"
-                   class="flex items-center gap-3 px-4 py-2.5 rounded-xl hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-sm group">
-                  <span class="text-base transition-transform group-hover:scale-110" [ngClass]="child.iconClass">{{ child.icon }}</span>
-                  <span>{{ child.label }}</span>
+                   class="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-xs group">
+                  <span class="text-sm shrink-0 transition-transform group-hover:scale-110" [ngClass]="child.iconClass">{{ child.icon }}</span>
+                  <span class="truncate">{{ child.label }}</span>
                 </a>
               </div>
             </div>
@@ -76,9 +85,9 @@ interface MenuItem {
                  (click)="closeMobileSidebar()"
                  routerLinkActive="bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
                  [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-                 class="flex items-center gap-4 px-4 py-3 rounded-xl hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-sm group">
-                <span class="text-lg transition-transform group-hover:scale-110" [ngClass]="item.iconClass">{{ item.icon }}</span>
-                <span>{{ item.label }}</span>
+                 class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-sm group">
+                <span class="text-base shrink-0 transition-transform group-hover:scale-110" [ngClass]="item.iconClass">{{ item.icon }}</span>
+                <span class="truncate whitespace-nowrap">{{ item.label }}</span>
               </a>
             </ng-template>
           </ng-container>
@@ -235,8 +244,122 @@ export class LayoutComponent implements OnInit, OnDestroy {
     };
   }
 
+  private productionWorkflowGroup(): MenuItem | null {
+    const children: MenuItem[] = [];
+
+    for (const stage of PRODUCTION_STAGES.filter(s => !['completed', 'cutting', 'cutting-qc', 'bending', 'bending-qc', 'dispatch', 'invoicing'].includes(s.key))) {
+      const menuItem = {
+        label: stage.title,
+        path: stage.routePath,
+        icon: stage.icon,
+        iconClass: '',
+        exact: false,
+        permission: stage.viewPermission,
+      };
+
+      if (this.canShowMenuItem(menuItem)) {
+        children.push(menuItem);
+      }
+
+      if (stage.key === 'pending') {
+        children.push(
+          ...CUTTING_PRODUCTION_MENU.map(item => ({
+            label: item.label,
+            path: item.path,
+            icon: item.icon,
+            iconClass: '',
+            exact: false,
+            permission: item.permission,
+          })).filter(item => this.canShowMenuItem(item))
+        );
+        children.push(
+          ...CUTTING_QC_PRODUCTION_MENU.map(item => ({
+            label: item.label,
+            path: item.path,
+            icon: item.icon,
+            iconClass: '',
+            exact: false,
+            permission: item.permission,
+          })).filter(item => this.canShowMenuItem(item))
+        );
+      }
+    }
+
+    children.push(
+      ...INVOICING_PRODUCTION_MENU.map(item => ({
+        label: item.label,
+        path: item.path,
+        icon: item.icon,
+        iconClass: '',
+        exact: false,
+        permission: item.permission,
+      })).filter(item => this.canShowMenuItem(item))
+    );
+
+    const bendingStage = PRODUCTION_STAGES.find(s => s.key === 'bending');
+    if (bendingStage) {
+      const bendingPendingItem = {
+        label: 'Bending Jobs',
+        path: '/production/bending/pending',
+        icon: bendingStage.icon,
+        iconClass: '',
+        exact: false,
+        permission: bendingStage.viewPermission,
+      };
+      if (this.canShowMenuItem(bendingPendingItem)) {
+        children.push(bendingPendingItem);
+      }
+      children.push(
+        ...BENDING_PRODUCTION_MENU.map(item => ({
+          label: item.label,
+          path: item.path,
+          icon: item.icon,
+          iconClass: '',
+          exact: false,
+          permission: item.permission,
+        })).filter(item => this.canShowMenuItem(item))
+      );
+    }
+
+    const bendingQcStage = PRODUCTION_STAGES.find(s => s.key === 'bending-qc');
+    if (bendingQcStage) {
+      children.push(
+        ...BENDING_QC_PRODUCTION_MENU.map(item => ({
+          label: item.label,
+          path: item.path,
+          icon: item.icon,
+          iconClass: '',
+          exact: false,
+          permission: item.permission,
+        })).filter(item => this.canShowMenuItem(item))
+      );
+    }
+
+    children.push(
+      ...DISPATCH_PRODUCTION_MENU.map(item => ({
+        label: item.label,
+        path: item.path,
+        icon: item.icon,
+        iconClass: '',
+        exact: false,
+        permission: item.permission,
+      })).filter(item => this.canShowMenuItem(item))
+    );
+
+    if (!children.length) {
+      return null;
+    }
+
+    return {
+      label: 'Production Workflow',
+      icon: '📁',
+      iconClass: '',
+      children,
+    };
+  }
+
   private buildMenuItems(): MenuItem[] {
-    const items: MenuItem[] = [
+    const flatItems: MenuItem[] = [
       {
         label: 'Dashboard',
         path: '/dashboard',
@@ -253,20 +376,20 @@ export class LayoutComponent implements OnInit, OnDestroy {
         permission: 'inquiries.view',
       },
       {
-        label: 'Job Cards',
-        path: '/job-cards',
-        icon: '📋',
-        iconClass: '',
-        exact: false,
-        permission: 'jobcards.view',
-      },
-      {
         label: 'Customers',
         path: '/customers',
         icon: '👥',
         iconClass: '',
         exact: false,
         permission: 'customers.view',
+      },
+      {
+        label: 'Job Cards',
+        path: '/job-cards',
+        icon: '📋',
+        iconClass: '',
+        exact: false,
+        permission: JOB_CARD_REGISTER_PERMISSION,
       },
       {
         label: 'Machines',
@@ -308,7 +431,22 @@ export class LayoutComponent implements OnInit, OnDestroy {
         exact: false,
         permission: 'permissions.view',
       },
-    ].filter(item => this.canShowMenuItem(item));
+    ];
+
+    const items: MenuItem[] = [];
+
+    for (const item of flatItems) {
+      if (item.label === 'Customers') {
+        const production = this.productionWorkflowGroup();
+        if (production) {
+          items.push(production);
+        }
+      }
+
+      if (this.canShowMenuItem(item)) {
+        items.push(item);
+      }
+    }
 
     const procurement = this.procurementGroup();
     if (procurement) {
@@ -347,6 +485,14 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   private autoExpandActiveGroup(url: string) {
     for (const item of this.menuItems()) {
+      const isProductionRoute = url.startsWith('/production');
+      if (item.label === 'Production Workflow' && isProductionRoute) {
+        const next = new Set(this.expandedGroups());
+        next.add(item.label);
+        this.expandedGroups.set(next);
+        return;
+      }
+
       if (item.children?.some(child => child.path && url.startsWith(child.path))) {
         const next = new Set(this.expandedGroups());
         next.add(item.label);
