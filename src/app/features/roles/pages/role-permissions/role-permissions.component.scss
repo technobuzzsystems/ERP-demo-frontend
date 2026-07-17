@@ -1,89 +1,115 @@
 .role-permissions {
-  .toolbar-actions {
-    @apply flex flex-wrap items-center gap-2 self-start;
-  }
-
-  .unsaved-banner {
-    @apply px-4 py-3 rounded-xl text-sm font-medium
-      bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20;
-  }
-
-  .empty-state {
-    @apply flex flex-col items-center justify-center text-center py-16 px-6 gap-3;
-
-    .empty-icon {
-      @apply text-5xl;
+  /* Premium ERP Button Styles */
+  .erp-btn-primary {
+    @apply relative overflow-hidden transition-all duration-300;
+    
+    &::after {
+      content: '';
+      @apply absolute inset-0 bg-white/20 opacity-0 transition-opacity duration-300;
     }
 
-    h3 {
-      @apply text-lg font-bold text-slate-900 dark:text-slate-100;
+    &:hover:not(:disabled)::after {
+      @apply opacity-100;
     }
 
-    p {
-      @apply text-sm text-slate-500 dark:text-slate-400 max-w-md;
+    &:active:not(:disabled) {
+      transform: scale(0.98);
     }
   }
 
-  .module-card {
-    @apply rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden bg-white/40 dark:bg-zinc-900/20;
+  .erp-btn-secondary {
+    @apply transition-all duration-200 shadow-sm;
+    
+    &:hover:not(:disabled) {
+      @apply shadow-md transform -translate-y-[1px];
+    }
+    
+    &:active:not(:disabled) {
+      transform: scale(0.98);
+    }
   }
 
-  .module-header {
-    @apply flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3
-      bg-slate-50/80 dark:bg-zinc-900/40 border-b border-slate-200 dark:border-white/10;
+  .erp-btn-outline {
+    @apply transition-all duration-200;
+    
+    &:hover:not(:disabled) {
+      @apply transform -translate-y-[1px] bg-gray-50 border-gray-300;
+    }
+    
+    &:active:not(:disabled) {
+      transform: scale(0.98);
+    }
   }
 
-  .module-toggle {
-    @apply flex items-center gap-2 text-left;
-
-    h3 {
-      @apply text-sm font-bold text-slate-900 dark:text-slate-100;
+  /* Summary Cards */
+  .summary-card {
+    @apply flex items-center gap-4 bg-white p-5 rounded-2xl border border-gray-100 shadow-sm transition-all duration-300;
+    
+    &:hover {
+      @apply shadow-md transform -translate-y-1 border-gray-200;
     }
 
-    .chevron {
-      @apply inline-block text-slate-500 transition-transform duration-200;
+    .summary-icon-wrap {
+      @apply w-12 h-12 rounded-xl flex items-center justify-center border shrink-0;
+    }
 
-      &.expanded {
-        transform: rotate(90deg);
+    .summary-info {
+      @apply flex flex-col min-w-0;
+      
+      .summary-value {
+        @apply text-2xl font-black text-gray-900 leading-tight truncate;
+      }
+
+      .summary-label {
+        @apply text-xs font-bold text-gray-500 uppercase tracking-widest truncate;
       }
     }
+  }
 
-    .module-count {
-      @apply text-[11px] font-medium text-slate-500 dark:text-slate-400;
+  /* Grid Expand/Collapse Animations */
+  .grid-container {
+    @apply overflow-hidden transition-[grid-template-rows,opacity] duration-300 ease-in-out;
+    display: grid;
+    
+    &.grid-expanded {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    &.grid-collapsed {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+
+    > div {
+      min-height: 0;
     }
   }
 
-  .module-select-all {
-    @apply inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer;
-
-    input {
-      @apply h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500;
+  /* Module Card Hover Focus */
+  .premium-module-card {
+    &.ring-emerald-500 {
+      @apply shadow-md z-10 relative;
     }
   }
 
-  .permission-grid {
-    @apply grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2 p-4;
-  }
+  /* Custom Checkbox Animations inside Permission Cards */
+  .permission-card {
+    /* The label handles border & background changes via conditional classes in HTML */
+    &::before {
+      content: '';
+      @apply absolute inset-0 rounded-xl ring-2 ring-emerald-500/0 transition-all duration-300 pointer-events-none;
+    }
 
-  .permission-item {
-    @apply flex items-start gap-3 p-3 rounded-lg border border-slate-200/80 dark:border-white/10
-      bg-white/70 dark:bg-zinc-950/20 cursor-pointer transition-colors
-      hover:border-violet-500/30 hover:bg-violet-500/5;
-
-    input {
-      @apply mt-0.5 h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500;
+    &:hover::before {
+      @apply ring-emerald-500/10;
     }
   }
 
-  .permission-content {
-    @apply flex flex-col gap-1 min-w-0;
-  }
-
-  .permission-name {
-    @apply text-sm font-semibold text-slate-900 dark:text-slate-100;
-  }
-
-  .permission-code {
-    @apply font-mono text-[11px] text-violet-600 dark:text-violet-400 truncate;
+  /* Inputs Custom Focus */
+  input[type="text"], select {
+    &:focus {
+      outline: none;
+    }
   }
 }

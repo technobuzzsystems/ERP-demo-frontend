@@ -1,6 +1,12 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import {
+  LucideCheck, LucideSave, LucideRotateCcw,
+  LucideSearch, LucideChevronDown, LucideUsers, LucideTruck,
+  LucideClipboardList, LucideSettings, LucideShoppingCart, LucideFileText, LucideBox
+} from '@lucide/angular';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { forkJoin } from 'rxjs';
 
@@ -9,28 +15,29 @@ import { PermissionModuleGroup } from '../../models/role-permission.interface';
 import { Permission } from '../../../permissions/models/permission.interface';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { AuthService } from '../../../../core/services/auth.service';
-import { BreadcrumbComponent } from '../../../../shared/components/breadcrumb/breadcrumb.component';
-import { PageBackNavComponent } from '../../../../shared/components/page-back-nav/page-back-nav.component';
+import { PageTitleService } from '../../../../core/services/page-title.service';
 
 @Component({
   selector: 'app-role-permissions',
   standalone: true,
   imports: [
     CommonModule,
-    RouterLink,
+    FormsModule,
     MatProgressSpinnerModule,
-    BreadcrumbComponent,
-    PageBackNavComponent,
+    LucideCheck, LucideSave, LucideRotateCcw,
+    LucideSearch, LucideChevronDown, LucideUsers, LucideTruck,
+    LucideClipboardList, LucideSettings, LucideShoppingCart, LucideFileText, LucideBox
   ],
   templateUrl: './role-permissions.component.html',
   styleUrl: './role-permissions.component.scss',
 })
-export class RolePermissionsComponent implements OnInit {
+export class RolePermissionsComponent implements OnInit, OnDestroy {
   private readonly rolePermissionService = inject(RolePermissionService);
   private readonly notification = inject(NotificationService);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly pageTitleService = inject(PageTitleService);
 
   readonly loading = signal(true);
   readonly saving = signal(false);
@@ -42,6 +49,61 @@ export class RolePermissionsComponent implements OnInit {
   readonly selectedIds = signal<Set<number>>(new Set());
   readonly savedIds = signal<Set<number>>(new Set());
   readonly expandedModules = signal<Set<string>>(new Set());
+
+  readonly searchQuery = signal('');
+  readonly selectedModuleFilter = signal('All');
+  readonly selectedTypeFilter = signal('All');
+  readonly showSelectedOnly = signal(false);
+
+  readonly availableModules = computed(() => {
+    return ['All', ...this.moduleGroups().map(g => g.module)];
+  });
+
+  readonly filteredModuleGroups = computed(() => {
+    const query = this.searchQuery().toLowerCase();
+    const moduleFilter = this.selectedModuleFilter();
+    const typeFilter = this.selectedTypeFilter();
+    const selectedOnly = this.showSelectedOnly();
+    
+    return this.moduleGroups().map(group => {
+      if (moduleFilter !== 'All' && group.module !== moduleFilter) return null;
+      
+      const filteredPermissions = group.permissions.filter(p => {
+        if (selectedOnly && !this.selectedIds().has(p.id)) return false;
+        
+        if (typeFilter !== 'All') {
+          const typeMatch = p.name.toLowerCase().includes(typeFilter.toLowerCase()) || 
+                            p.permission_code.toLowerCase().includes(typeFilter.toLowerCase());
+          if (!typeMatch) return false;
+        }
+
+        if (query) {
+          return p.name.toLowerCase().includes(query) || p.permission_code.toLowerCase().includes(query);
+        }
+        
+        return true;
+      });
+
+      if (filteredPermissions.length === 0) return null;
+
+      const selectedInModule = group.permissions.filter(p => this.selectedIds().has(p.id)).length;
+      const modulePercent = group.permissions.length ? (selectedInModule / group.permissions.length * 100) : 0;
+
+      return {
+        ...group,
+        permissions: filteredPermissions,
+        selectedCount: selectedInModule,
+        modulePercent: modulePercent
+      };
+    }).filter(Boolean) as (PermissionModuleGroup & { selectedCount: number, modulePercent: number })[];
+  });
+
+  readonly totalModules = computed(() => this.moduleGroups().length);
+  readonly completionPercentage = computed(() => {
+    const total = this.totalCount();
+    if (total === 0) return 0;
+    return Math.round((this.selectedCount() / total) * 100);
+  });
 
   readonly selectedCount = computed(() => this.selectedIds().size);
   readonly totalCount = computed(() => this.allPermissionIds().length);
@@ -66,6 +128,10 @@ export class RolePermissionsComponent implements OnInit {
 
     this.roleId.set(id);
     this.loadData(id);
+  }
+
+  ngOnDestroy(): void {
+    this.pageTitleService.setTitle(null);
   }
 
   hasUnsavedChanges(): boolean {
@@ -188,9 +254,14 @@ export class RolePermissionsComponent implements OnInit {
 
         this.roleName.set(assigned.role_name);
         this.roleCode.set(assigned.role_code);
+        this.pageTitleService.setTitle(`Manage Permissions — ${assigned.role_name}`);
         this.moduleGroups.set(groups);
         this.allPermissionIds.set(allIds);
-        this.expandedModules.set(new Set(groups.map(group => group.module)));
+        
+        // Expand only the first module by default
+        if (groups.length > 0) {
+          this.expandedModules.set(new Set([groups[0].module]));
+        }
 
         const saved = new Set(assigned.permission_ids);
         this.savedIds.set(saved);

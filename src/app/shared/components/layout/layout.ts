@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
+import { PageTitleService } from '../../../core/services/page-title.service';
 
 import { PRODUCTION_STAGES } from '../../../features/production/constants/production-stages.config';
 import { CUTTING_PRODUCTION_MENU } from '../../../features/cutting-workflow/constants/cutting-workflow.config';
@@ -294,6 +295,7 @@ export class SidebarIconComponent {
 export class LayoutComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   readonly theme = inject(ThemeService);
+  private readonly pageTitleService = inject(PageTitleService);
   private readonly router = inject(Router);
   private routerSub?: Subscription;
 
@@ -316,6 +318,11 @@ export class LayoutComponent implements OnInit, OnDestroy {
   }
 
   getPageTitle(): string {
+    const customTitle = this.pageTitleService.title();
+    if (customTitle) {
+      return customTitle;
+    }
+
     const url = this.router.url;
     for (const section of this.menuSections()) {
       for (const item of section.items) {
