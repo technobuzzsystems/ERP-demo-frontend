@@ -39,30 +39,53 @@ interface InquiryListResponse {
   imports: [CommonModule, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6">
+    <div class="space-y-4 max-w-[1600px] mx-auto">
       
-      <!-- Top Title -->
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <!-- Top Title & Stats Row -->
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-2">
         <div>
-          <h2 class="text-xl font-bold">Inquiry & Drawing Management</h2>
-          <p class="text-xs text-gray-500">Receive inquiries, upload DWG/DXF drawings, and auto-generate profit estimations.</p>
+          <h2 class="text-xl font-bold text-gray-900">Inquiry & Drawing Management</h2>
+          <p class="text-xs text-gray-500 mt-1">Manage customer inquiries, drawings, revisions and cost estimations.</p>
         </div>
         <button (click)="showCreateInquiryModal.set(true)" 
-                class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg flex items-center gap-2">
-          <span>📩</span> New Inquiry
+                class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold text-[11px] text-white shadow-sm transition-all self-start">
+          + New Inquiry
         </button>
       </div>
 
-      <!-- Filters -->
-      <div class="flex flex-col sm:flex-row gap-3">
-        <input type="text"
-               [(ngModel)]="searchQuery"
-               (ngModelChange)="onSearchChange($event)"
-               placeholder="Search by company, customer, or notes..."
-               class="flex-1 px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-emerald-500/50" />
+      <!-- Stat Cards -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="p-3 bg-white border border-gray-200 rounded-lg flex flex-col">
+          <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wide">TOTAL</span>
+          <span class="text-lg font-bold text-gray-900 leading-tight">{{ total() | number:'2.0-0' }}</span>
+        </div>
+        <div class="p-3 bg-white border border-gray-200 rounded-lg flex flex-col">
+          <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wide">RECEIVED</span>
+          <span class="text-lg font-bold text-blue-600 leading-tight">{{ receivedCount | number:'2.0-0' }}</span>
+        </div>
+        <div class="p-3 bg-white border border-gray-200 rounded-lg flex flex-col">
+          <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wide">APPROVED</span>
+          <span class="text-lg font-bold text-emerald-600 leading-tight">{{ approvedCount | number:'2.0-0' }}</span>
+        </div>
+        <div class="p-3 bg-white border border-gray-200 rounded-lg flex flex-col">
+          <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wide">DRAWINGS</span>
+          <span class="text-lg font-bold text-gray-900 leading-tight">{{ drawingsCount | number:'2.0-0' }}</span>
+        </div>
+      </div>
+
+      <!-- Search & Filter Toolbar -->
+      <div class="flex flex-col sm:flex-row gap-2 h-auto sm:h-[40px]">
+        <div class="relative flex-1 h-[40px]">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔍</span>
+          <input type="text"
+                 [(ngModel)]="searchQuery"
+                 (ngModelChange)="onSearchChange($event)"
+                 placeholder="Search company, customer, inquiry no..."
+                 class="w-full h-full pl-9 pr-3 rounded-lg bg-white border border-gray-200 text-xs outline-none focus:border-emerald-500 transition-colors" />
+        </div>
         <select [(ngModel)]="statusFilter"
                 (ngModelChange)="onFilterChange()"
-                class="px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none">
+                class="w-full sm:w-40 h-[40px] px-3 rounded-lg bg-white border border-gray-200 text-xs outline-none focus:border-emerald-500 transition-colors">
           <option value="">All Statuses</option>
           <option value="Received">Received</option>
           <option value="Estimated">Estimated</option>
@@ -72,162 +95,202 @@ interface InquiryListResponse {
         </select>
       </div>
 
-      <!-- Main Columns -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Main Layout -->
+      <div class="flex flex-col xl:flex-row gap-5 items-start">
         
-        <!-- Left: Inquiries & Drawings List (ColSpan 2) -->
-        <div class="lg:col-span-2 space-y-4">
-          <div *ngFor="let inq of inquiries(); trackBy: trackInquiry" class="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 space-y-4">
+        <!-- Left: Inquiries List (Takes 70-75% on large screens) -->
+        <div class="flex-1 w-full space-y-3">
+          <div *ngFor="let inq of inquiries(); trackBy: trackInquiry" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm flex flex-col text-xs">
             
-            <!-- Inquiry Header -->
-            <div class="flex justify-between items-start border-b border-gray-200 dark:border-gray-200 pb-3">
+            <!-- Inquiry Header Row -->
+            <div class="flex justify-between items-start">
               <div>
-                <div class="flex items-center gap-2 mb-1">
-                  <span class="text-[10px] font-mono text-emerald-400">{{ inq.inquiry_code }}</span>
-                  <span class="text-[10px] text-gray-500">#{{ inq.id }}</span>
+                <div class="flex items-center gap-3 mb-1">
+                  <span class="font-bold text-emerald-600 text-sm">{{ inq.inquiry_code }}</span>
+                  <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded bg-gray-50 border border-gray-200 text-gray-700"
+                        [ngClass]="{
+                          'bg-emerald-50 text-emerald-600 border-emerald-100': inq.status === 'Approved',
+                          'bg-amber-50 text-amber-600 border-amber-100': inq.status === 'Estimated' || inq.status === 'Quoted',
+                          'bg-blue-50 text-blue-600 border-blue-100': inq.status === 'Received',
+                          'bg-rose-50 text-rose-600 border-rose-100': inq.status === 'Rejected'
+                        }">
+                    {{ inq.status }}
+                  </span>
                 </div>
-                <h4 class="font-bold text-sm text-gray-900">{{ inq.customer?.company_name || 'Walk-In Customer' }}</h4>
-                <p class="text-[10px] text-gray-500">Source: {{ inq.source }} | Registered: {{ inq.created_at | date:'medium' }}</p>
+                <div class="font-semibold text-gray-900 text-sm mt-1">{{ inq.customer?.company_name || 'Walk-In Customer' }}</div>
+                <div class="text-gray-500 text-[11px] mt-0.5">{{ inq.source }} • {{ inq.created_at | date:'dd MMM yyyy, h:mm a' }}</div>
               </div>
-              <span class="px-2 py-1 text-[9px] font-bold rounded-lg border"
-                    [ngClass]="{
-                      'bg-emerald-500/10 text-emerald-500 border-emerald-500/20': inq.status === 'Approved',
-                      'bg-amber-500/10 text-amber-400 border-amber-500/20': inq.status === 'Estimated' || inq.status === 'Quoted',
-                      'bg-blue-500/10 text-blue-400 border-blue-500/20': inq.status === 'Received'
-                    }">
-                {{ inq.status }}
-              </span>
             </div>
 
-            <!-- Notes -->
-            <p *ngIf="inq.notes" class="text-xs text-gray-900 italic">{{ inq.notes }}</p>
+            <!-- Notes Section -->
+            <div class="mt-3">
+              <p *ngIf="inq.notes" class="text-gray-700 font-medium bg-amber-50/50 p-2 rounded border border-amber-100/50">📝 {{ inq.notes }}</p>
+            </div>
 
-            <!-- Associated Drawings List -->
-            <div class="space-y-2.5">
-              <h5 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Drawings & Versions</h5>
-              <div class="space-y-2">
-                <div *ngFor="let draw of inq.drawings; trackBy: trackDrawing" class="p-3 bg-white/40 rounded-xl border border-gray-200 flex items-center justify-between text-xs">
-                  <div class="flex items-center gap-3">
-                    <span class="text-lg">📐</span>
+            <!-- Drawings Section -->
+            <div class="mt-4 pt-3 border-t border-gray-100">
+              <div class="flex justify-between items-center mb-2">
+                <span class="font-bold text-gray-500 text-[10px] uppercase tracking-wider">Drawings & Versions ({{ inq.drawings?.length || 0 }})</span>
+              </div>
+              
+              <div class="space-y-1.5">
+                <!-- Drawing Rows -->
+                <div *ngFor="let draw of inq.drawings; trackBy: trackDrawing" 
+                     class="p-2 bg-gray-50 rounded-lg border flex items-center justify-between transition-colors"
+                     [class.border-emerald-500]="activeEstimatorDrawingId() === draw.id"
+                     [class.bg-emerald-50]="activeEstimatorDrawingId() === draw.id"
+                     [class.border-gray-200]="activeEstimatorDrawingId() !== draw.id">
+                  
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm">
+                      <ng-container [ngSwitch]="draw.file_type.toUpperCase()">
+                        <span *ngSwitchCase="'DXF'">📐</span>
+                        <span *ngSwitchCase="'DWG'">✏️</span>
+                        <span *ngSwitchCase="'PDF'">📄</span>
+                        <span *ngSwitchDefault>📁</span>
+                      </ng-container>
+                    </span>
                     <div>
-                      <p class="font-semibold text-gray-900">{{ draw.drawing_code || ('#' + draw.id) }} — {{ draw.filename }}</p>
-                      <p class="text-[10px] text-gray-500">Format: {{ draw.file_type }} | Version: v{{ draw.version }}</p>
+                      <div class="font-bold text-gray-900 text-[11px] flex items-center gap-2">
+                        {{ draw.drawing_code }} — {{ draw.filename }}
+                      </div>
+                      <div class="text-[10px] text-gray-500 mt-0.5">
+                        {{ draw.file_type | uppercase }} • Version v{{ draw.version }}
+                      </div>
                     </div>
                   </div>
+                  
                   <div class="flex items-center gap-2">
-                    <span *ngIf="draw.is_approved" class="px-2 py-0.5 text-[8px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 rounded">
+                    <span *ngIf="draw.is_approved" class="text-emerald-600 font-bold text-[10px] flex items-center gap-1">
                       ✓ Approved
                     </span>
                     <button *ngIf="!draw.is_approved" 
                             (click)="approveDrawing(draw.id)" 
-                            class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-[10px] font-bold text-white transition-all">
+                            class="px-2 py-1 rounded bg-white border border-gray-200 hover:border-emerald-500 hover:text-emerald-600 font-semibold text-[10px] transition-all">
                       Approve
                     </button>
                     <button (click)="openEstimator(inq.id, draw.id)" 
-                            class="px-2.5 py-1 rounded border border-gray-200 hover:bg-gray-100 text-[10px] font-semibold text-gray-900">
+                            class="px-2 py-1 rounded bg-white border font-bold text-[10px] transition-all"
+                            [ngClass]="activeEstimatorDrawingId() === draw.id ? 'border-emerald-500 text-emerald-600 shadow-sm' : 'border-gray-200 text-gray-700 hover:bg-gray-100'">
                       Estimate Cost
                     </button>
                   </div>
                 </div>
-                <!-- Upload drawing button for this inquiry -->
-                <button (click)="triggerUpload(inq.id)" 
-                        class="w-full py-2.5 border border-dashed border-gray-200 hover:border-emerald-500/50 hover:bg-emerald-500/5 rounded-xl text-xs font-semibold text-gray-500 hover:text-emerald-400 transition-all flex items-center justify-center gap-2">
-                  <span>📤</span> Upload drawing (DXF/DWG/PDF)
-                </button>
+
+                <!-- Empty State -->
+                <div *ngIf="!inq.drawings?.length" class="text-[11px] text-gray-400 py-2 flex items-center justify-between">
+                  <span>No drawings uploaded yet.</span>
+                  <button (click)="triggerUpload(inq.id)" class="font-semibold text-emerald-600 hover:text-emerald-500">+ Upload Drawing</button>
+                </div>
+                
+                <!-- Compact Add version button if drawings exist -->
+                <div *ngIf="inq.drawings?.length" class="pt-1">
+                  <button (click)="triggerUpload(inq.id)" class="text-[10px] font-bold text-gray-500 hover:text-emerald-600 transition-colors">
+                    + Upload New Version / Drawing
+                  </button>
+                </div>
               </div>
             </div>
-
           </div>
-          <p *ngIf="!loading() && !inquiries().length" class="text-gray-500 text-center py-6">No inquiries found.</p>
-          <p *ngIf="loading()" class="text-gray-500 text-center py-6">Loading inquiries...</p>
+          
+          <div *ngIf="!loading() && !inquiries().length" class="text-gray-400 text-center py-10 text-xs">No inquiries found.</div>
+          <div *ngIf="loading()" class="text-gray-400 text-center py-10 text-xs">Loading inquiries...</div>
 
           <!-- Pagination -->
-          <div *ngIf="total() > 0" class="flex items-center justify-between pt-2 text-xs text-gray-500">
+          <div *ngIf="total() > 0" class="flex items-center justify-between py-2 text-[11px] text-gray-500 border-t border-gray-200 mt-4">
             <span>Showing {{ inquiries().length }} of {{ total() }} inquiries</span>
             <div class="flex items-center gap-2">
-              <button type="button"
-                      [disabled]="page() <= 1 || loading()"
-                      (click)="goToPage(page() - 1)"
-                      class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">
-                Previous
-              </button>
+              <button [disabled]="page() <= 1 || loading()" (click)="goToPage(page() - 1)" class="hover:text-gray-900 disabled:opacity-50 font-medium">Previous</button>
               <span>Page {{ page() }} / {{ totalPages() }}</span>
-              <button type="button"
-                      [disabled]="page() >= totalPages() || loading()"
-                      (click)="goToPage(page() + 1)"
-                      class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">
-                Next
-              </button>
+              <button [disabled]="page() >= totalPages() || loading()" (click)="goToPage(page() + 1)" class="hover:text-gray-900 disabled:opacity-50 font-medium">Next</button>
             </div>
           </div>
         </div>
 
-        <!-- Right: Estimation Calculator Panel -->
-        <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm space-y-4 self-start">
-          <h3 class="font-bold text-base border-b border-gray-200 pb-3 flex items-center gap-2">
-            <span>🧮</span> Profit & Cost Estimator
-          </h3>
-
-          <div *ngIf="!activeEstimatorInquiryId()" class="text-xs text-gray-500 text-center py-8">
-            Click "Estimate Cost" on any drawing to load parameters.
-          </div>
-
-          <form *ngIf="activeEstimatorInquiryId()" (ngSubmit)="calculateCost()" class="space-y-4 text-xs">
-            <div>
-              <label class="block text-gray-500 mb-1">Plate Weight (kg)</label>
-              <input type="number" step="0.1" [(ngModel)]="estWeight" name="estWeight" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
-            </div>
-            <div>
-              <label class="block text-gray-500 mb-1">Material Rate (₹/kg)</label>
-              <input type="number" [(ngModel)]="estMaterialRate" name="estMaterialRate" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
-            </div>
-            <div>
-              <label class="block text-gray-500 mb-1">Cut Length (meters)</label>
-              <input type="number" step="0.01" [(ngModel)]="estCutLength" name="estCutLength" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
-            </div>
-            <div>
-              <label class="block text-gray-500 mb-1">Cutting Rate (₹/m)</label>
-              <input type="number" [(ngModel)]="estCuttingRate" name="estCuttingRate" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
-            </div>
-            <div>
-              <label class="block text-gray-500 mb-1">Bending Stroke Count</label>
-              <input type="number" [(ngModel)]="estBends" name="estBends" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
-            </div>
-            <div>
-              <label class="block text-gray-500 mb-1">Bending Rate (₹/stroke)</label>
-              <input type="number" [(ngModel)]="estBendingRate" name="estBendingRate" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
-            </div>
-            <div>
-              <label class="block text-gray-500 mb-1">Labour & Machine Time (Hrs)</label>
-              <input type="number" step="0.1" [(ngModel)]="estHours" name="estHours" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
-            </div>
-            <div>
-              <label class="block text-gray-500 mb-1">Profit Margin (%)</label>
-              <input type="number" [(ngModel)]="estMargin" name="estMargin" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
+        <!-- Right: Contextual Cost Estimator Panel (Sticky on large screens) -->
+        <div class="w-full xl:w-[350px] shrink-0 sticky top-24">
+          <div class="rounded-xl bg-white border border-gray-200 shadow-sm text-xs overflow-hidden flex flex-col">
+            
+            <div class="px-4 py-3 bg-gray-50/80 border-b border-gray-200">
+              <h3 class="font-bold text-gray-900 uppercase tracking-wide text-[10px]">Cost Estimator</h3>
             </div>
 
-            <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 font-bold rounded-xl text-white shadow-md transition-all">
-              Calculate Cost Sheet
-            </button>
-          </form>
+            <!-- Empty State -->
+            <div *ngIf="!activeEstimatorInquiryId()" class="p-6 text-center">
+              <div class="w-12 h-12 bg-gray-50 border border-gray-200 rounded-full flex items-center justify-center mx-auto mb-3 text-gray-400 text-xl">🧮</div>
+              <p class="text-gray-500 leading-relaxed text-[11px]">Select a drawing and click<br>"Estimate Cost" to calculate<br>production costs.</p>
+            </div>
 
-          <!-- Estimation Results sheet -->
-          <div *ngIf="calculations()" class="p-4 rounded-xl bg-gray-50 border border-emerald-500/20 text-xs space-y-2">
-            <h4 class="font-bold text-gray-900 border-b border-gray-200 pb-1.5 flex justify-between">
-              <span>📋 Estimated Sheet Cost</span>
-              <span class="text-[10px] text-emerald-400">Margin Applied</span>
-            </h4>
-            <div class="space-y-1 text-gray-500">
-              <div class="flex justify-between"><span>Material Cost:</span><span class="font-semibold text-gray-900">₹{{ calculations()?.material_cost }}</span></div>
-              <div class="flex justify-between"><span>Cutting Cost:</span><span class="font-semibold text-gray-900">₹{{ calculations()?.cutting_cost }}</span></div>
-              <div class="flex justify-between"><span>Bending Press Cost:</span><span class="font-semibold text-gray-900">₹{{ calculations()?.bending_cost }}</span></div>
-              <div class="flex justify-between"><span>Machining & Gas Cost:</span><span class="font-semibold text-gray-900">₹{{ calculations()?.machine_cost }}</span></div>
-              <div class="flex justify-between"><span>Overhead Costs:</span><span class="font-semibold text-gray-900">₹{{ calculations()?.overhead_cost }}</span></div>
-              <div class="border-t border-gray-200 my-2 pt-2 flex justify-between text-sm font-bold text-gray-900">
-                <span>Total Cost:</span><span>₹{{ calculations()?.total_estimated_cost?.toFixed(2) }}</span>
+            <!-- Form State -->
+            <div *ngIf="activeEstimatorInquiryId()" class="p-4 flex-1 overflow-y-auto custom-scrollbar">
+              <div class="mb-4 pb-3 border-b border-dashed border-gray-200">
+                <div class="font-bold text-emerald-600">{{ activeEstimatorDrawing()?.drawing_code }}</div>
+                <div class="text-gray-500 text-[10px] mt-0.5 truncate">{{ activeEstimatorDrawing()?.filename }}</div>
               </div>
-              <div class="flex justify-between text-base font-extrabold text-emerald-400 pt-1 border-t border-dashed border-gray-200 ">
-                <span>Quoted Price:</span><span>₹{{ calculations()?.quoted_price?.toFixed(2) }}</span>
+              
+              <form (ngSubmit)="calculateCost()" class="space-y-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-gray-500 mb-1 text-[10px] font-bold">Plate Wt (kg)</label>
+                    <input type="number" step="0.1" [(ngModel)]="estWeight" name="estWeight" required class="w-full p-2 rounded bg-white border border-gray-200 outline-none focus:border-emerald-500">
+                  </div>
+                  <div>
+                    <label class="block text-gray-500 mb-1 text-[10px] font-bold">Mat Rate (₹/kg)</label>
+                    <input type="number" [(ngModel)]="estMaterialRate" name="estMaterialRate" required class="w-full p-2 rounded bg-white border border-gray-200 outline-none focus:border-emerald-500">
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-gray-500 mb-1 text-[10px] font-bold">Cut Len (m)</label>
+                    <input type="number" step="0.01" [(ngModel)]="estCutLength" name="estCutLength" required class="w-full p-2 rounded bg-white border border-gray-200 outline-none focus:border-emerald-500">
+                  </div>
+                  <div>
+                    <label class="block text-gray-500 mb-1 text-[10px] font-bold">Cut Rate (₹/m)</label>
+                    <input type="number" [(ngModel)]="estCuttingRate" name="estCuttingRate" required class="w-full p-2 rounded bg-white border border-gray-200 outline-none focus:border-emerald-500">
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-gray-500 mb-1 text-[10px] font-bold">Bend Strokes</label>
+                    <input type="number" [(ngModel)]="estBends" name="estBends" required class="w-full p-2 rounded bg-white border border-gray-200 outline-none focus:border-emerald-500">
+                  </div>
+                  <div>
+                    <label class="block text-gray-500 mb-1 text-[10px] font-bold">Bend Rate (₹)</label>
+                    <input type="number" [(ngModel)]="estBendingRate" name="estBendingRate" required class="w-full p-2 rounded bg-white border border-gray-200 outline-none focus:border-emerald-500">
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-gray-500 mb-1 text-[10px] font-bold">Labour (Hrs)</label>
+                    <input type="number" step="0.1" [(ngModel)]="estHours" name="estHours" required class="w-full p-2 rounded bg-white border border-gray-200 outline-none focus:border-emerald-500">
+                  </div>
+                  <div>
+                    <label class="block text-gray-500 mb-1 text-[10px] font-bold">Margin (%)</label>
+                    <input type="number" [(ngModel)]="estMargin" name="estMargin" required class="w-full p-2 rounded bg-white border border-gray-200 outline-none focus:border-emerald-500">
+                  </div>
+                </div>
+
+                <button type="submit" class="w-full py-2.5 mt-2 bg-gray-900 hover:bg-gray-800 font-bold rounded-lg text-white transition-all text-[11px]">
+                  Calculate Sheet Cost
+                </button>
+              </form>
+
+              <!-- Estimation Results sheet -->
+              <div *ngIf="calculations()" class="mt-4 p-3 rounded-lg bg-emerald-50 border border-emerald-100/50 space-y-1.5 text-[11px]">
+                <div class="flex justify-between text-gray-600"><span>Material:</span><span class="font-bold text-gray-900">₹{{ calculations()?.material_cost }}</span></div>
+                <div class="flex justify-between text-gray-600"><span>Cutting:</span><span class="font-bold text-gray-900">₹{{ calculations()?.cutting_cost }}</span></div>
+                <div class="flex justify-between text-gray-600"><span>Bending:</span><span class="font-bold text-gray-900">₹{{ calculations()?.bending_cost }}</span></div>
+                <div class="flex justify-between text-gray-600"><span>Machining:</span><span class="font-bold text-gray-900">₹{{ calculations()?.machine_cost }}</span></div>
+                <div class="flex justify-between text-gray-600"><span>Overhead:</span><span class="font-bold text-gray-900">₹{{ calculations()?.overhead_cost }}</span></div>
+                <div class="border-t border-emerald-200/50 my-1 pt-1 flex justify-between font-bold text-gray-900">
+                  <span>Total Cost:</span><span>₹{{ calculations()?.total_estimated_cost?.toFixed(2) }}</span>
+                </div>
+                <div class="flex justify-between font-black text-emerald-700 pt-1 border-t border-dashed border-emerald-200/50 text-xs">
+                  <span>Quoted Price:</span><span>₹{{ calculations()?.quoted_price?.toFixed(2) }}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -344,6 +407,18 @@ export class InquiriesComponent implements OnInit, OnDestroy {
   estBendingRate = 15;
   estHours = 1.5;
   estMargin = 20;
+
+  get receivedCount() {
+    return this.inquiries().filter(i => i.status === 'Received').length;
+  }
+  
+  get approvedCount() {
+    return this.inquiries().filter(i => i.status === 'Approved').length;
+  }
+  
+  get drawingsCount() {
+    return this.inquiries().reduce((acc, inq) => acc + (inq.drawings?.length || 0), 0);
+  }
 
   ngOnInit() {
     const fetchInquiries = () => {
@@ -544,6 +619,12 @@ export class InquiriesComponent implements OnInit, OnDestroy {
       },
       error: () => this.notification.error('Failed to approve drawing.')
     });
+  }
+
+  activeEstimatorDrawing() {
+    if (!this.activeEstimatorInquiryId() || !this.activeEstimatorDrawingId()) return null;
+    const inq = this.inquiries().find(i => i.id === this.activeEstimatorInquiryId());
+    return inq?.drawings?.find(d => d.id === this.activeEstimatorDrawingId()) || null;
   }
 
   openEstimator(inquiryId: number, drawingId: number) {

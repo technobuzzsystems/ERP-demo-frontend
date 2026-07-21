@@ -32,6 +32,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/customers/customers').then(m => m.CustomersComponent)
       },
       {
+        path: 'customers/:id',
+        canActivate: [permissionGuard('customers.view')],
+        loadComponent: () => import('./pages/customers/customer-detail').then(m => m.CustomerDetailComponent)
+      },
+      {
         path: 'inquiries',
         canActivate: [permissionGuard('inquiries.view')],
         loadComponent: () => import('./pages/inquiries/inquiries').then(m => m.InquiriesComponent)

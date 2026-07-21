@@ -236,7 +236,7 @@ export class SidebarIconComponent {
       <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden p-4 md:p-8 md:pl-[320px]">
         
         <!-- Premium Header -->
-        <header class="w-full flex items-center justify-between mb-8 bg-white/80 backdrop-blur-xl py-4 px-6 rounded-3xl shadow-[0_4px_24px_rgb(0,0,0,0.02)] border border-white/50 relative z-20">
+        <header *ngIf="!isJobCardDetailView()" class="w-full flex items-center justify-between mb-8 bg-white/80 backdrop-blur-xl py-4 px-6 rounded-3xl shadow-[0_4px_24px_rgb(0,0,0,0.02)] border border-white/50 relative z-20">
           
           <!-- Sidebar Toggle -->
           <button (click)="sidebarOpen.set(!sidebarOpen())" class="md:hidden p-2.5 rounded-xl bg-white shadow-sm border border-gray-200 hover:bg-gray-50 text-gray-500 transition-colors">
@@ -298,6 +298,10 @@ export class LayoutComponent implements OnInit, OnDestroy {
   private readonly pageTitleService = inject(PageTitleService);
   private readonly router = inject(Router);
   private routerSub?: Subscription;
+
+  isJobCardDetailView(): boolean {
+    return this.router.url.match(/\/job-cards\/\d+(?:\/edit)?$/) !== null;
+  }
 
   sidebarOpen = signal<boolean>(false);
   expandedGroups = signal<Set<string>>(new Set());
