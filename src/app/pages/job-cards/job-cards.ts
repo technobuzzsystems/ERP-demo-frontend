@@ -35,78 +35,78 @@ interface JobCardListResponse {
 
       <!-- Summary KPI Cards -->
       <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <div class="bg-white rounded-[18px] p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+        <div class="bg-white rounded-[18px] p-3 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
           <div class="absolute -right-4 -top-4 w-16 h-16 bg-blue-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
           <div class="flex justify-between items-start relative z-10">
             <div>
-              <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Total Jobs</p>
-              <h3 class="text-3xl font-black text-gray-900">{{ stats.total }}</h3>
+              <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Jobs</p>
+              <h3 class="text-xl font-semibold text-gray-900">{{ stats.total }}</h3>
             </div>
-            <span class="material-symbols-outlined text-blue-500 text-3xl">data_usage</span>
+            <span class="material-symbols-outlined text-blue-500 text-2xl">data_usage</span>
           </div>
         </div>
 
-        <div class="bg-white rounded-[18px] p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+        <div class="bg-white rounded-[18px] p-3 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
           <div class="absolute -right-4 -top-4 w-16 h-16 bg-amber-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
           <div class="flex justify-between items-start relative z-10">
             <div>
-              <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Running</p>
-              <h3 class="text-3xl font-black text-gray-900">{{ stats.running }}</h3>
+              <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Running</p>
+              <h3 class="text-xl font-semibold text-gray-900">{{ stats.running }}</h3>
             </div>
-            <span class="material-symbols-outlined text-amber-500 text-3xl">precision_manufacturing</span>
+            <span class="material-symbols-outlined text-amber-500 text-2xl">precision_manufacturing</span>
           </div>
         </div>
 
-        <div class="bg-white rounded-[18px] p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+        <div class="bg-white rounded-[18px] p-3 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
           <div class="absolute -right-4 -top-4 w-16 h-16 bg-emerald-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
           <div class="flex justify-between items-start relative z-10">
             <div>
-              <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Completed</p>
-              <h3 class="text-3xl font-black text-gray-900">{{ stats.completed }}</h3>
+              <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Completed</p>
+              <h3 class="text-xl font-semibold text-gray-900">{{ stats.completed }}</h3>
             </div>
-            <span class="material-symbols-outlined text-emerald-500 text-3xl">task_alt</span>
+            <span class="material-symbols-outlined text-emerald-500 text-2xl">task_alt</span>
           </div>
         </div>
 
-        <div class="bg-white rounded-[18px] p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+        <div class="bg-white rounded-[18px] p-3 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
           <div class="absolute -right-4 -top-4 w-16 h-16 bg-purple-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
           <div class="flex justify-between items-start relative z-10">
             <div>
-              <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Pending QC</p>
-              <h3 class="text-3xl font-black text-gray-900">{{ stats.pendingQc }}</h3>
+              <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Pending QC</p>
+              <h3 class="text-xl font-semibold text-gray-900">{{ stats.pendingQc }}</h3>
             </div>
-            <span class="material-symbols-outlined text-purple-500 text-3xl">fact_check</span>
+            <span class="material-symbols-outlined text-purple-500 text-2xl">fact_check</span>
           </div>
         </div>
 
-        <div class="bg-white rounded-[18px] p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+        <div class="bg-white rounded-[18px] p-3 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
           <div class="absolute -right-4 -top-4 w-16 h-16 bg-cyan-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
           <div class="flex justify-between items-start relative z-10">
             <div>
-              <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Dispatch Ready</p>
-              <h3 class="text-3xl font-black text-gray-900">{{ stats.dispatchReady }}</h3>
+              <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Dispatch Ready</p>
+              <h3 class="text-xl font-semibold text-gray-900">{{ stats.dispatchReady }}</h3>
             </div>
-            <span class="material-symbols-outlined text-cyan-500 text-3xl">local_shipping</span>
+            <span class="material-symbols-outlined text-cyan-500 text-2xl">local_shipping</span>
           </div>
         </div>
       </div>
 
       <!-- Premium Filter Toolbar -->
-      <div class="bg-white p-4 rounded-[18px] border border-gray-200 shadow-sm">
+      <div class="bg-white p-3 rounded-[18px] border border-gray-200 shadow-sm">
         <div class="flex flex-col xl:flex-row gap-4 items-center">
           <div class="w-full xl:w-1/3 relative group">
-            <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-emerald-500 transition-colors">search</span>
+            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px] group-focus-within:text-emerald-500 transition-colors">search</span>
             <input type="text"
                    [(ngModel)]="searchQuery"
                    (ngModelChange)="onSearchChange()"
                    placeholder="Search job number, customer, material..."
-                   class="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all text-sm font-semibold text-gray-900 placeholder-gray-400" />
+                   class="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all text-xs font-medium text-gray-900 placeholder-gray-400" />
           </div>
           
           <div class="w-full xl:w-2/3 grid grid-cols-2 md:grid-cols-5 gap-3">
             <div class="relative">
-              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[18px]">rule</span>
-              <select [(ngModel)]="filterStatus" class="w-full pl-9 pr-8 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-bold text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">rule</span>
+              <select [(ngModel)]="filterStatus" class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
                 <option value="">All Statuses</option>
                 <option value="Pending">Pending</option>
                 <option value="Cutting">Cutting</option>
@@ -119,23 +119,23 @@ interface JobCardListResponse {
               </select>
             </div>
             <div class="relative">
-              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[18px]">precision_manufacturing</span>
-              <select [(ngModel)]="filterMachine" class="w-full pl-9 pr-8 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-bold text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">precision_manufacturing</span>
+              <select [(ngModel)]="filterMachine" class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
                 <option value="">All Machines</option>
                 <option value="1">M/C No. 1</option>
                 <option value="2">M/C No. 2</option>
               </select>
             </div>
             <div class="relative">
-              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[18px]">engineering</span>
-              <select [(ngModel)]="filterOperator" class="w-full pl-9 pr-8 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-bold text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">engineering</span>
+              <select [(ngModel)]="filterOperator" class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
                 <option value="">All Operators</option>
                 <option *ngFor="let op of machineOperators()" [value]="op.id">{{ op.full_name }}</option>
               </select>
             </div>
             <div class="relative">
-              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[18px]">layers</span>
-              <select [(ngModel)]="filterMaterial" class="w-full pl-9 pr-8 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-bold text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">layers</span>
+              <select [(ngModel)]="filterMaterial" class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
                 <option value="">All Materials</option>
                 <option value="MS">Mild Steel (MS)</option>
                 <option value="SS">Stainless Steel (SS)</option>
@@ -143,8 +143,8 @@ interface JobCardListResponse {
               </select>
             </div>
             <div class="relative">
-              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[18px]">sort</span>
-              <select [(ngModel)]="filterSort" class="w-full pl-9 pr-8 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-bold text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">sort</span>
+              <select [(ngModel)]="filterSort" class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
                 <option value="latest">Latest First</option>
                 <option value="oldest">Oldest First</option>
               </select>
@@ -158,51 +158,45 @@ interface JobCardListResponse {
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-gray-50/50 border-b border-gray-200 text-[11px] font-black text-gray-800 uppercase tracking-widest">
-                <th class="py-4 px-6 whitespace-nowrap">Job Reference</th>
-                <th class="py-4 px-6 whitespace-nowrap">Customer</th>
-                <th class="py-4 px-6 whitespace-nowrap">Material / Thickness</th>
-                <th class="py-4 px-6 whitespace-nowrap">Machine & Operator</th>
-                <th class="py-4 px-6 whitespace-nowrap">Status</th>
-                <th class="py-4 px-6 text-right whitespace-nowrap">Actions</th>
+              <tr class="bg-gray-50/50 border-b border-gray-200 text-[11px] font-semibold text-gray-800 uppercase tracking-wider">
+                <th class="py-2 px-3 whitespace-nowrap">Job Reference</th>
+                <th class="py-2 px-3 whitespace-nowrap">Customer</th>
+                <th class="py-2 px-3 whitespace-nowrap">Material / Thickness</th>
+                <th class="py-2 px-3 whitespace-nowrap">Machine & Operator</th>
+                <th class="py-2 px-3 whitespace-nowrap">Status</th>
+                <th class="py-2 px-3 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-100 text-sm">
               <ng-container *ngFor="let card of filteredJobCards; trackBy: trackJobCard">
                 <!-- Main Row -->
                 <tr class="hover:bg-emerald-50/30 transition-colors group">
-                  <td class="py-4 px-6 align-middle">
-                    <div class="flex items-center gap-3">
-                      <button type="button" (click)="toggleExpand(card.id, $event)" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-gray-200 text-gray-400 transition-colors">
-                        <span class="material-symbols-outlined text-[18px] transition-transform duration-300" [class.rotate-180]="isExpanded(card.id)">expand_more</span>
-                      </button>
-                      <div>
-                        <a [routerLink]="['/job-cards', card.id]" class="text-lg font-black text-gray-900 group-hover:text-emerald-600 transition-colors tracking-tight no-underline">{{ card.job_number }}</a>
-                        <div class="text-[11px] font-bold font-mono text-gray-500 mt-0.5">Ref #{{ card.id }}</div>
-                      </div>
+                  <td class="py-2 px-3 align-middle">
+                    <div>
+                      <a [routerLink]="['/job-cards', card.id]" class="text-sm font-medium text-gray-900 hover:text-emerald-600 transition-colors tracking-tight no-underline">{{ card.job_number }}</a>
                     </div>
                   </td>
-                  <td class="py-4 px-6 align-middle">
+                  <td class="py-2 px-3 align-middle">
                     <div class="flex items-center gap-2">
-                      <span class="font-bold text-gray-900 truncate max-w-[200px]" [title]="card.customer?.company_name || card.customer?.name">
+                      <span class="font-medium text-gray-900 truncate max-w-[200px]" [title]="card.customer?.company_name || card.customer?.name">
                         {{ card.customer?.company_name || card.customer?.name }}
                       </span>
                     </div>
                   </td>
-                  <td class="py-4 px-6 align-middle">
+                  <td class="py-2 px-3 align-middle">
                     <div class="flex flex-col">
-                      <span class="font-bold text-gray-900">{{ card.material_name }}</span>
-                      <span class="text-xs font-semibold text-gray-500">{{ card.thickness_mm }}mm • {{ card.gas_type }}</span>
+                      <span class="font-medium text-gray-900">{{ card.material_name }}</span>
+                      <span class="text-[11px] text-gray-500">{{ card.thickness_mm }}mm • {{ card.gas_type }}</span>
                     </div>
                   </td>
-                  <td class="py-4 px-6 align-middle">
+                  <td class="py-2 px-3 align-middle">
                     <div class="flex flex-col">
-                      <span class="font-bold text-gray-900">M/C No. {{ card.machine_no || 'N/A' }}</span>
-                      <span class="text-xs font-semibold text-gray-500 truncate max-w-[150px]">{{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }}</span>
+                      <span class="font-medium text-gray-900">M/C No. {{ card.machine_no || 'N/A' }}</span>
+                      <span class="text-[11px] text-gray-500 truncate max-w-[150px]">{{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }}</span>
                     </div>
                   </td>
-                  <td class="py-4 px-6 align-middle">
-                    <span class="px-3 py-1 text-[10px] font-black uppercase rounded-full tracking-widest border whitespace-nowrap inline-block"
+                  <td class="py-2 px-3 align-middle">
+                    <span class="px-2 py-0.5 text-[10px] font-semibold uppercase rounded-full tracking-wider border whitespace-nowrap inline-block"
                           [ngClass]="{
                             'bg-orange-50 text-orange-600 border-orange-200': card.status === 'Pending',
                             'bg-blue-50 text-blue-600 border-blue-200': card.status === 'Cutting' || card.status === 'Bending',
@@ -214,62 +208,28 @@ interface JobCardListResponse {
                       {{ card.status }}
                     </span>
                   </td>
-                  <td class="py-4 px-6 align-middle text-right">
+                  <td class="py-2 px-3 align-middle text-right">
                     <div class="flex items-center justify-end gap-1">
                       <a *ngIf="canEditJobCard(card)" [routerLink]="['/job-cards', card.id, 'edit']" title="Edit Job"
-                         class="flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:bg-blue-50 hover:text-blue-600 transition-colors">
-                        <span class="material-symbols-outlined text-[18px]">edit</span>
+                         class="flex items-center justify-center w-7 h-7 rounded-lg text-gray-400 hover:bg-blue-50 hover:text-blue-600 transition-colors">
+                        <span class="material-symbols-outlined text-[16px]">edit</span>
                       </a>
                       <button type="button" (click)="printJobCard(card.id, $event)" title="Print Job Card"
-                              class="flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-900 transition-colors">
-                        <span class="material-symbols-outlined text-[18px]">print</span>
+                              class="flex items-center justify-center w-7 h-7 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-900 transition-colors">
+                        <span class="material-symbols-outlined text-[16px]">print</span>
                       </button>
                     </div>
                   </td>
                 </tr>
 
-                <!-- Expanded Details Row (Accordion) -->
-                <tr *ngIf="isExpanded(card.id)" class="bg-gray-50/50">
-                  <td colspan="6" class="px-6 py-5 border-t border-dashed border-gray-200">
-                    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-y-4 gap-x-6">
-                      
-                      <div class="flex flex-col gap-1">
-                        <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1">
-                          <span class="material-symbols-outlined text-[12px]">design_services</span> Drawing
-                        </span>
-                        <span class="font-bold text-gray-800 truncate" [title]="card.drawing?.filename">{{ card.drawing?.filename || 'N/A' }}</span>
-                      </div>
-                      
-                      <div class="flex flex-col gap-1">
-                        <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Programmer</span>
-                        <span class="font-bold text-gray-800 truncate">{{ card.programmer_name || 'N/A' }}</span>
-                      </div>
-                      
-                      <div class="flex flex-col gap-1">
-                        <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Auto / Mat</span>
-                        <span class="font-bold text-gray-800">{{ card.auto_card_drawing ? 'Yes' : 'No' }} / {{ card.with_material ? 'Yes' : 'No' }}</span>
-                      </div>
 
-                      <div class="flex flex-col gap-1">
-                        <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Bending</span>
-                        <span class="font-bold text-gray-800">{{ card.bending_required ? 'Yes' : 'No' }} <ng-container *ngIf="card.bending_required">({{ card.bendingOperatorUser?.full_name || card.bending_operator || 'N/A' }})</ng-container></span>
-                      </div>
-
-                      <div class="flex flex-col gap-1">
-                        <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Billing (Cust PO / Our Bill)</span>
-                        <span class="font-bold text-gray-800 truncate">{{ card.customer_po_no || 'N/A' }} / {{ card.our_bill_challan || 'N/A' }}</span>
-                      </div>
-                      
-                    </div>
-                  </td>
-                </tr>
               </ng-container>
 
               <!-- Empty state inside table body -->
               <tr *ngIf="!loading() && !filteredJobCards.length">
                 <td colspan="6" class="px-6 py-16 text-center">
                   <span class="material-symbols-outlined text-5xl text-gray-300 mb-3 block">search_off</span>
-                  <h3 class="text-lg font-black text-gray-900 tracking-tight">No Job Cards Found</h3>
+                  <h3 class="text-base font-semibold text-gray-900 tracking-tight">No Job Cards Found</h3>
                   <p class="text-sm font-medium text-gray-500 mt-1">Adjust your filters or search query.</p>
                 </td>
               </tr>
@@ -278,7 +238,7 @@ interface JobCardListResponse {
               <tr *ngIf="loading()">
                 <td colspan="6" class="px-6 py-16 text-center">
                   <span class="w-8 h-8 rounded-full border-4 border-gray-100 border-t-emerald-500 animate-spin mb-3 inline-block"></span>
-                  <span class="text-sm font-bold text-gray-500 uppercase tracking-widest block">Loading Job Cards...</span>
+                  <span class="text-sm font-medium text-gray-500 uppercase tracking-widest block">Loading Job Cards...</span>
                 </td>
               </tr>
             </tbody>

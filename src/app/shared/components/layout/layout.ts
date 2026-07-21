@@ -139,9 +139,9 @@ export class SidebarIconComponent {
         </div>
 
         <!-- Navigation Menu -->
-        <nav class="flex-1 min-h-0 px-4 py-6 overflow-y-auto overscroll-contain custom-scrollbar relative">
+        <nav class="flex-1 min-h-0 px-3 py-4 overflow-y-auto overscroll-contain custom-scrollbar relative">
           <ng-container *ngFor="let section of menuSections(); let lastSection = last">
-            <div class="mb-6" [class.mb-0]="lastSection">
+            <div class="mb-4" [class.mb-0]="lastSection">
               <h3 class="px-4 text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2">{{ section.title }}</h3>
               
               <div class="space-y-1">
@@ -152,14 +152,14 @@ export class SidebarIconComponent {
                             (click)="toggleGroup(item.label)"
                             [class.bg-emerald-50]="isGroupActive(item)"
                             [class.text-emerald-700]="isGroupActive(item)"
-                            class="relative w-full flex items-center justify-between gap-3 px-4 h-[52px] rounded-[14px] text-gray-600 hover:bg-emerald-50 hover:text-emerald-700 transition-all duration-150 font-medium text-[15px] group overflow-hidden shadow-sm"
+                            class="relative w-full flex items-center justify-between gap-3 px-3 h-[40px] rounded-xl text-gray-600 hover:bg-emerald-50 hover:text-emerald-700 transition-all duration-150 font-medium text-[13px] group overflow-hidden shadow-sm"
                             [class.shadow-none]="!isGroupActive(item)"
-                            [class.font-bold]="isGroupActive(item)">
+                            [class.font-semibold]="isGroupActive(item)">
                       <!-- Active Indicator -->
-                      <div *ngIf="isGroupActive(item)" class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-8 bg-emerald-500 rounded-r-full shadow-[0_0_12px_rgba(16,185,129,0.5)]"></div>
+                      <div *ngIf="isGroupActive(item)" class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-emerald-500 rounded-r-full shadow-[0_0_12px_rgba(16,185,129,0.5)]"></div>
                       
                       <span class="flex items-center gap-3.5 min-w-0 flex-1 relative z-10">
-                        <app-sidebar-icon [icon]="item.icon" [customClass]="isGroupActive(item) ? 'w-[22px] h-[22px] text-emerald-600 transition-colors' : 'w-[22px] h-[22px] text-gray-400 group-hover:text-emerald-600 transition-colors'"></app-sidebar-icon>
+                        <app-sidebar-icon [icon]="item.icon" [customClass]="isGroupActive(item) ? 'w-[18px] h-[18px] text-emerald-600 transition-colors' : 'w-[18px] h-[18px] text-gray-400 group-hover:text-emerald-600 transition-colors'"></app-sidebar-icon>
                         <span class="truncate whitespace-nowrap">{{ item.label }}</span>
                       </span>
                       <app-sidebar-icon icon="chevron-right" customClass="w-4 h-4 shrink-0 transition-transform duration-200 text-gray-400"
@@ -171,10 +171,10 @@ export class SidebarIconComponent {
                       <a *ngFor="let child of item.children"
                          [routerLink]="child.path"
                          (click)="closeMobileSidebar()"
-                         routerLinkActive="text-emerald-600 font-bold bg-emerald-50/50"
+                         routerLinkActive="text-emerald-600 font-semibold bg-emerald-50/50"
                          [routerLinkActiveOptions]="{ exact: child.exact ?? false }"
-                         class="flex items-center gap-3 px-4 py-2.5 rounded-xl text-gray-500 hover:bg-emerald-50 hover:text-emerald-700 transition-all duration-150 font-medium text-[14px] group">
-                        <app-sidebar-icon [icon]="child.icon" customClass="w-[18px] h-[18px] text-gray-400 group-hover:text-emerald-600 transition-colors"></app-sidebar-icon>
+                         class="flex items-center gap-3 px-3 py-2 rounded-xl text-gray-500 hover:bg-emerald-50 hover:text-emerald-700 transition-all duration-150 font-medium text-[13px] group">
+                        <app-sidebar-icon [icon]="child.icon" customClass="w-[16px] h-[16px] text-gray-400 group-hover:text-emerald-600 transition-colors"></app-sidebar-icon>
                         <span class="truncate">{{ child.label }}</span>
                       </a>
                     </div>
@@ -188,15 +188,15 @@ export class SidebarIconComponent {
                        #rla="routerLinkActive"
                        [class.bg-emerald-50]="rla.isActive"
                        [class.text-emerald-700]="rla.isActive"
-                       [class.font-bold]="rla.isActive"
+                       [class.font-semibold]="rla.isActive"
                        [class.shadow-sm]="rla.isActive"
                        [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-                       class="relative flex items-center gap-3.5 px-4 h-[52px] rounded-[14px] text-gray-600 hover:bg-emerald-50 hover:text-emerald-700 transition-all duration-150 font-medium text-[15px] group overflow-hidden">
+                       class="relative flex items-center gap-3 px-3 h-[40px] rounded-xl text-gray-600 hover:bg-emerald-50 hover:text-emerald-700 transition-all duration-150 font-medium text-[13px] group overflow-hidden">
                       
                       <!-- Active Indicator -->
-                      <div *ngIf="rla.isActive" class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-8 bg-emerald-500 rounded-r-full shadow-[0_0_12px_rgba(16,185,129,0.5)]"></div>
+                      <div *ngIf="rla.isActive" class="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-emerald-500 rounded-r-full shadow-[0_0_12px_rgba(16,185,129,0.5)]"></div>
                       
-                      <app-sidebar-icon [icon]="item.icon" [customClass]="rla.isActive ? 'w-[22px] h-[22px] text-emerald-600 relative z-10 transition-colors' : 'w-[22px] h-[22px] text-gray-400 group-hover:text-emerald-600 relative z-10 transition-colors'"></app-sidebar-icon>
+                      <app-sidebar-icon [icon]="item.icon" [customClass]="rla.isActive ? 'w-[18px] h-[18px] text-emerald-600 relative z-10 transition-colors' : 'w-[18px] h-[18px] text-gray-400 group-hover:text-emerald-600 relative z-10 transition-colors'"></app-sidebar-icon>
                       <span class="truncate whitespace-nowrap relative z-10">{{ item.label }}</span>
                     </a>
                   </ng-template>
