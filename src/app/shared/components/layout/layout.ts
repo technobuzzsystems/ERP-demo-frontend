@@ -249,10 +249,14 @@ export class SidebarIconComponent {
           
           <!-- Left side header -->
           <div class="hidden md:flex items-center gap-3 text-sm font-semibold text-gray-500">
-            @if (isDesignerUser()) {
+            @if (isDesignerUser() || isDashboardView()) {
               <div class="flex flex-col">
                 <h1 class="text-lg font-bold text-gray-900 capitalize">{{ getGreeting() }}, {{ auth.currentUser()?.username }}</h1>
-                <p class="text-xs text-gray-500 mt-0.5">Here's what needs your attention today.</p>
+                @if (isDesignerUser()) {
+                  <p class="text-xs text-gray-500 mt-0.5">Here's what needs your attention today.</p>
+                } @else {
+                  <p class="text-[11px] text-gray-500 mt-0.5 uppercase tracking-wider font-bold">{{ (auth.currentUser()?.role || '').replace('_', ' ') }} • Production Floor</p>
+                }
               </div>
             } @else {
               <span class="text-gray-900 text-base font-bold">{{ getPageTitle() }}</span>
@@ -356,12 +360,17 @@ export class LayoutComponent implements OnInit, OnDestroy {
     return this.router.url.startsWith('/profile');
   }
 
+  isDashboardView(): boolean {
+    const url = this.router.url;
+    return url === '/' || url === '/dashboard';
+  }
+
   isDesignerDashboardView(): boolean {
-    return (this.router.url === '/dashboard' || this.router.url === '/') && isDesignerRole(this.auth.currentUser());
+    return (this.router.url === '/dashboard' || this.router.url === '/') && isDesignerRole(this.auth);
   }
 
   isDesignerUser(): boolean {
-    return isDesignerRole(this.auth.currentUser());
+    return isDesignerRole(this.auth);
   }
 
   getGreeting(): string {
@@ -389,14 +398,14 @@ export class LayoutComponent implements OnInit, OnDestroy {
         this.notificationsOpen.set(false);
       });
 
-    if (isDesignerRole(this.auth.currentUser())) {
+    if (isDesignerRole(this.auth)) {
       this.designerDashboard.load();
     }
   }
 
   toggleNotifications(): void {
     this.notificationsOpen.update((v) => !v);
-    if (isDesignerRole(this.auth.currentUser()) && !this.designerDashboard.data()) {
+    if (isDesignerRole(this.auth) && !this.designerDashboard.data()) {
       this.designerDashboard.load();
     }
   }
@@ -412,7 +421,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   getPageTitle(): string {
     const url = this.router.url;
-    if (url.startsWith('/inquiries') && isDesignerRole(this.auth.currentUser())) {
+    if (url.startsWith('/inquiries') && isDesignerRole(this.auth)) {
       return '';
     }
 

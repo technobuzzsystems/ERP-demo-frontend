@@ -1,0 +1,473 @@
+import { Component, inject, signal, OnInit, computed } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { RouterLink } from '@angular/router';
+import { DatePipe } from '@angular/common';
+
+interface JobCard {
+  id: number;
+  job_number: string;
+  customer_name: string;
+  status: string;
+  material_name: string;
+  thickness: string;
+  priority: string;
+  cutting_started_at?: string;
+  bending_started_at?: string;
+  cutting_completed_at?: string;
+  bending_completed_at?: string;
+  created_at: string;
+  [key: string]: any;
+}
+
+interface WorkflowStats {
+  pending: number;
+  inProgress: number;
+  completed: number;
+  stopped: number;
+}
+
+@Component({
+  selector: 'app-operator-dashboard',
+  standalone: true,
+  imports: [CommonModule, RouterLink, DatePipe],
+  template: `
+    <div class="space-y-6 pb-12">
+      <!-- Top Production Summary -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+        <div class="bg-white rounded-xl p-3 border border-gray-200 shadow-sm relative overflow-hidden group hover:shadow-md transition-shadow">
+          <div class="absolute -right-3 -top-3 w-12 h-12 bg-blue-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
+          <div class="flex justify-between items-start relative z-10">
+            <div>
+              <p class="text-[9px] font-bold text-gray-500 uppercase tracking-wider mb-0.5">Assigned</p>
+              <h3 class="text-2xl font-bold text-gray-900 leading-none">{{ stats().pending < 10 ? '0' + stats().pending : stats().pending }}</h3>
+            </div>
+            <span class="material-symbols-outlined text-blue-500 text-xl">assignment</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-3 border border-gray-200 shadow-sm relative overflow-hidden group hover:shadow-md transition-shadow">
+          <div class="absolute -right-3 -top-3 w-12 h-12 bg-amber-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
+          <div class="flex justify-between items-start relative z-10">
+            <div>
+              <p class="text-[9px] font-bold text-gray-500 uppercase tracking-wider mb-0.5">In Progress</p>
+              <h3 class="text-2xl font-bold text-gray-900 leading-none">{{ stats().inProgress < 10 ? '0' + stats().inProgress : stats().inProgress }}</h3>
+            </div>
+            <span class="material-symbols-outlined text-amber-500 text-xl">precision_manufacturing</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-3 border border-gray-200 shadow-sm relative overflow-hidden group hover:shadow-md transition-shadow">
+          <div class="absolute -right-3 -top-3 w-12 h-12 bg-emerald-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
+          <div class="flex justify-between items-start relative z-10">
+            <div>
+              <p class="text-[9px] font-bold text-gray-500 uppercase tracking-wider mb-0.5">Completed Today</p>
+              <h3 class="text-2xl font-bold text-gray-900 leading-none">{{ stats().completed < 10 ? '0' + stats().completed : stats().completed }}</h3>
+            </div>
+            <span class="material-symbols-outlined text-emerald-500 text-xl">task_alt</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-3 border border-gray-200 shadow-sm relative overflow-hidden group hover:shadow-md transition-shadow">
+          <div class="absolute -right-3 -top-3 w-12 h-12 bg-red-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
+          <div class="flex justify-between items-start relative z-10">
+            <div>
+              <p class="text-[9px] font-bold text-gray-500 uppercase tracking-wider mb-0.5">Stopped / Hold</p>
+              <h3 class="text-2xl font-bold text-gray-900 leading-none">{{ stats().stopped < 10 ? '0' + stats().stopped : stats().stopped }}</h3>
+            </div>
+            <span class="material-symbols-outlined text-red-500 text-xl">error</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Active Job -->
+      @if (currentJob()) {
+        <section class="bg-gradient-to-r from-blue-50 to-indigo-50/30 rounded-[20px] border border-blue-200 shadow-sm overflow-hidden border-l-4 border-l-blue-600">
+          <div class="px-6 py-4 border-b border-blue-100 flex justify-between items-center bg-white/50">
+            <h3 class="font-bold text-blue-900 flex items-center gap-2">
+              <span class="material-symbols-outlined text-blue-600 animate-pulse">play_circle</span>
+              CURRENT JOB
+            </h3>
+            <span class="bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wide shadow-sm shadow-blue-600/30">In Progress</span>
+          </div>
+          <div class="p-6">
+            <div class="flex flex-col lg:flex-row gap-6 justify-between items-start lg:items-center">
+              <div class="space-y-2">
+                <div class="flex items-center gap-3">
+                  <a [routerLink]="['/job-cards', currentJob()?.id]" class="text-xl font-mono font-black text-emerald-700 hover:text-emerald-800 hover:underline">{{ currentJob()?.job_number }}</a>
+                  <span class="text-sm font-bold text-gray-600 bg-white px-2 py-0.5 rounded shadow-sm border border-gray-200">{{ currentJob()?.customer_name }}</span>
+                  @if (currentJob()?.priority === 'Urgent' || currentJob()?.priority === 'High') {
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700 border border-red-200 uppercase">{{ currentJob()?.priority }}</span>
+                  }
+                </div>
+                <div class="flex items-center gap-5 text-sm text-gray-600 font-medium pt-2">
+                  <span class="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-md border border-gray-200 shadow-sm"><span class="material-symbols-outlined text-[16px] text-gray-400">layers</span> {{ currentJob()?.material_name }} • {{ currentJob()?.thickness }}</span>
+                  <span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-gray-400">schedule</span> Started {{ getStartTime(currentJob()!) | date:'shortTime' }}</span>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-3">
+                <a [routerLink]="['/job-cards', currentJob()?.id]" class="px-5 py-2.5 bg-white text-gray-700 text-sm font-bold rounded-xl border border-gray-300 hover:bg-gray-50 transition-colors shadow-sm flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[18px]">visibility</span> View Job Card
+                </a>
+                @if (canStop()) {
+                  <button (click)="stopJob(currentJob()!)" class="px-5 py-2.5 bg-red-50 text-red-700 text-sm font-bold rounded-xl border border-red-200 hover:bg-red-100 transition-colors shadow-sm flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px]">pause</span> Stop
+                  </button>
+                }
+                @if (canComplete()) {
+                  <button (click)="completeJob(currentJob()!)" class="px-6 py-2.5 bg-emerald-600 text-white text-sm font-bold rounded-xl shadow-md shadow-emerald-600/20 hover:bg-emerald-500 transition-all hover:-translate-y-0.5 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px]">check_circle</span> Complete Job
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+        </section>
+      }
+
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <!-- My Job Queue -->
+        <div class="xl:col-span-2 space-y-4">
+          <section class="bg-white rounded-[20px] border border-gray-200 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50/80">
+              <h3 class="font-bold text-gray-900 flex items-center gap-2">
+                <span class="material-symbols-outlined text-emerald-600 bg-emerald-50 p-1 rounded">list_alt</span>
+                MY JOB QUEUE
+              </h3>
+              <a [routerLink]="['/job-cards']" class="text-[13px] font-bold text-emerald-600 hover:text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">View All Jobs &rarr;</a>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-white border-b border-gray-100">
+                    <th class="px-6 py-4 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Job Card</th>
+                    <th class="px-6 py-4 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Material</th>
+                    <th class="px-6 py-4 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Status</th>
+                    <th class="px-6 py-4 text-[10px] font-bold text-gray-500 uppercase tracking-wider text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  @for (job of pendingJobs(); track job.id) {
+                    <tr class="hover:bg-gray-50/80 transition-colors group">
+                      <td class="px-6 py-4">
+                        <div class="font-bold text-gray-900 flex items-center gap-2 text-sm">
+                          <a [routerLink]="['/job-cards', job.id]" class="font-mono text-xs text-emerald-700 font-bold hover:text-emerald-800 hover:underline">
+                            {{ job.job_number }}
+                          </a>
+                          @if (job.priority === 'Urgent' || job.priority === 'High') {
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-100 text-red-700 border border-red-200 uppercase">{{ job.priority }}</span>
+                          }
+                        </div>
+                        <div class="text-[13px] font-medium text-gray-500 mt-1">{{ job.customer_name }}</div>
+                      </td>
+                      <td class="px-6 py-4">
+                        <div class="text-[13px] font-bold text-gray-900">{{ job.material_name }}</div>
+                        <div class="text-xs font-medium text-gray-500 mt-1 bg-white px-2 py-0.5 rounded border border-gray-100 inline-block">{{ job.thickness }}</div>
+                      </td>
+                      <td class="px-6 py-4">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 uppercase tracking-wider">
+                          {{ job.status }}
+                        </span>
+                      </td>
+                      <td class="px-6 py-4 text-right">
+                        <div class="flex items-center justify-end gap-2">
+                          <a [routerLink]="['/job-cards', job.id]" class="px-4 py-2 text-[13px] font-bold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors shadow-sm">View</a>
+                          @if (canStart()) {
+                            <button (click)="startJob(job)" class="px-4 py-2 text-[13px] font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-500 transition-colors shadow-sm shadow-emerald-600/20 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">play_arrow</span> Start</button>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                  @if (pendingJobs().length === 0) {
+                    <tr>
+                      <td colspan="4" class="px-6 py-16 text-center text-gray-500">
+                        <div class="w-16 h-16 mx-auto bg-gray-100 rounded-full flex items-center justify-center mb-3">
+                          <span class="material-symbols-outlined text-3xl opacity-50">task</span>
+                        </div>
+                        <p class="font-medium text-gray-900">Your job queue is currently empty.</p>
+                        <p class="text-sm mt-1">There are no pending jobs assigned to your workflow.</p>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- Sidebar Section -->
+        <div class="space-y-6">
+          <section class="bg-white rounded-[20px] border border-gray-200 shadow-sm overflow-hidden relative group">
+            <div class="px-6 py-5 border-b border-gray-100 bg-gradient-to-r from-emerald-50 to-transparent">
+              <h3 class="font-bold text-gray-900 flex items-center gap-2">
+                <span class="material-symbols-outlined text-emerald-600">insights</span>
+                TODAY'S PRODUCTION
+              </h3>
+            </div>
+            <div class="p-6 space-y-5">
+              <div class="flex justify-between items-center pb-4 border-b border-gray-100">
+                <span class="text-sm text-gray-500 font-bold uppercase tracking-wider">Completed Jobs</span>
+                <span class="text-xl font-black text-emerald-600">{{ stats().completed < 10 && stats().completed > 0 ? '0' + stats().completed : stats().completed }}</span>
+              </div>
+              <div class="flex justify-between items-center pb-4 border-b border-gray-100">
+                <span class="text-sm text-gray-500 font-bold uppercase tracking-wider">In Progress</span>
+                <span class="text-xl font-black text-amber-500">{{ stats().inProgress < 10 && stats().inProgress > 0 ? '0' + stats().inProgress : stats().inProgress }}</span>
+              </div>
+              <div class="flex justify-between items-center pb-4 border-b border-gray-100">
+                <span class="text-sm text-gray-500 font-bold uppercase tracking-wider">Pending Queue</span>
+                <span class="text-xl font-black text-blue-600">{{ stats().pending < 10 && stats().pending > 0 ? '0' + stats().pending : stats().pending }}</span>
+              </div>
+              <div class="flex justify-between items-center">
+                <span class="text-sm text-gray-500 font-bold uppercase tracking-wider">Stopped / Hold</span>
+                <span class="text-xl font-black text-red-600">{{ stats().stopped < 10 && stats().stopped > 0 ? '0' + stats().stopped : stats().stopped }}</span>
+              </div>
+            </div>
+          </section>
+
+
+        </div>
+      </div>
+    </div>
+  `
+})
+export class OperatorDashboardComponent implements OnInit {
+  private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+  private readonly notification = inject(NotificationService);
+
+  currentUser = signal<any>(null);
+  activeWorkflow = signal<'cutting' | 'bending' | 'cutting-qc' | 'bending-qc' | 'dispatch' | null>(null);
+
+  stats = signal<WorkflowStats>({ pending: 0, inProgress: 0, completed: 0, stopped: 0 });
+  pendingJobs = signal<JobCard[]>([]);
+  currentJob = signal<JobCard | null>(null);
+  recentActivity = signal<JobCard[]>([]);
+
+  ngOnInit() {
+    const user = this.auth.currentUser();
+    this.currentUser.set(user);
+    this.determineActiveWorkflow();
+    this.loadDashboardData();
+  }
+
+  determineActiveWorkflow() {
+    // Check permissions to determine which workflow this operator handles
+    if (this.auth.hasPermission('production.cutting.manage')) {
+      this.activeWorkflow.set('cutting');
+    } else if (this.auth.hasPermission('production.bending.manage')) {
+      this.activeWorkflow.set('bending');
+    } else if (this.auth.hasPermission('production.cutting_qc.manage')) {
+      this.activeWorkflow.set('cutting-qc');
+    } else if (this.auth.hasPermission('production.bending_qc.manage')) {
+      this.activeWorkflow.set('bending-qc');
+    } else if (this.auth.hasPermission('production.dispatch.manage')) {
+      this.activeWorkflow.set('dispatch');
+    } else {
+      this.activeWorkflow.set(null);
+    }
+  }
+
+  displayRole(): string {
+    const wf = this.activeWorkflow();
+    if (wf === 'cutting') return 'Cutting Operator';
+    if (wf === 'bending') return 'Bending Operator';
+    if (wf === 'cutting-qc') return 'Cutting Quality Control';
+    if (wf === 'bending-qc') return 'Bending Quality Control';
+    if (wf === 'dispatch') return 'Dispatch Operator';
+    return this.currentUser()?.role || 'Operator';
+  }
+
+  getStartTime(job: JobCard): string | Date {
+    const wf = this.activeWorkflow();
+    if (wf === 'cutting') return job.cutting_started_at || new Date();
+    if (wf === 'bending') return job.bending_started_at || new Date();
+    return job.created_at;
+  }
+  
+  getLatestTime(job: JobCard): string | Date {
+    return job['updated_at'] || job.created_at;
+  }
+  
+  getLatestActivityMessage(job: JobCard): string {
+    const status = job.status?.toLowerCase() || '';
+    if (status.includes('completed') || status.includes('passed') || status.includes('dispatched')) {
+      return 'Operation completed successfully';
+    } else if (status.includes('cutting') || status.includes('bending')) {
+      return 'Started operation on machine';
+    } else if (status.includes('stopped') || status.includes('rejected')) {
+      return 'Operation halted/rejected';
+    }
+    return 'Job status updated';
+  }
+
+  canStart(): boolean {
+    return !!this.activeWorkflow();
+  }
+
+  canStop(): boolean {
+    const wf = this.activeWorkflow();
+    return wf === 'cutting' || wf === 'bending';
+  }
+
+  canComplete(): boolean {
+    return !!this.activeWorkflow();
+  }
+
+  loadDashboardData() {
+    const wf = this.activeWorkflow();
+    if (!wf) return;
+
+    // Based on backend endpoints
+    const endpoint = `job-cards/${wf}-workflow`;
+    const inProgressTab = wf.includes('qc') ? 'pending' : 'in_progress';
+    const pendingTab = 'pending';
+    const stoppedTab = wf.includes('qc') ? 'rejected' : 'stopped';
+    const completedTab = wf === 'dispatch' ? 'dispatched' : (wf.includes('qc') ? 'passed' : 'completed');
+
+    // Reset stats
+    this.stats.set({ pending: 0, inProgress: 0, completed: 0, stopped: 0 });
+    let activityPool: JobCard[] = [];
+
+    // Fetch Pending
+    this.api.get<any>(endpoint, { tab: pendingTab, limit: 10 }).subscribe({
+      next: (res) => {
+        this.pendingJobs.set(res.jobCards);
+        this.stats.update(s => ({ ...s, pending: res.total }));
+        activityPool = [...activityPool, ...res.jobCards];
+        this.updateActivity(activityPool);
+      }
+    });
+
+    // Fetch In Progress
+    this.api.get<any>(endpoint, { tab: inProgressTab, limit: 5 }).subscribe({
+      next: (res) => {
+        if (res.jobCards.length > 0 && !wf.includes('qc')) {
+          this.currentJob.set(res.jobCards[0]);
+        } else {
+          this.currentJob.set(null);
+        }
+        this.stats.update(s => ({ ...s, inProgress: res.total }));
+        activityPool = [...activityPool, ...res.jobCards];
+        this.updateActivity(activityPool);
+      }
+    });
+
+    // Fetch Completed
+    if (completedTab) {
+      this.api.get<any>(endpoint, { tab: completedTab, limit: 5 }).subscribe({
+        next: (res) => {
+          this.stats.update(s => ({ ...s, completed: res.total }));
+          activityPool = [...activityPool, ...res.jobCards];
+          this.updateActivity(activityPool);
+        }
+      });
+    }
+
+    // Fetch Stopped/Rejected
+    if (stoppedTab) {
+      this.api.get<any>(endpoint, { tab: stoppedTab, limit: 5 }).subscribe({
+        next: (res) => {
+          this.stats.update(s => ({ ...s, stopped: res.total }));
+          activityPool = [...activityPool, ...res.jobCards];
+          this.updateActivity(activityPool);
+        }
+      });
+    }
+  }
+  
+  private updateActivity(jobs: JobCard[]) {
+    // Sort by updated_at desc and take top 4
+    const sorted = jobs.sort((a, b) => new Date(b['updated_at'] || 0).getTime() - new Date(a['updated_at'] || 0).getTime());
+    
+    // Deduplicate
+    const unique = [];
+    const ids = new Set();
+    for (const job of sorted) {
+      if (!ids.has(job.id)) {
+        ids.add(job.id);
+        unique.push(job);
+      }
+    }
+    
+    this.recentActivity.set(unique.slice(0, 4));
+  }
+
+  startJob(job: JobCard) {
+    const actionMap: any = {
+      'cutting': 'start_cutting',
+      'bending': 'start_bending'
+    };
+    
+    const action = actionMap[this.activeWorkflow() || ''];
+    if (!action) {
+      this.notification.error('Starting job is not supported for this role from the dashboard.');
+      return;
+    }
+
+    if (confirm(`Start ${job.job_number}?`)) {
+      this.api.put(`job-cards/${job.id}/workflow`, { action }).subscribe({
+        next: () => {
+          this.notification.success('Job started successfully');
+          this.loadDashboardData();
+        },
+        error: (err) => {
+          this.notification.error(err.error?.error || 'Failed to start job');
+        }
+      });
+    }
+  }
+
+  stopJob(job: JobCard) {
+    const actionMap: any = {
+      'cutting': 'pause_cutting',
+      'bending': 'pause_bending'
+    };
+    
+    const action = actionMap[this.activeWorkflow() || ''];
+    if (!action) return;
+
+    const reason = prompt('Please enter a reason for stopping:');
+    if (reason === null) return; // User cancelled
+
+    this.api.put(`job-cards/${job.id}/workflow`, { 
+      action,
+      payload: { pause_reason: reason || 'Other' }
+    }).subscribe({
+      next: () => {
+        this.notification.success('Job stopped');
+        this.loadDashboardData();
+      },
+      error: (err) => {
+        this.notification.error(err.error?.error || 'Failed to stop job');
+      }
+    });
+  }
+
+  completeJob(job: JobCard) {
+    const actionMap: any = {
+      'cutting': 'complete_cutting',
+      'bending': 'complete_bending',
+      'cutting-qc': 'pass_cutting_qc',
+      'bending-qc': 'pass_bending_qc',
+      'dispatch': 'complete_job'
+    };
+    
+    const action = actionMap[this.activeWorkflow() || ''];
+    if (!action) return;
+
+    if (confirm(`Mark ${job.job_number} as completed?`)) {
+      this.api.put(`job-cards/${job.id}/workflow`, { action }).subscribe({
+        next: () => {
+          this.notification.success('Job marked as completed');
+          this.loadDashboardData();
+        },
+        error: (err) => {
+          this.notification.error(err.error?.error || 'Failed to complete job');
+        }
+      });
+    }
+  }
+}

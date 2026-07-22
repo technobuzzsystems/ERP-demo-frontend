@@ -34,7 +34,7 @@ import { environment } from '../../../../environments/environment';
           <div>
             <div class="flex items-center gap-3">
               <!-- Main Title: Job Card Number -->
-              <h1 class="text-2xl font-extrabold text-gray-900 tracking-tight leading-none">
+              <h1 class="text-2xl font-extrabold font-mono text-emerald-700 tracking-tight leading-none">
                 {{ jobCard()?.job_number }}
               </h1>
               
@@ -192,23 +192,33 @@ import { environment } from '../../../../environments/environment';
               No files uploaded for this job card yet.
             </div>
 
-            <div *ngIf="card.drawing?.filename" class="flex items-center justify-between gap-2 rounded-lg border border-gray-100 bg-gray-50/50 px-3 py-2 text-[11px]">
-              <div class="min-w-0">
-                <span class="text-emerald-500 font-semibold">Drawing</span>
-                <span class="text-gray-400 mx-1">·</span>
-                <span class="text-gray-900 truncate">{{ card.drawing.filename }}</span>
+            <div *ngIf="card.drawing?.filename" class="flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px]">
+              <div class="flex items-center justify-between">
+                <div class="min-w-0">
+                  <span class="text-emerald-500 font-semibold">Drawing</span>
+                  <span class="text-gray-400 mx-1">·</span>
+                  <span class="text-gray-900 truncate">{{ card.drawing.filename }}</span>
+                </div>
+                <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Download</a>
               </div>
-              <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Download</a>
+              <div *ngIf="isImage(card.drawing.filename) && card.drawing.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
+                <img [src]="fileUrl(card.drawing.file_path)" alt="Drawing preview" class="w-full h-auto max-h-64 object-contain bg-white">
+              </div>
             </div>
 
-            <div *ngFor="let file of card.attachments" class="flex items-center justify-between gap-2 rounded-lg border border-gray-100 bg-gray-50/50 px-3 py-2 text-[11px]">
-              <div class="min-w-0">
-                <span class="text-emerald-500 font-semibold">{{ attachmentTypeLabel(file) }}</span>
-                <span class="text-gray-400 mx-1">·</span>
-                <span class="text-gray-900 truncate">{{ file.filename }}</span>
-                <span *ngIf="file.file_size" class="text-gray-400 ml-1">({{ formatFileSize(file.file_size) }})</span>
+            <div *ngFor="let file of card.attachments" class="flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px]">
+              <div class="flex items-center justify-between">
+                <div class="min-w-0">
+                  <span class="text-emerald-500 font-semibold">{{ attachmentTypeLabel(file) }}</span>
+                  <span class="text-gray-400 mx-1">·</span>
+                  <span class="text-gray-900 truncate">{{ file.filename }}</span>
+                  <span *ngIf="file.file_size" class="text-gray-400 ml-1">({{ formatFileSize(file.file_size) }})</span>
+                </div>
+                <a [href]="fileUrl(file.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Download</a>
               </div>
-              <a [href]="fileUrl(file.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Download</a>
+              <div *ngIf="isImage(file.filename) && file.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
+                <img [src]="fileUrl(file.file_path)" alt="Attachment preview" class="w-full h-auto max-h-64 object-contain bg-white">
+              </div>
             </div>
           </div>
 
@@ -469,6 +479,12 @@ export class JobCardDetailComponent implements OnInit {
 
   hasUploadedFiles(card: { attachments?: JobCardAttachment[]; drawing?: { filename?: string } | null }): boolean {
     return Boolean(card.drawing?.filename || card.attachments?.length);
+  }
+
+  isImage(filename?: string): boolean {
+    if (!filename) return false;
+    const lower = filename.toLowerCase();
+    return lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.png') || lower.endsWith('.gif') || lower.endsWith('.webp');
   }
 
   attachmentTypeLabel(file: JobCardAttachment): string {
