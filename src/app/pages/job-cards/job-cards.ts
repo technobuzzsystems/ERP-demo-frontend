@@ -22,73 +22,72 @@ interface JobCardListResponse {
   template: `
     <div class="space-y-6 pb-12">
       
-      <!-- Premium Header -->
-      <header class="flex flex-col md:flex-row md:items-center justify-end gap-4">
-        <div class="flex-shrink-0">
-          <a *ngIf="canCreateJobCard()" routerLink="/job-cards/new"
-             class="group flex items-center justify-center gap-2 px-6 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl shadow-lg shadow-emerald-600/20 transition-all hover:-translate-y-0.5 active:translate-y-0 font-bold">
-            <span class="material-symbols-outlined text-[20px]">add</span>
-            <span>Create Job Card</span>
-          </a>
-        </div>
-      </header>
-
-      <!-- Summary KPI Cards -->
-      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <div class="bg-white rounded-[18px] p-3 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
-          <div class="absolute -right-4 -top-4 w-16 h-16 bg-blue-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
-          <div class="flex justify-between items-start relative z-10">
+      <!-- Summary KPI Cards & Actions -->
+      <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
+        <div class="bg-white rounded-[12px] p-2.5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+          <div class="absolute -right-4 -top-4 w-12 h-12 bg-blue-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
+          <div class="flex justify-between items-center relative z-10">
             <div>
-              <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Total Jobs</p>
-              <h3 class="text-xl font-semibold text-gray-900">{{ stats.total }}</h3>
+              <p class="text-[9px] font-semibold text-gray-500 uppercase tracking-wider mb-0.5">Total Jobs</p>
+              <h3 class="text-lg font-bold text-gray-900 leading-none">{{ stats.total }}</h3>
             </div>
-            <span class="material-symbols-outlined text-blue-500 text-2xl">data_usage</span>
+            <span class="material-symbols-outlined text-blue-500 text-[20px]">data_usage</span>
           </div>
         </div>
 
-        <div class="bg-white rounded-[18px] p-3 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
-          <div class="absolute -right-4 -top-4 w-16 h-16 bg-amber-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
-          <div class="flex justify-between items-start relative z-10">
+        <div class="bg-white rounded-[12px] p-2.5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+          <div class="absolute -right-4 -top-4 w-12 h-12 bg-amber-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
+          <div class="flex justify-between items-center relative z-10">
             <div>
-              <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Running</p>
-              <h3 class="text-xl font-semibold text-gray-900">{{ stats.running }}</h3>
+              <p class="text-[9px] font-semibold text-gray-500 uppercase tracking-wider mb-0.5">Running</p>
+              <h3 class="text-lg font-bold text-gray-900 leading-none">{{ stats.running }}</h3>
             </div>
-            <span class="material-symbols-outlined text-amber-500 text-2xl">precision_manufacturing</span>
+            <span class="material-symbols-outlined text-amber-500 text-[20px]">precision_manufacturing</span>
           </div>
         </div>
 
-        <div class="bg-white rounded-[18px] p-3 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
-          <div class="absolute -right-4 -top-4 w-16 h-16 bg-emerald-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
-          <div class="flex justify-between items-start relative z-10">
+        <div class="bg-white rounded-[12px] p-2.5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+          <div class="absolute -right-4 -top-4 w-12 h-12 bg-emerald-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
+          <div class="flex justify-between items-center relative z-10">
             <div>
-              <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Completed</p>
-              <h3 class="text-xl font-semibold text-gray-900">{{ stats.completed }}</h3>
+              <p class="text-[9px] font-semibold text-gray-500 uppercase tracking-wider mb-0.5">Completed</p>
+              <h3 class="text-lg font-bold text-gray-900 leading-none">{{ stats.completed }}</h3>
             </div>
-            <span class="material-symbols-outlined text-emerald-500 text-2xl">task_alt</span>
+            <span class="material-symbols-outlined text-emerald-500 text-[20px]">task_alt</span>
           </div>
         </div>
 
-        <div class="bg-white rounded-[18px] p-3 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
-          <div class="absolute -right-4 -top-4 w-16 h-16 bg-purple-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
-          <div class="flex justify-between items-start relative z-10">
+        <div class="bg-white rounded-[12px] p-2.5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+          <div class="absolute -right-4 -top-4 w-12 h-12 bg-purple-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
+          <div class="flex justify-between items-center relative z-10">
             <div>
-              <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Pending QC</p>
-              <h3 class="text-xl font-semibold text-gray-900">{{ stats.pendingQc }}</h3>
+              <p class="text-[9px] font-semibold text-gray-500 uppercase tracking-wider mb-0.5">Pending QC</p>
+              <h3 class="text-lg font-bold text-gray-900 leading-none">{{ stats.pendingQc }}</h3>
             </div>
-            <span class="material-symbols-outlined text-purple-500 text-2xl">fact_check</span>
+            <span class="material-symbols-outlined text-purple-500 text-[20px]">fact_check</span>
           </div>
         </div>
 
-        <div class="bg-white rounded-[18px] p-3 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
-          <div class="absolute -right-4 -top-4 w-16 h-16 bg-cyan-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
-          <div class="flex justify-between items-start relative z-10">
+        <div class="bg-white rounded-[12px] p-2.5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+          <div class="absolute -right-4 -top-4 w-12 h-12 bg-cyan-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
+          <div class="flex justify-between items-center relative z-10">
             <div>
-              <p class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Dispatch Ready</p>
-              <h3 class="text-xl font-semibold text-gray-900">{{ stats.dispatchReady }}</h3>
+              <p class="text-[9px] font-semibold text-gray-500 uppercase tracking-wider mb-0.5">Dispatch Ready</p>
+              <h3 class="text-lg font-bold text-gray-900 leading-none">{{ stats.dispatchReady }}</h3>
             </div>
-            <span class="material-symbols-outlined text-cyan-500 text-2xl">local_shipping</span>
+            <span class="material-symbols-outlined text-cyan-500 text-[20px]">local_shipping</span>
           </div>
         </div>
+        
+        <!-- Create Job Card Button (Action Card) -->
+        <a *ngIf="canCreateJobCard()" routerLink="/job-cards/new"
+           class="bg-emerald-600 hover:bg-emerald-500 text-white rounded-[12px] p-2 shadow-sm shadow-emerald-600/20 transition-all relative overflow-hidden group flex flex-col items-center justify-center hover:-translate-y-0.5 active:translate-y-0 cursor-pointer min-h-[56px] border border-emerald-500/50">
+          <div class="absolute -right-4 -top-4 w-12 h-12 bg-white/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
+          <div class="flex items-center gap-1.5 relative z-10 font-bold">
+            <span class="material-symbols-outlined text-[18px]">add_box</span>
+            <span class="text-[11px] uppercase tracking-wide">Create Job</span>
+          </div>
+        </a>
       </div>
 
       <!-- Premium Filter Toolbar -->
