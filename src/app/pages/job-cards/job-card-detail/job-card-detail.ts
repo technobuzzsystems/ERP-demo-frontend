@@ -224,6 +224,21 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
             </div>
           </div>
 
+            <div *ngIf="qcInspections().length > 0" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+              <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">QC Inspections</h3>
+              <div class="space-y-2 text-[11px]">
+                <div *ngFor="let qc of qcInspections()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
+                  <div class="flex flex-col">
+                    <span class="font-bold text-gray-900">{{ qc.type }} QC</span>
+                    <span class="text-gray-500">{{ qc.status }} • {{ displayDate(qc.createdAt) }}</span>
+                  </div>
+                  <a *ngIf="qc.status !== 'Draft'" [routerLink]="['/production/qc-reports', qc.id]" class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors">
+                    View
+                  </a>
+                </div>
+              </div>
+            </div>
+
           <div *ngIf="canManageInvoicing() && (jobCard()?.status === 'Invoicing' || jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Completed')" 
                class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2 flex items-center gap-2">
@@ -272,6 +287,7 @@ export class JobCardDetailComponent implements OnInit {
   machineOperators = signal<any[]>([]);
   bendingOperators = signal<any[]>([]);
   designers = signal<any[]>([]);
+  qcInspections = signal<any[]>([]);
 
   assignMachineOperatorId: number | '' = '';
   assignBendingOperatorId: number | '' = '';
@@ -398,8 +414,20 @@ export class JobCardDetailComponent implements OnInit {
         this.assignBendingOperatorId = res.bending_operator_id || '';
         this.assignDesignerId = res.programmer_user_id || '';
         this.loadOperatorOptions();
+        this.loadQcInspections(Number(id));
       },
       error: () => this.notification.error('Failed to load Job Card details.')
+    });
+  }
+
+  loadQcInspections(jobCardId: number) {
+    this.api.get<any[]>(`job-cards/${jobCardId}/qc-inspections`).subscribe({
+      next: (inspections) => {
+        this.qcInspections.set(inspections);
+      },
+      error: (err) => {
+        console.error('Failed to load QC inspections', err);
+      }
     });
   }
 

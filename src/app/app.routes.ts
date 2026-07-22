@@ -144,6 +144,16 @@ export const routes: Routes = [
         data: { qcTab: 'rejected' },
       },
       {
+        path: 'production/job-cards/:id/cutting-qc',
+        canActivate: [permissionGuard(['production.cutting_qc.manage', 'jobcards.view'])],
+        loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-qc-inspection/cutting-qc-inspection.component').then(m => m.CuttingQcInspectionComponent),
+      },
+      {
+        path: 'production/qc-reports/:qcId',
+        canActivate: [permissionGuard(['jobcards.view', 'production.cutting_qc.view', 'production.bending_qc.view'])],
+        loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-qc-report/cutting-qc-report.component').then(m => m.CuttingQcReportComponent),
+      },
+      {
         path: 'production/bending',
         redirectTo: 'production/bending/pending',
         pathMatch: 'full',
