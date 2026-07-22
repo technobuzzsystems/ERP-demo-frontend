@@ -13,7 +13,8 @@ import { BENDING_PRODUCTION_MENU } from '../../../features/bending-workflow/cons
 import { BENDING_QC_PRODUCTION_MENU } from '../../../features/bending-qc-workflow/constants/bending-qc-workflow.config';
 import { DISPATCH_PRODUCTION_MENU } from '../../../features/dispatch-workflow/constants/dispatch-workflow.config';
 import { INVOICING_PRODUCTION_MENU } from '../../../features/invoicing-workflow/constants/invoicing-workflow.config';
-import { JOB_CARD_REGISTER_PERMISSION } from '../../../core/constants/role.constants';
+import { JOB_CARD_REGISTER_PERMISSION, isDesignerRole } from '../../../core/constants/role.constants';
+import { DesignerDashboardService, DesignerNotification } from '../../../core/services/designer-dashboard.service';
 
 import {
   LucideLayoutDashboard, LucideInbox, LucideUsers, LucideClipboardList, LucideSettings, LucideTrendingUp, LucideUserCog, LucideShield, LucideLock, 
@@ -234,10 +235,12 @@ export class SidebarIconComponent {
       </aside>
 
       <!-- Main Workspace Area -->
-      <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden p-4 md:p-8 md:pl-[320px]">
+      <div class="flex-1 flex flex-col min-w-0 px-4 pb-4 md:px-8 md:pb-8 md:pl-[320px]">
         
-        <!-- Premium Header -->
-        <header *ngIf="!isJobCardDetailView() && !isProfileView()" class="w-full flex items-center justify-between mb-8 bg-white/80 backdrop-blur-xl py-4 px-6 rounded-3xl shadow-[0_4px_24px_rgb(0,0,0,0.02)] border border-white/50 relative z-20">
+        <!-- Sticky Header Wrapper -->
+        <div class="sticky top-0 z-50 bg-[#F8FAFC] pt-4 md:pt-8 pb-4 mb-4">
+          <!-- Premium Header -->
+          <header *ngIf="!isJobCardDetailView() && !isProfileView()" class="w-full flex items-center justify-between bg-white shadow-sm py-4 px-6 rounded-[24px] border border-gray-200">
           
           <!-- Sidebar Toggle -->
           <button (click)="sidebarOpen.set(!sidebarOpen())" class="md:hidden p-2.5 rounded-xl bg-white shadow-sm border border-gray-200 hover:bg-gray-50 text-gray-500 transition-colors">
@@ -246,15 +249,54 @@ export class SidebarIconComponent {
           
           <!-- Left side header -->
           <div class="hidden md:flex items-center gap-3 text-sm font-semibold text-gray-500">
-            <span class="text-gray-900 text-base font-bold">{{ getPageTitle() }}</span>
+            @if (isDesignerUser()) {
+              <div class="flex flex-col">
+                <h1 class="text-lg font-bold text-gray-900 capitalize">{{ getGreeting() }}, {{ auth.currentUser()?.username }}</h1>
+                <p class="text-xs text-gray-500 mt-0.5">Here's what needs your attention today.</p>
+              </div>
+            } @else {
+              <span class="text-gray-900 text-base font-bold">{{ getPageTitle() }}</span>
+            }
           </div>
 
           <!-- Right side toolbar -->
           <div class="flex items-center gap-5">
             <!-- Notifications -->
-            <div class="relative cursor-pointer p-2.5 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition-colors" title="Notifications">
-              <app-sidebar-icon icon="bell" customClass="w-5 h-5"></app-sidebar-icon>
-              <span class="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+            <div class="relative">
+              <button type="button"
+                      (click)="toggleNotifications()"
+                      class="relative p-2.5 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition-colors"
+                      title="Notifications">
+                <app-sidebar-icon icon="bell" customClass="w-5 h-5"></app-sidebar-icon>
+                @if (designerNotificationCount() > 0) {
+                  <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
+                    {{ designerNotificationCount() > 9 ? '9+' : designerNotificationCount() }}
+                  </span>
+                }
+              </button>
+              @if (notificationsOpen()) {
+                <div class="absolute right-0 top-full mt-2 w-80 max-h-96 overflow-y-auto bg-white rounded-xl border border-gray-200 shadow-lg z-50">
+                  <div class="px-4 py-2.5 border-b border-gray-100 flex items-center justify-between">
+                    <span class="text-xs font-bold text-gray-900 uppercase tracking-wider">Notifications</span>
+                    @if (designerNotificationCount() > 0) {
+                      <span class="text-[10px] font-semibold text-rose-600">{{ designerNotificationCount() }} need action</span>
+                    }
+                  </div>
+                  @if (!designerNotifications().length) {
+                    <p class="px-4 py-6 text-xs text-gray-500 text-center">No notifications</p>
+                  }
+                  @for (n of designerNotifications(); track n.id) {
+                    <button type="button" (click)="openNotification(n)"
+                            class="w-full text-left px-4 py-3 border-b border-gray-50 hover:bg-gray-50 transition-colors"
+                            [class.bg-amber-50/40]="n.severity === 'yellow'"
+                            [class.bg-orange-50/40]="n.severity === 'orange'"
+                            [class.bg-red-50/40]="n.severity === 'red'">
+                      <p class="text-xs font-mono font-bold text-emerald-700">{{ n.title }}</p>
+                      <p class="text-[11px] text-gray-700 mt-0.5">{{ n.message }}</p>
+                    </button>
+                  }
+                </div>
+              }
             </div>
             <div class="h-8 w-[1px] bg-gray-200"></div>
             <!-- Profile Info Mini -->
@@ -269,6 +311,7 @@ export class SidebarIconComponent {
             </div>
           </div>
         </header>
+        </div>
 
         <!-- Sub-Route View Outlet -->
         <main class="flex-1 w-full max-w-[1440px] mx-auto">
@@ -298,7 +341,12 @@ export class LayoutComponent implements OnInit, OnDestroy {
   readonly theme = inject(ThemeService);
   private readonly pageTitleService = inject(PageTitleService);
   private readonly router = inject(Router);
+  private readonly designerDashboard = inject(DesignerDashboardService);
   private routerSub?: Subscription;
+
+  notificationsOpen = signal(false);
+  designerNotificationCount = this.designerDashboard.notificationCount;
+  designerNotifications = this.designerDashboard.notifications;
 
   isJobCardDetailView(): boolean {
     return this.router.url.match(/\/job-cards\/\d+(?:\/edit)?$/) !== null;
@@ -306,6 +354,21 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   isProfileView(): boolean {
     return this.router.url.startsWith('/profile');
+  }
+
+  isDesignerDashboardView(): boolean {
+    return (this.router.url === '/dashboard' || this.router.url === '/') && isDesignerRole(this.auth.currentUser());
+  }
+
+  isDesignerUser(): boolean {
+    return isDesignerRole(this.auth.currentUser());
+  }
+
+  getGreeting(): string {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
   }
 
   sidebarOpen = signal<boolean>(false);
@@ -323,16 +386,40 @@ export class LayoutComponent implements OnInit, OnDestroy {
       .subscribe(event => {
         this.autoExpandActiveGroup(event.urlAfterRedirects);
         this.closeMobileSidebar();
+        this.notificationsOpen.set(false);
       });
+
+    if (isDesignerRole(this.auth.currentUser())) {
+      this.designerDashboard.load();
+    }
+  }
+
+  toggleNotifications(): void {
+    this.notificationsOpen.update((v) => !v);
+    if (isDesignerRole(this.auth.currentUser()) && !this.designerDashboard.data()) {
+      this.designerDashboard.load();
+    }
+  }
+
+  openNotification(notification: DesignerNotification): void {
+    this.notificationsOpen.set(false);
+    if (notification.link_type === 'job_card') {
+      this.router.navigate(['/job-cards', notification.link_id]);
+      return;
+    }
+    this.router.navigate(['/inquiries']);
   }
 
   getPageTitle(): string {
+    const url = this.router.url;
+    if (url.startsWith('/inquiries') && isDesignerRole(this.auth.currentUser())) {
+      return '';
+    }
+
     const customTitle = this.pageTitleService.title();
     if (customTitle) {
       return customTitle;
     }
-
-    const url = this.router.url;
     if (url.startsWith('/profile')) {
       return 'My Profile';
     }

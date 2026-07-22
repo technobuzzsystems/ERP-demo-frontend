@@ -37,3 +37,10 @@ export const JOB_CARD_REGISTER_PERMISSION = 'jobcards.create';
 export function canAccessJobCardRegister(auth: { hasPermission: (code: string) => boolean }): boolean {
   return auth.hasPermission(JOB_CARD_REGISTER_PERMISSION);
 }
+
+/** Designer role — used for designer-specific dashboard */
+export function isDesignerRole(user: RoleIdentity | null | undefined): boolean {
+  if (!user) return false;
+  if (user.role_code?.trim().toUpperCase() === 'DESIGNER') return true;
+  return normalizeRoleKey(user.role) === 'designer';
+}

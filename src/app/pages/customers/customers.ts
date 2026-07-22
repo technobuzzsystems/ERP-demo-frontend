@@ -63,18 +63,6 @@ interface CustomerListResponse {
   template: `
     <div class="space-y-6">
       
-      <!-- Top Title and Create Trigger -->
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 class="text-xl font-bold">Customer Management</h2>
-          <p class="text-xs text-gray-500">Add customers, view invoices ledger, and track outstanding collections.</p>
-        </div>
-        <button (click)="showCreateModal.set(true)" 
-                class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center gap-2 self-start sm:self-auto">
-          <span>➕</span> Add Customer
-        </button>
-      </div>
-
       <!-- Ledger Modal -->
       <div *ngIf="selectedCustomerLedger()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
         <div class="w-full max-w-4xl p-6 rounded-2xl bg-white border border-gray-200 shadow-xl flex flex-col max-h-[90vh]">
@@ -265,6 +253,10 @@ interface CustomerListResponse {
             <option value="created_at">Sort: Newest</option>
             <option value="name">Sort: Contact</option>
           </select>
+          <button (click)="showCreateModal.set(true)" 
+                  class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center justify-center gap-2 shrink-0">
+            <span>➕</span> Add Customer
+          </button>
         </div>
 
         <div class="overflow-x-auto">

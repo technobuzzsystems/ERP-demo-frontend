@@ -2,9 +2,10 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
-import { PROCUREMENT_PERMISSIONS, canAccessJobCardRegister } from '../../core/constants/role.constants';
+import { PROCUREMENT_PERMISSIONS, canAccessJobCardRegister, isDesignerRole } from '../../core/constants/role.constants';
 import { extractListItems } from '../../core/utils/api-response.helper';
 import { Router, RouterLink } from '@angular/router';
+import { DesignerDashboardComponent } from './designer-dashboard';
 
 interface DashboardStats {
   totalReports: number;
@@ -17,8 +18,11 @@ interface DashboardStats {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, DesignerDashboardComponent],
   template: `
+    @if (isDesigner()) {
+      <app-designer-dashboard></app-designer-dashboard>
+    } @else {
     <!-- Page Canvas -->
     <div class="space-y-10">
         <div class="grid grid-cols-12 gap-8">
@@ -436,6 +440,7 @@ interface DashboardStats {
             </div>
         </div>
     </div>
+    }
   `
 })
 export class DashboardComponent implements OnInit {
@@ -460,6 +465,10 @@ export class DashboardComponent implements OnInit {
 
   goToProfile(): void {
     this.router.navigate(['/profile']);
+  }
+
+  isDesigner(): boolean {
+    return isDesignerRole(this.auth.currentUser());
   }
 
   getAuthorizedQuickLinks() {
