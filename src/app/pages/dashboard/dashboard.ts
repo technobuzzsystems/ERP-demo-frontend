@@ -4,7 +4,7 @@ import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { PROCUREMENT_PERMISSIONS, canAccessJobCardRegister } from '../../core/constants/role.constants';
 import { extractListItems } from '../../core/utils/api-response.helper';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 interface DashboardStats {
   totalReports: number;
@@ -329,7 +329,8 @@ interface DashboardStats {
             <!-- Right Utility Sidebar -->
             <div class="col-span-12 xl:col-span-3 space-y-8">
                 <!-- User Profile Summary (Always Visible) -->
-                <section class="bg-white p-6 rounded-xl border border-border-subtle shadow-sm">
+                <section class="bg-white p-6 rounded-xl border border-border-subtle shadow-sm cursor-pointer hover:shadow-md transition-shadow"
+                         (click)="goToProfile()">
                     <div class="flex items-center gap-4 mb-4">
                         <span class="material-symbols-outlined text-primary bg-primary/10 p-2 rounded-lg" style="font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;">person</span>
                         <h4 class="font-headline-sm text-headline-sm text-text-main">My Profile</h4>
@@ -348,6 +349,7 @@ interface DashboardStats {
                             <span class="text-xs font-bold text-primary bg-status-success px-2 py-0.5 rounded-full">Active</span>
                         </div>
                     </div>
+                    <p class="text-[11px] text-primary font-semibold mt-4">View & edit profile →</p>
                 </section>
 
                 <!-- Today's Targets -->
@@ -439,6 +441,7 @@ interface DashboardStats {
 export class DashboardComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   stats = signal<DashboardStats | null>(null);
   machines = signal<any[]>([]);
@@ -453,6 +456,10 @@ export class DashboardComponent implements OnInit {
 
   hasAnyPermission(...codes: string[]): boolean {
     return this.auth.hasAnyPermission(...codes);
+  }
+
+  goToProfile(): void {
+    this.router.navigate(['/profile']);
   }
 
   getAuthorizedQuickLinks() {

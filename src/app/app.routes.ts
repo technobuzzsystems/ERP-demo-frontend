@@ -27,6 +27,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/dashboard/dashboard').then(m => m.DashboardComponent)
       },
       {
+        path: 'profile',
+        loadComponent: () => import('./pages/profile/profile').then(m => m.ProfileComponent)
+      },
+      {
         path: 'customers',
         canActivate: [permissionGuard('customers.view')],
         loadComponent: () => import('./pages/customers/customers').then(m => m.CustomersComponent)

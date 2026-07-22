@@ -8,11 +8,15 @@ import { isProcurementRole } from '../constants/role.constants';
 export interface UserProfile {
   id: number;
   user_code: string;
+  full_name?: string;
   username: string;
   email: string;
   role: string;
   role_id?: number | null;
   role_code?: string | null;
+  status?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface LoginResponse {
@@ -173,5 +177,24 @@ export class AuthService {
 
   hasAnyPermission(...permissionCodes: string[]): boolean {
     return permissionCodes.some(code => this.hasPermission(code));
+  }
+
+  getProfile(): Observable<UserProfile> {
+    return this.http.get<UserProfile>(`${this.apiUrl}/profile`);
+  }
+
+  updateProfile(payload: { full_name: string; email: string }): Observable<{ message: string; user: UserProfile }> {
+    return this.http.put<{ message: string; user: UserProfile }>(`${this.apiUrl}/profile`, payload).pipe(
+      tap(res => {
+        if (res.user) {
+          this.currentUser.set(res.user);
+          localStorage.setItem('user', JSON.stringify(res.user));
+        }
+      })
+    );
+  }
+
+  changePassword(payload: { oldPassword: string; newPassword: string }): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.apiUrl}/change-password`, payload);
   }
 }

@@ -210,7 +210,8 @@ export class SidebarIconComponent {
         <div class="p-4 border-t border-gray-100 bg-gray-50/50 space-y-3">
           
           <!-- Premium Profile Card -->
-          <div class="flex items-center gap-3 p-3 rounded-[14px] bg-white border border-gray-100 shadow-sm hover:shadow-md transition-shadow cursor-pointer">
+          <div class="flex items-center gap-3 p-3 rounded-[14px] bg-white border border-gray-100 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
+               (click)="goToProfile()">
             <div class="relative">
               <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold border border-emerald-200">
                 {{ auth.currentUser()?.username?.[0]?.toUpperCase() }}
@@ -236,7 +237,7 @@ export class SidebarIconComponent {
       <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden p-4 md:p-8 md:pl-[320px]">
         
         <!-- Premium Header -->
-        <header *ngIf="!isJobCardDetailView()" class="w-full flex items-center justify-between mb-8 bg-white/80 backdrop-blur-xl py-4 px-6 rounded-3xl shadow-[0_4px_24px_rgb(0,0,0,0.02)] border border-white/50 relative z-20">
+        <header *ngIf="!isJobCardDetailView() && !isProfileView()" class="w-full flex items-center justify-between mb-8 bg-white/80 backdrop-blur-xl py-4 px-6 rounded-3xl shadow-[0_4px_24px_rgb(0,0,0,0.02)] border border-white/50 relative z-20">
           
           <!-- Sidebar Toggle -->
           <button (click)="sidebarOpen.set(!sidebarOpen())" class="md:hidden p-2.5 rounded-xl bg-white shadow-sm border border-gray-200 hover:bg-gray-50 text-gray-500 transition-colors">
@@ -257,7 +258,7 @@ export class SidebarIconComponent {
             </div>
             <div class="h-8 w-[1px] bg-gray-200"></div>
             <!-- Profile Info Mini -->
-            <div class="flex items-center gap-3 cursor-pointer group">
+            <div class="flex items-center gap-3 cursor-pointer group" (click)="goToProfile()">
               <div class="text-right hidden sm:block">
                 <h4 class="font-bold text-sm text-gray-900 leading-none group-hover:text-emerald-600 transition-colors">{{ auth.currentUser()?.username }}</h4>
                 <p class="text-[10px] text-gray-500 font-semibold uppercase tracking-wider mt-1">{{ auth.currentUser()?.role }}</p>
@@ -303,6 +304,10 @@ export class LayoutComponent implements OnInit, OnDestroy {
     return this.router.url.match(/\/job-cards\/\d+(?:\/edit)?$/) !== null;
   }
 
+  isProfileView(): boolean {
+    return this.router.url.startsWith('/profile');
+  }
+
   sidebarOpen = signal<boolean>(false);
   expandedGroups = signal<Set<string>>(new Set());
 
@@ -328,6 +333,10 @@ export class LayoutComponent implements OnInit, OnDestroy {
     }
 
     const url = this.router.url;
+    if (url.startsWith('/profile')) {
+      return 'My Profile';
+    }
+
     for (const section of this.menuSections()) {
       for (const item of section.items) {
         if (item.path && url.startsWith(item.path)) return item.label;
@@ -609,5 +618,10 @@ export class LayoutComponent implements OnInit, OnDestroy {
   logout() {
     this.auth.logout();
     this.router.navigate(['/login']);
+  }
+
+  goToProfile(): void {
+    this.router.navigate(['/profile']);
+    this.closeMobileSidebar();
   }
 }
