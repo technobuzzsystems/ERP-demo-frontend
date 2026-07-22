@@ -1,5 +1,5 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -8,6 +8,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { JobCardPrintComponent } from '../../../features/job-card/components/job-card-print/job-card-print.component';
 import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment } from '../../../features/job-card/models/job-card.model';
 import { environment } from '../../../../environments/environment';
+import { hasOperationalPermissions } from '../../../core/constants/role.constants';
 
 @Component({
   selector: 'app-job-card-detail',
@@ -86,7 +87,7 @@ import { environment } from '../../../../environments/environment';
         <!-- Right: Assignments -->
         <div class="space-y-4">
           <!-- Production Status -->
-          <div class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+          <div *ngIf="!isOperator()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Production Status</h3>
             <div class="space-y-2 text-[11px] font-medium">
               <ng-container *ngFor="let stage of ['Design', 'Cutting', 'Cutting QC', 'Bending', 'Bending QC', 'Dispatch']">
@@ -106,7 +107,7 @@ import { environment } from '../../../../environments/environment';
           </div>
 
           <!-- Production Assignment -->
-          <div class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+          <div *ngIf="!isOperator()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Production Assignment</h3>
             <div class="space-y-4">
               <!-- Cutting -->
@@ -197,9 +198,10 @@ import { environment } from '../../../../environments/environment';
                 <div class="min-w-0">
                   <span class="text-emerald-500 font-semibold">Drawing</span>
                   <span class="text-gray-400 mx-1">·</span>
-                  <span class="text-gray-900 truncate">{{ card.drawing.filename }}</span>
+                  <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="text-gray-900 truncate hover:text-emerald-600 hover:underline transition-colors cursor-pointer">{{ card.drawing.filename }}</a>
+                  <span *ngIf="!card.drawing.file_path" class="text-gray-900 truncate">{{ card.drawing.filename }}</span>
                 </div>
-                <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Download</a>
+                <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Open</a>
               </div>
               <div *ngIf="isImage(card.drawing.filename) && card.drawing.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
                 <img [src]="fileUrl(card.drawing.file_path)" alt="Drawing preview" class="w-full h-auto max-h-64 object-contain bg-white">
@@ -211,10 +213,10 @@ import { environment } from '../../../../environments/environment';
                 <div class="min-w-0">
                   <span class="text-emerald-500 font-semibold">{{ attachmentTypeLabel(file) }}</span>
                   <span class="text-gray-400 mx-1">·</span>
-                  <span class="text-gray-900 truncate">{{ file.filename }}</span>
+                  <a [href]="fileUrl(file.file_path)" target="_blank" class="text-gray-900 truncate hover:text-emerald-600 hover:underline transition-colors cursor-pointer">{{ file.filename }}</a>
                   <span *ngIf="file.file_size" class="text-gray-400 ml-1">({{ formatFileSize(file.file_size) }})</span>
                 </div>
-                <a [href]="fileUrl(file.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Download</a>
+                <a [href]="fileUrl(file.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Open</a>
               </div>
               <div *ngIf="isImage(file.filename) && file.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
                 <img [src]="fileUrl(file.file_path)" alt="Attachment preview" class="w-full h-auto max-h-64 object-contain bg-white">
@@ -261,6 +263,7 @@ import { environment } from '../../../../environments/environment';
 export class JobCardDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
@@ -275,10 +278,15 @@ export class JobCardDetailComponent implements OnInit {
   assignDesignerId: number | '' = '';
 
   // Invoice variables
-  invoiceSubtotal = 0;
-  invoiceType = 'Tax Invoice';
+  invoiceSubtotal: number = 0;
+  invoiceType: string = 'Tax Invoice';
+
+  isOperator(): boolean {
+    return hasOperationalPermissions(this.auth);
+  }
 
   ngOnInit() {
+    const idParam = this.route.snapshot.paramMap.get('id');
     this.loadJobCard();
     this.loadDesigners();
   }
@@ -469,7 +477,11 @@ export class JobCardDetailComponent implements OnInit {
 
   goBack() {
     const returnTo = this.route.snapshot.queryParamMap.get('returnTo');
-    this.router.navigateByUrl(returnTo || '/job-cards');
+    if (returnTo) {
+      this.router.navigateByUrl(returnTo);
+    } else {
+      this.location.back();
+    }
   }
 
   displayDate(value?: string | null): string {

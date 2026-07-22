@@ -13,7 +13,7 @@ import { BENDING_PRODUCTION_MENU } from '../../../features/bending-workflow/cons
 import { BENDING_QC_PRODUCTION_MENU } from '../../../features/bending-qc-workflow/constants/bending-qc-workflow.config';
 import { DISPATCH_PRODUCTION_MENU } from '../../../features/dispatch-workflow/constants/dispatch-workflow.config';
 import { INVOICING_PRODUCTION_MENU } from '../../../features/invoicing-workflow/constants/invoicing-workflow.config';
-import { JOB_CARD_REGISTER_PERMISSION, isDesignerRole } from '../../../core/constants/role.constants';
+import { JOB_CARD_REGISTER_PERMISSION, isDesignerRole, isAdminRole } from '../../../core/constants/role.constants';
 import { DesignerDashboardService, DesignerNotification } from '../../../core/services/designer-dashboard.service';
 
 import {
@@ -266,43 +266,45 @@ export class SidebarIconComponent {
           <!-- Right side toolbar -->
           <div class="flex items-center gap-5">
             <!-- Notifications -->
-            <div class="relative">
-              <button type="button"
-                      (click)="toggleNotifications()"
-                      class="relative p-2.5 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition-colors"
-                      title="Notifications">
-                <app-sidebar-icon icon="bell" customClass="w-5 h-5"></app-sidebar-icon>
-                @if (designerNotificationCount() > 0) {
-                  <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
-                    {{ designerNotificationCount() > 9 ? '9+' : designerNotificationCount() }}
-                  </span>
-                }
-              </button>
-              @if (notificationsOpen()) {
-                <div class="absolute right-0 top-full mt-2 w-80 max-h-96 overflow-y-auto bg-white rounded-xl border border-gray-200 shadow-lg z-50">
-                  <div class="px-4 py-2.5 border-b border-gray-100 flex items-center justify-between">
-                    <span class="text-xs font-bold text-gray-900 uppercase tracking-wider">Notifications</span>
-                    @if (designerNotificationCount() > 0) {
-                      <span class="text-[10px] font-semibold text-rose-600">{{ designerNotificationCount() }} need action</span>
+            @if (isDesignerUser() || isAdminUser()) {
+              <div class="relative">
+                <button type="button"
+                        (click)="toggleNotifications()"
+                        class="relative p-2.5 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition-colors"
+                        title="Notifications">
+                  <app-sidebar-icon icon="bell" customClass="w-5 h-5"></app-sidebar-icon>
+                  @if (designerNotificationCount() > 0) {
+                    <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
+                      {{ designerNotificationCount() > 9 ? '9+' : designerNotificationCount() }}
+                    </span>
+                  }
+                </button>
+                @if (notificationsOpen()) {
+                  <div class="absolute right-0 top-full mt-2 w-80 max-h-96 overflow-y-auto bg-white rounded-xl border border-gray-200 shadow-lg z-50">
+                    <div class="px-4 py-2.5 border-b border-gray-100 flex items-center justify-between">
+                      <span class="text-xs font-bold text-gray-900 uppercase tracking-wider">Notifications</span>
+                      @if (designerNotificationCount() > 0) {
+                        <span class="text-[10px] font-semibold text-rose-600">{{ designerNotificationCount() }} need action</span>
+                      }
+                    </div>
+                    @if (!designerNotifications().length) {
+                      <p class="px-4 py-6 text-xs text-gray-500 text-center">No notifications</p>
+                    }
+                    @for (n of designerNotifications(); track n.id) {
+                      <button type="button" (click)="openNotification(n)"
+                              class="w-full text-left px-4 py-3 border-b border-gray-50 hover:bg-gray-50 transition-colors"
+                              [class.bg-amber-50/40]="n.severity === 'yellow'"
+                              [class.bg-orange-50/40]="n.severity === 'orange'"
+                              [class.bg-red-50/40]="n.severity === 'red'">
+                        <p class="text-xs font-mono font-bold text-emerald-700">{{ n.title }}</p>
+                        <p class="text-[11px] text-gray-700 mt-0.5">{{ n.message }}</p>
+                      </button>
                     }
                   </div>
-                  @if (!designerNotifications().length) {
-                    <p class="px-4 py-6 text-xs text-gray-500 text-center">No notifications</p>
-                  }
-                  @for (n of designerNotifications(); track n.id) {
-                    <button type="button" (click)="openNotification(n)"
-                            class="w-full text-left px-4 py-3 border-b border-gray-50 hover:bg-gray-50 transition-colors"
-                            [class.bg-amber-50/40]="n.severity === 'yellow'"
-                            [class.bg-orange-50/40]="n.severity === 'orange'"
-                            [class.bg-red-50/40]="n.severity === 'red'">
-                      <p class="text-xs font-mono font-bold text-emerald-700">{{ n.title }}</p>
-                      <p class="text-[11px] text-gray-700 mt-0.5">{{ n.message }}</p>
-                    </button>
-                  }
-                </div>
-              }
-            </div>
-            <div class="h-8 w-[1px] bg-gray-200"></div>
+                }
+              </div>
+              <div class="h-8 w-[1px] bg-gray-200"></div>
+            }
             <!-- Profile Info Mini -->
             <div class="flex items-center gap-3 cursor-pointer group" (click)="goToProfile()">
               <div class="text-right hidden sm:block">
@@ -371,6 +373,10 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   isDesignerUser(): boolean {
     return isDesignerRole(this.auth);
+  }
+
+  isAdminUser(): boolean {
+    return isAdminRole(this.auth.currentUser());
   }
 
   getGreeting(): string {

@@ -32,119 +32,77 @@
       {{ tabConfig(activeTab())?.emptyMessage }}
     </div>
   } @else {
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-      @for (job of jobCards(); track job.id) {
-        <article class="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 shadow-sm space-y-4 hover:shadow-lg transition-all relative overflow-hidden">
-          <div class="flex justify-between items-start gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <h4 class="font-bold text-sm text-indigo-400">{{ job.job_number }}</h4>
-              <span class="text-[10px] text-gray-500 font-mono shrink-0">#{{ job.id }}</span>
-            </div>
-            <div class="flex flex-wrap gap-1.5 justify-end shrink-0">
-              <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded-lg border"
-                    [ngClass]="tabConfig(activeTab())?.badgeClass">
-                {{ workflowTabLabel() }}
-              </span>
-              @if (activeTab() === 'pending') {
-                <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded-lg border"
-                      [ngClass]="priorityBadgeClass(job.priority)">
-                  {{ job.priority || 'Normal' }}
-                </span>
-              }
-              @if (activeTab() === 'in_progress') {
-                <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded-lg border"
-                      [ngClass]="currentStatusClass(job)">
-                  {{ currentStatusLabel(job) }}
-                </span>
-              }
-            </div>
-          </div>
+    <div class="overflow-x-auto bg-white rounded-2xl border border-gray-200 shadow-sm">
+      <table class="w-full text-left text-sm whitespace-nowrap">
+        <thead class="bg-gray-50 text-gray-500 font-medium border-b border-gray-200 text-xs uppercase tracking-wider">
+          <tr>
+            <th class="px-6 py-4">Job Card</th>
+            <th class="px-6 py-4">Customer</th>
+            <th class="px-6 py-4">Material / Thk</th>
+            <th class="px-6 py-4">Quantity</th>
+            <th class="px-6 py-4">Machine & Operator</th>
+            <th class="px-6 py-4 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          @for (job of jobCards(); track job.id) {
+            <tr class="hover:bg-gray-50 transition-colors">
+              <td class="px-6 py-4 align-middle">
+                <div class="flex flex-col gap-1 items-start">
+                  <a [routerLink]="['/job-cards', job.id]" class="font-bold text-indigo-600 hover:text-indigo-700 hover:underline">{{ job.job_number }}</a>
+                  @if (activeTab() === 'pending' && job.priority) {
+                    <div class="flex items-center gap-1.5">
+                      <span class="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded border" [ngClass]="priorityBadgeClass(job.priority)">{{ job.priority }}</span>
+                    </div>
+                  }
+                </div>
+              </td>
+              <td class="px-6 py-4 align-middle text-gray-900 font-medium">{{ customerLabel(job) || 'N/A' }}</td>
+              <td class="px-6 py-4 align-middle">
+                <div class="flex flex-col">
+                  <span class="font-medium text-gray-900">{{ job.material_name }}</span>
+                  <span class="text-[11px] text-gray-500">{{ job.thickness_mm }}mm</span>
+                </div>
+              </td>
+              <td class="px-6 py-4 align-middle text-gray-900 font-medium">{{ job.job_qty || 0 }}</td>
+              <td class="px-6 py-4 align-middle">
+                <div class="flex flex-col">
+                  <span class="font-medium text-gray-900">{{ bendingMachineLabel(job) }}</span>
+                  <span class="text-[11px] text-gray-500">{{ job.bendingOperatorUser?.full_name || job.bending_operator || 'Unassigned' }}</span>
+                </div>
+              </td>
+              <td class="px-6 py-4 align-middle text-right">
+                <div class="flex items-center justify-end gap-2">
 
-          @if (activeTab() === 'stopped' && job.pause_reason) {
-            <div class="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs">
-              <span class="text-amber-400/80 font-semibold uppercase tracking-wide text-[10px]">Stop Reason</span>
-              <p class="text-amber-300 font-medium mt-0.5">{{ stopReasonLabel(job) }}</p>
-            </div>
+
+                  @if (activeTab() === 'pending') {
+                    <button type="button" [disabled]="actionLoading()" (click)="confirmStart(job)"
+                            class="px-3 py-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg transition-all disabled:opacity-50 shadow-sm">
+                      Start
+                    </button>
+                  }
+                  @if (activeTab() === 'in_progress') {
+                    <button type="button" [disabled]="actionLoading()" (click)="openStopDialog(job)"
+                            class="px-3 py-1.5 text-xs font-semibold bg-amber-50 border border-amber-200 text-amber-600 hover:bg-amber-100 rounded-lg transition-all disabled:opacity-50 shadow-sm">
+                      Stop
+                    </button>
+                    <button type="button" [disabled]="actionLoading()" (click)="confirmComplete(job)"
+                            class="px-3 py-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg transition-all disabled:opacity-50 shadow-sm">
+                      Complete
+                    </button>
+                  }
+                  @if (activeTab() === 'stopped') {
+                    <button type="button" [disabled]="actionLoading()" (click)="confirmResume(job)"
+                            class="px-3 py-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg transition-all disabled:opacity-50 shadow-sm">
+                      Resume
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
           }
-
-          <div class="grid grid-cols-1 gap-2.5 text-xs">
-            <div class="flex justify-between gap-3">
-              <span class="text-gray-500 shrink-0">Customer:</span>
-              <span class="font-semibold text-gray-900 text-right truncate" [title]="customerLabel(job)">{{ customerLabel(job) }}</span>
-            </div>
-
-            @if (activeTab() === 'pending' || activeTab() === 'in_progress') {
-              <div class="flex justify-between gap-3">
-                <span class="text-gray-500 shrink-0">Material:</span>
-                <span class="font-semibold text-gray-900 text-right">{{ job.material_name }}</span>
-              </div>
-            }
-
-            @if (activeTab() === 'pending') {
-              <div class="flex justify-between gap-3">
-                <span class="text-gray-500 shrink-0">Thickness:</span>
-                <span class="font-semibold text-gray-900">{{ job.thickness_mm }}mm</span>
-              </div>
-              <div class="flex justify-between gap-3">
-                <span class="text-gray-500 shrink-0">Quantity:</span>
-                <span class="font-semibold text-gray-900">{{ job.job_qty ?? '—' }}</span>
-              </div>
-              <div class="flex justify-between gap-3">
-                <span class="text-gray-500 shrink-0">Bending Machine:</span>
-                <span class="font-semibold text-gray-900 text-right">{{ bendingMachineLabel(job) }}</span>
-              </div>
-            }
-
-            @if (activeTab() === 'in_progress' || activeTab() === 'stopped') {
-              <div class="flex justify-between gap-3">
-                <span class="text-gray-500 shrink-0">Machine:</span>
-                <span class="font-semibold text-gray-900 text-right">{{ bendingMachineLabel(job) }}</span>
-              </div>
-            }
-          </div>
-
-          <div class="flex flex-wrap gap-2 pt-3 border-t border-gray-200 ">
-            <a [routerLink]="['/production/job-cards', job.id, 'view']"
-               [queryParams]="{ returnTo: currentRoute() }"
-               class="px-3 py-2.5 rounded-xl text-[11px] font-semibold bg-gray-200/40 hover:bg-gray-200 text-gray-900 transition-all">
-              View Details
-            </a>
-
-            @if (activeTab() === 'pending') {
-              <button type="button"
-                      [disabled]="actionLoading()"
-                      (click)="confirmStart(job)"
-                      class="flex-1 min-w-[7rem] py-2.5 rounded-xl text-[11px] font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition-all disabled:opacity-50">
-                Start Bending
-              </button>
-            }
-
-            @if (activeTab() === 'in_progress') {
-              <button type="button"
-                      [disabled]="actionLoading()"
-                      (click)="openStopDialog(job)"
-                      class="px-3 py-2.5 rounded-xl text-[11px] font-semibold bg-amber-500/10 hover:bg-amber-500 text-amber-400 hover:text-white transition-all disabled:opacity-50">
-                Stop Bending
-              </button>
-              <button type="button"
-                      [disabled]="actionLoading()"
-                      (click)="confirmComplete(job)"
-                      class="flex-1 min-w-[7rem] py-2.5 rounded-xl text-[11px] font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition-all disabled:opacity-50">
-                Complete & Send to QC
-              </button>
-            }
-
-            @if (activeTab() === 'stopped') {
-              <button type="button"
-                      [disabled]="actionLoading()"
-                      (click)="confirmResume(job)"
-                      class="flex-1 min-w-[7rem] py-2.5 rounded-xl text-[11px] font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition-all disabled:opacity-50">
-                Resume Bending
-              </button>
-            }
-          </div>
-        </article>
-      }
+        </tbody>
+      </table>
     </div>
 
     <div class="flex items-center justify-between pt-2 text-xs text-gray-500">

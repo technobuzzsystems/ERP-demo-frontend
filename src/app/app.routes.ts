@@ -3,7 +3,7 @@ import { authGuard } from './core/guards/auth.guard';
 import { homeRedirectGuard } from './core/guards/role.guard';
 import { anyPermissionGuard, permissionGuard } from './core/guards/permission.guard';
 import { rolePermissionsUnsavedGuard } from './core/guards/unsaved-changes.guard';
-import { JOB_CARD_REGISTER_PERMISSION } from './core/constants/role.constants';
+import { JOB_CARD_REGISTER_PERMISSION, JOB_CARD_VIEW_PERMISSIONS } from './core/constants/role.constants';
 
 export const routes: Routes = [
   {
@@ -64,7 +64,7 @@ export const routes: Routes = [
       },
       {
         path: 'job-cards/:id',
-        canActivate: [permissionGuard(JOB_CARD_REGISTER_PERMISSION)],
+        canActivate: [permissionGuard(JOB_CARD_VIEW_PERMISSIONS)],
         loadComponent: () => import('./pages/job-cards/job-card-detail/job-card-detail').then(m => m.JobCardDetailComponent)
       },
       {

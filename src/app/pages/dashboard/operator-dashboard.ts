@@ -173,7 +173,6 @@ interface WorkflowStats {
                       </td>
                       <td class="px-6 py-4 text-right">
                         <div class="flex items-center justify-end gap-2">
-                          <a [routerLink]="['/job-cards', job.id]" class="px-4 py-2 text-[13px] font-bold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors shadow-sm">View</a>
                           @if (canStart()) {
                             <button (click)="startJob(job)" class="px-4 py-2 text-[13px] font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-500 transition-colors shadow-sm shadow-emerald-600/20 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">play_arrow</span> Start</button>
                           }
@@ -201,9 +200,9 @@ interface WorkflowStats {
         <!-- Sidebar Section -->
         <div class="space-y-6">
           <section class="bg-white rounded-[20px] border border-gray-200 shadow-sm overflow-hidden relative group">
-            <div class="px-6 py-5 border-b border-gray-100 bg-gradient-to-r from-emerald-50 to-transparent">
-              <h3 class="font-bold text-gray-900 flex items-center gap-2">
-                <span class="material-symbols-outlined text-emerald-600">insights</span>
+            <div class="px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-emerald-50 to-transparent">
+              <h3 class="text-sm font-bold text-gray-900 flex items-center gap-2">
+                <span class="material-symbols-outlined text-emerald-600 text-lg">insights</span>
                 TODAY'S PRODUCTION
               </h3>
             </div>
@@ -434,7 +433,8 @@ export class OperatorDashboardComponent implements OnInit {
 
     this.api.put(`job-cards/${job.id}/workflow`, { 
       action,
-      payload: { pause_reason: reason || 'Other' }
+      pause_reason: 'Other',
+      pause_reason_note: reason || 'Other'
     }).subscribe({
       next: () => {
         this.notification.success('Job stopped');

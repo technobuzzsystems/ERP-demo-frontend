@@ -63,6 +63,16 @@ export const OPERATIONAL_PERMISSIONS = [
   'production.dispatch.manage'
 ];
 
+export const JOB_CARD_VIEW_PERMISSIONS = [
+  'jobcards.view',
+  ...OPERATIONAL_PERMISSIONS,
+  'production.cutting.view',
+  'production.bending.view',
+  'production.cutting_qc.view',
+  'production.bending_qc.view',
+  'production.dispatch.view'
+];
+
 export function hasOperationalPermissions(auth: { hasPermission: (code: string) => boolean, currentUser: () => any }): boolean {
   if (isAdminRole(auth.currentUser())) return false;
   return OPERATIONAL_PERMISSIONS.some(p => auth.hasPermission(p));
