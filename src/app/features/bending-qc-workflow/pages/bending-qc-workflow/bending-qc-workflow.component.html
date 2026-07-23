@@ -77,18 +77,10 @@
               <td class="px-6 py-4 align-middle text-right">
                 <div class="flex items-center justify-end gap-2">
                   @if (activeTab() === 'pending' && canManage()) {
-                    <button type="button"
-                            [disabled]="actionLoading()"
-                            (click)="confirmPass(job)"
-                            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-all disabled:opacity-50">
-                      Pass QC
-                    </button>
-                    <button type="button"
-                            [disabled]="actionLoading()"
-                            (click)="openRejectDialog(job)"
-                            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 transition-all disabled:opacity-50">
-                      Reject QC
-                    </button>
+                    <a [routerLink]="['/production/job-cards', job.id, 'bending-qc']"
+                            class="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-all shadow-sm">
+                      Start Inspection
+                    </a>
                   }
                 </div>
               </td>

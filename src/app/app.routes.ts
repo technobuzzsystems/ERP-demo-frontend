@@ -177,6 +177,12 @@ export const routes: Routes = [
         data: { bendingTab: 'stopped' },
       },
       {
+        path: 'production/bending/completed',
+        canActivate: [permissionGuard('production.bending.view')],
+        loadComponent: () => import('./features/bending-workflow/pages/bending-workflow/bending-workflow.component').then(m => m.BendingWorkflowComponent),
+        data: { bendingTab: 'completed' },
+      },
+      {
         path: 'production/bending-qc',
         redirectTo: 'production/bending-qc/pending',
         pathMatch: 'full',
@@ -198,6 +204,16 @@ export const routes: Routes = [
         canActivate: [permissionGuard('production.bending_qc.view')],
         loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-workflow/bending-qc-workflow.component').then(m => m.BendingQcWorkflowComponent),
         data: { qcTab: 'rejected' },
+      },
+      {
+        path: 'production/job-cards/:id/bending-qc',
+        canActivate: [permissionGuard(['production.bending_qc.manage', 'jobcards.view'])],
+        loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-inspection/bending-qc-inspection.component').then(m => m.BendingQcInspectionComponent),
+      },
+      {
+        path: 'production/bending-qc-reports/:qcId',
+        canActivate: [permissionGuard(['jobcards.view', 'production.bending_qc.view'])],
+        loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-report/bending-qc-report.component').then(m => m.BendingQcReportComponent),
       },
       {
         path: 'production/invoicing',

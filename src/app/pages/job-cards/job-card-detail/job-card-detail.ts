@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { JobCardPrintComponent } from '../../../features/job-card/components/job-card-print/job-card-print.component';
+import { InvoicePrintComponent } from '../../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
 import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment } from '../../../features/job-card/models/job-card.model';
 import { environment } from '../../../../environments/environment';
 import { hasOperationalPermissions } from '../../../core/constants/role.constants';
@@ -13,7 +14,7 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
 @Component({
   selector: 'app-job-card-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, JobCardPrintComponent],
+  imports: [CommonModule, FormsModule, RouterLink, JobCardPrintComponent, InvoicePrintComponent],
   styles: [`
     .print-only { display: none; }
     @media print {
@@ -229,12 +230,28 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
               <div class="space-y-2 text-[11px]">
                 <div *ngFor="let qc of qcInspections()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
                   <div class="flex flex-col">
-                    <span class="font-bold text-gray-900">{{ qc.type }} QC</span>
+                    <span class="font-bold text-gray-900">{{ qc.inspection_type || qc.type }} QC</span>
                     <span class="text-gray-500">{{ qc.status }} • {{ displayDate(qc.createdAt) }}</span>
                   </div>
-                  <a *ngIf="qc.status !== 'Draft'" [routerLink]="['/production/qc-reports', qc.id]" class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors">
+                  <a *ngIf="qc.status !== 'Draft' && canViewQcReport(qc)" [routerLink]="qc.inspection_type === 'Bending' ? ['/production/bending-qc-reports', qc.id] : ['/production/qc-reports', qc.id]" class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors">
                     View
                   </a>
+                </div>
+              </div>
+            </div>
+
+            <div *ngIf="invoices().length > 0 && canViewInvoices()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+              <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Generated Invoices</h3>
+              <div class="space-y-2 text-[11px]">
+                <div *ngFor="let invoice of invoices()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
+                  <div class="flex flex-col">
+                    <span class="font-bold text-gray-900">{{ invoice.invoice_number }}</span>
+                    <span class="text-gray-500">{{ invoice.invoice_type }} • ₹{{ invoice.total_amount | number:'1.2-2' }}</span>
+                  </div>
+                  <!-- We will show the invoice preview in a new window or just direct them to invoices -->
+                  <button (click)="viewInvoice(invoice)" class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors">
+                    View Invoice
+                  </button>
                 </div>
               </div>
             </div>
@@ -267,9 +284,46 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
         </div>
       </div>
 
-      <!-- Print-only copy -->
       <div *ngIf="jobCard() as card" class="print-only">
         <app-job-card-print [jobCard]="card"></app-job-card-print>
+      </div>
+      
+      @if (showInvoiceView() && selectedInvoice(); as invoice) {
+        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm no-print">
+          <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h3 class="text-lg font-bold text-gray-900">
+                  Invoice — {{ invoice.invoice_number }}
+                </h3>
+                <p class="text-xs text-gray-500 mt-1">
+                  Job Card {{ invoice.jobCard?.job_number }} | {{ invoice.customer?.company_name }}
+                </p>
+              </div>
+              <div class="flex gap-2">
+                <button type="button"
+                        (click)="printInvoice()"
+                        class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+                  Print Invoice
+                </button>
+                <button type="button"
+                        (click)="closeInvoiceView()"
+                        class="px-4 py-2 rounded-xl text-xs font-semibold border border-gray-200 hover:bg-gray-100 text-gray-900">
+                  Close
+                </button>
+              </div>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+              <app-invoice-print [invoice]="invoice" [isDraft]="false" />
+            </div>
+          </div>
+        </div>
+      }
+      
+      <div class="print-only">
+        @if (selectedInvoice(); as invoice) {
+          <app-invoice-print [invoice]="invoice" [isDraft]="false" />
+        }
       </div>
 
     </div>
@@ -288,6 +342,10 @@ export class JobCardDetailComponent implements OnInit {
   bendingOperators = signal<any[]>([]);
   designers = signal<any[]>([]);
   qcInspections = signal<any[]>([]);
+  invoices = signal<any[]>([]);
+
+  showInvoiceView = signal(false);
+  selectedInvoice = signal<any | null>(null);
 
   assignMachineOperatorId: number | '' = '';
   assignBendingOperatorId: number | '' = '';
@@ -375,6 +433,17 @@ export class JobCardDetailComponent implements OnInit {
     return !job.is_locked && job.status === 'Pending';
   }
 
+  canViewInvoices(): boolean {
+    return this.auth.hasPermission('production.invoicing.view') || this.auth.hasPermission('production.dispatch.view') || this.auth.hasPermission('jobcards.view_all');
+  }
+
+  canViewQcReport(qc: any): boolean {
+    if (qc.inspection_type === 'Bending') {
+      return this.auth.hasPermission('production.bending_qc.view') || this.auth.hasPermission('jobcards.view_all');
+    }
+    return this.auth.hasPermission('production.cutting_qc.view') || this.auth.hasPermission('jobcards.view_all');
+  }
+
   loadDesigners(): void {
     if (!this.canAssignDesigner()) {
       return;
@@ -415,6 +484,7 @@ export class JobCardDetailComponent implements OnInit {
         this.assignDesignerId = res.programmer_user_id || '';
         this.loadOperatorOptions();
         this.loadQcInspections(Number(id));
+        this.loadInvoices(Number(id));
       },
       error: () => this.notification.error('Failed to load Job Card details.')
     });
@@ -429,6 +499,34 @@ export class JobCardDetailComponent implements OnInit {
         console.error('Failed to load QC inspections', err);
       }
     });
+  }
+
+  loadInvoices(jobCardId: number) {
+    if (!this.canViewInvoices()) return;
+    this.api.get<{ invoices: any[] }>(`invoices`, { job_card_id: jobCardId }).subscribe({
+      next: (res) => {
+        this.invoices.set(res.invoices || []);
+      },
+      error: (err) => {
+        console.error('Failed to load invoices', err);
+      }
+    });
+  }
+
+  viewInvoice(invoice: any) {
+    // If the invoice lacks full customer data, we need to load it. 
+    // Actually, listInvoices includes customer and processes. So it's fine.
+    this.selectedInvoice.set(invoice);
+    this.showInvoiceView.set(true);
+  }
+
+  closeInvoiceView() {
+    this.showInvoiceView.set(false);
+    this.selectedInvoice.set(null);
+  }
+
+  printInvoice() {
+    window.print();
   }
 
   generateInvoice() {

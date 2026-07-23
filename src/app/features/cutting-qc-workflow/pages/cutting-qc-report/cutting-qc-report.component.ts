@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../../../core/services/api.service';
 import { PrinterIcon, ArrowLeftIcon } from 'lucide-angular';
@@ -8,13 +8,14 @@ import { LucideAngularModule } from 'lucide-angular';
 @Component({
   selector: 'app-cutting-qc-report',
   standalone: true,
-  imports: [CommonModule, RouterLink, LucideAngularModule],
+  imports: [CommonModule, LucideAngularModule],
   templateUrl: './cutting-qc-report.component.html',
   styleUrl: './cutting-qc-report.component.scss'
 })
 export class CuttingQcReportComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private api = inject(ApiService);
+  private location = inject(Location);
 
   readonly PrinterIcon = PrinterIcon;
   readonly ArrowLeftIcon = ArrowLeftIcon;
@@ -49,5 +50,9 @@ export class CuttingQcReportComponent implements OnInit {
 
   printReport() {
     window.print();
+  }
+
+  goBack() {
+    this.location.back();
   }
 }

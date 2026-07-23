@@ -1,4 +1,4 @@
-export type BendingWorkflowTab = 'pending' | 'in_progress' | 'stopped';
+export type BendingWorkflowTab = 'pending' | 'in_progress' | 'stopped' | 'completed';
 
 export interface BendingWorkflowTabConfig {
   key: BendingWorkflowTab;
@@ -21,6 +21,7 @@ export const BENDING_TAB_ROUTES: Record<BendingWorkflowTab, string> = {
   pending: '/production/bending/pending',
   in_progress: '/production/bending/in-progress',
   stopped: '/production/bending/stopped',
+  completed: '/production/bending/completed',
 };
 
 export const BENDING_WORKFLOW_TABS: BendingWorkflowTabConfig[] = [
@@ -42,6 +43,12 @@ export const BENDING_WORKFLOW_TABS: BendingWorkflowTabConfig[] = [
     badgeClass: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
     emptyMessage: 'No stopped bending jobs.',
   },
+  {
+    key: 'completed',
+    label: 'Completed Jobs',
+    badgeClass: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
+    emptyMessage: 'No completed bending jobs.',
+  },
 ];
 
 /** Production Workflow sidebar entries for bending operator stages */
@@ -58,6 +65,13 @@ export const BENDING_PRODUCTION_MENU = [
     path: '/production/bending/stopped',
     icon: '⏸️',
     bendingTab: 'stopped' as BendingWorkflowTab,
+    permission: 'production.bending.view',
+  },
+  {
+    label: 'Completed Jobs',
+    path: '/production/bending/completed',
+    icon: '✅',
+    bendingTab: 'completed' as BendingWorkflowTab,
     permission: 'production.bending.view',
   },
 ];
