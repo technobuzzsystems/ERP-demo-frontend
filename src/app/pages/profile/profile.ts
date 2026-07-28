@@ -30,14 +30,14 @@ import { LucideUser, LucideLock, LucideEye, LucideEyeOff } from '@lucide/angular
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             
             <div class="flex items-center gap-5">
-              <div class="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-2xl border border-emerald-100/50 shadow-sm shrink-0">
+              <div class="w-16 h-16 rounded-2xl bg-primary-50 text-primary-600 flex items-center justify-center font-bold text-2xl border border-primary-100/50 shadow-sm shrink-0">
                 {{ profile()?.username?.[0]?.toUpperCase() }}
               </div>
               <div>
                 <h2 class="text-[22px] font-extrabold tracking-tight text-gray-900 leading-none mb-1">
                   {{ profile()?.full_name || profile()?.username }}
                 </h2>
-                <p class="text-[11px] font-bold tracking-widest text-emerald-600 uppercase leading-none mb-3">
+                <p class="text-[11px] font-bold tracking-widest text-primary-600 uppercase leading-none mb-3">
                   {{ profile()?.role }}
                 </p>
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-medium text-gray-500">
@@ -47,9 +47,9 @@ import { LucideUser, LucideLock, LucideEye, LucideEyeOff } from '@lucide/angular
                   
                   <span class="flex items-center gap-1.5">
                     <span class="w-2 h-2 rounded-full" 
-                          [class.bg-emerald-500]="profile()?.status === 'Active'" 
+                          [class.bg-primary-500]="profile()?.status === 'Active'" 
                           [class.bg-gray-400]="profile()?.status !== 'Active'"></span>
-                    <span [class.text-emerald-700]="profile()?.status === 'Active'">
+                    <span [class.text-primary-700]="profile()?.status === 'Active'">
                       {{ profile()?.status || 'Active' }}
                     </span>
                   </span>
@@ -86,7 +86,7 @@ import { LucideUser, LucideLock, LucideEye, LucideEyeOff } from '@lucide/angular
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-4">
                 <div>
                   <span class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">User Code</span>
-                  <span class="text-sm font-semibold font-mono text-emerald-600">{{ profile()?.user_code }}</span>
+                  <span class="text-sm font-semibold font-mono text-primary-600">{{ profile()?.user_code }}</span>
                 </div>
                 <div>
                   <span class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">Username</span>
@@ -107,8 +107,8 @@ import { LucideUser, LucideLock, LucideEye, LucideEyeOff } from '@lucide/angular
                 <div>
                   <span class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">Status</span>
                   <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold"
-                        [class.bg-emerald-50]="profile()?.status === 'Active'"
-                        [class.text-emerald-700]="profile()?.status === 'Active'"
+                        [class.bg-primary-50]="profile()?.status === 'Active'"
+                        [class.text-primary-700]="profile()?.status === 'Active'"
                         [class.bg-gray-50]="profile()?.status !== 'Active'"
                         [class.text-gray-600]="profile()?.status !== 'Active'">
                     {{ profile()?.status || 'Active' }}
@@ -125,12 +125,12 @@ import { LucideUser, LucideLock, LucideEye, LucideEyeOff } from '@lucide/angular
                   <div>
                     <label class="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Full Name <span class="text-rose-500">*</span></label>
                     <input type="text" [(ngModel)]="editFullName" name="fullName" required
-                           class="w-full px-3 py-2 rounded-lg bg-white border border-gray-200 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all" />
+                           class="w-full px-3 py-2 rounded-lg bg-white border border-gray-200 text-sm outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all" />
                   </div>
                   <div>
                     <label class="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Email <span class="text-rose-500">*</span></label>
                     <input type="email" [(ngModel)]="editEmail" name="email" required
-                           class="w-full px-3 py-2 rounded-lg bg-white border border-gray-200 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all" />
+                           class="w-full px-3 py-2 rounded-lg bg-white border border-gray-200 text-sm outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all" />
                   </div>
                 </div>
                 <div class="rounded-lg bg-gray-50 border border-gray-200 p-3 text-xs text-gray-500">
@@ -142,7 +142,7 @@ import { LucideUser, LucideLock, LucideEye, LucideEyeOff } from '@lucide/angular
                     Cancel
                   </button>
                   <button type="submit" [disabled]="savingProfile()"
-                          class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold disabled:opacity-50 transition-colors shadow-sm">
+                          class="flex-1 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-500 text-white text-sm font-semibold disabled:opacity-50 transition-colors shadow-sm">
                     Save Changes
                   </button>
                 </div>
@@ -167,7 +167,7 @@ import { LucideUser, LucideLock, LucideEye, LucideEyeOff } from '@lucide/angular
                 <label class="block text-xs font-medium text-gray-600 mb-1.5">Current Password <span class="text-rose-500">*</span></label>
                 <div class="relative">
                   <input [type]="showOldPassword() ? 'text' : 'password'" [(ngModel)]="oldPassword" name="oldPassword" required autocomplete="current-password"
-                         class="w-full pl-3 pr-10 py-2 rounded-lg bg-white border border-gray-200 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-mono" />
+                         class="w-full pl-3 pr-10 py-2 rounded-lg bg-white border border-gray-200 text-sm outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all font-mono" />
                   <button type="button" (click)="showOldPassword.set(!showOldPassword())"
                           class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
                     <svg lucideEye *ngIf="!showOldPassword()" class="w-4 h-4"></svg>
@@ -180,7 +180,7 @@ import { LucideUser, LucideLock, LucideEye, LucideEyeOff } from '@lucide/angular
                 <label class="block text-xs font-medium text-gray-600 mb-1.5">New Password <span class="text-rose-500">*</span></label>
                 <div class="relative">
                   <input [type]="showNewPassword() ? 'text' : 'password'" [(ngModel)]="newPassword" name="newPassword" required autocomplete="new-password"
-                         class="w-full pl-3 pr-10 py-2 rounded-lg bg-white border border-gray-200 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-mono" />
+                         class="w-full pl-3 pr-10 py-2 rounded-lg bg-white border border-gray-200 text-sm outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all font-mono" />
                   <button type="button" (click)="showNewPassword.set(!showNewPassword())"
                           class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
                     <svg lucideEye *ngIf="!showNewPassword()" class="w-4 h-4"></svg>
@@ -194,7 +194,7 @@ import { LucideUser, LucideLock, LucideEye, LucideEyeOff } from '@lucide/angular
                 <label class="block text-xs font-medium text-gray-600 mb-1.5">Confirm New Password <span class="text-rose-500">*</span></label>
                 <div class="relative">
                   <input [type]="showConfirmPassword() ? 'text' : 'password'" [(ngModel)]="confirmPassword" name="confirmPassword" required autocomplete="new-password"
-                         class="w-full pl-3 pr-10 py-2 rounded-lg bg-white border border-gray-200 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-mono" />
+                         class="w-full pl-3 pr-10 py-2 rounded-lg bg-white border border-gray-200 text-sm outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all font-mono" />
                   <button type="button" (click)="showConfirmPassword.set(!showConfirmPassword())"
                           class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
                     <svg lucideEye *ngIf="!showConfirmPassword()" class="w-4 h-4"></svg>
@@ -205,7 +205,7 @@ import { LucideUser, LucideLock, LucideEye, LucideEyeOff } from '@lucide/angular
 
               <div class="pt-3">
                 <button type="submit" [disabled]="changingPassword()"
-                        class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold disabled:opacity-50 transition-colors shadow-sm">
+                        class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-500 text-white text-sm font-semibold disabled:opacity-50 transition-colors shadow-sm">
                   Update Password
                 </button>
               </div>
