@@ -122,7 +122,7 @@ export class SidebarIconComponent {
     SidebarIconComponent
   ],
   template: `
-    <div class="min-h-screen flex bg-[#F8FAFC] text-gray-900 font-sans font-[Inter]">
+    <div class="h-screen overflow-hidden flex bg-[#F8FAFC] text-gray-900 font-sans font-[Inter]">
       
       <!-- Floating Premium Sidebar -->
       <aside [class.translate-x-0]="sidebarOpen()" [class.-translate-x-[110%]]="!sidebarOpen()"
@@ -228,10 +228,10 @@ export class SidebarIconComponent {
       </aside>
 
       <!-- Main Workspace Area -->
-      <div class="flex-1 flex flex-col min-w-0 md:pl-[280px]">
+      <div class="flex-1 flex flex-col min-w-0 md:pl-[280px] h-screen">
         
         <!-- Sticky Header Wrapper -->
-        <div class="sticky top-0 z-40 bg-white border-b border-gray-200 shadow-sm h-[72px]">
+        <div class="shrink-0 relative z-40 bg-white border-b border-gray-200 shadow-sm h-[72px]">
           <!-- Premium Header -->
           <header class="w-full h-full flex items-center justify-between px-6">
           
@@ -316,7 +316,7 @@ export class SidebarIconComponent {
         </div>
 
         <!-- Sub-Route View Outlet -->
-        <main class="flex-1 w-full p-6 md:p-8">
+        <main class="flex-1 w-full p-6 md:p-8 overflow-y-auto relative">
           <router-outlet></router-outlet>
         </main>
       </div>

@@ -43,126 +43,148 @@ export type ChartOptions = {
     } @else if (isOperator()) {
       <app-operator-dashboard></app-operator-dashboard>
     } @else {
-      <!-- Premium Admin Dashboard -->
       <div class="space-y-6 max-w-[1600px] mx-auto animate-in fade-in duration-500">
         
-        <!-- Hero Section -->
-        <div class="glass-panel overflow-hidden relative">
-          <div class="absolute right-0 top-0 w-1/3 h-full bg-gradient-to-l from-primary-50 to-transparent"></div>
-          <div class="p-8 relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div>
-              <h2 class="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Good afternoon, {{ currentUser()?.username || 'Admin' }}</h2>
-              <p class="text-gray-500 font-medium mt-2 max-w-xl">Here is what’s happening with your manufacturing facility today. Production is running at 94% efficiency.</p>
-            </div>
-            <div class="flex items-center gap-3">
-              <button class="erp-btn-secondary">
-                <span class="material-symbols-outlined text-[18px]">download</span>
-                Download Report
-              </button>
-              <button class="erp-btn-primary">
-                <span class="material-symbols-outlined text-[18px]">add</span>
-                New Job Card
-              </button>
-            </div>
+        <!-- Hero Section (Visible to all in this layout) -->
+          <div class="glass-panel overflow-hidden relative">
+            <div class="absolute right-0 top-0 w-1/3 h-full bg-gradient-to-l from-primary-50 to-transparent"></div>
+            <div class="p-8 relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div>
+                <h2 class="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Good afternoon, {{ currentUser()?.username || 'Admin' }}</h2>
+                @if (hasPermission('production.view') || isAdmin()) {
+                  <p class="text-gray-500 font-medium mt-2 max-w-xl">Here is what’s happening with your manufacturing facility today. Production is running at 94% efficiency.</p>
+                } @else {
+                  <p class="text-gray-500 font-medium mt-2 max-w-xl">Here is the summary of your activities and pending tasks today.</p>
+                }
+              </div>
+              <div class="flex items-center gap-3">
+                @if (hasPermission('reports.view') || isAdmin()) {
+                  <button class="erp-btn-secondary">
+                    <span class="material-symbols-outlined text-[18px]">download</span>
+                    Download Report
+                  </button>
+                }
+                @if (hasPermission('jobcards.create') || isAdmin()) {
+                  <button class="erp-btn-primary">
+                    <span class="material-symbols-outlined text-[18px]">add</span>
+                    New Job Card
+                  </button>
+                }
+              </div>
           </div>
         </div>
 
         <!-- KPI Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div class="glass-panel p-6 flex flex-col gap-4">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center">
-                <span class="material-symbols-outlined">request_quote</span>
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+          
+          @if (hasPermission('invoices.view') || isAdmin()) {
+            <div class="glass-panel p-6 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <span class="material-symbols-outlined">request_quote</span>
+                </div>
+                <span class="text-xs font-bold text-success flex items-center gap-1 bg-success/10 px-2 py-1 rounded-full">+12.5%</span>
               </div>
-              <span class="text-xs font-bold text-success flex items-center gap-1 bg-success/10 px-2 py-1 rounded-full">+12.5%</span>
+              <div>
+                <p class="text-sm font-semibold text-gray-500 mb-1">Total Revenue</p>
+                <h3 class="text-3xl font-extrabold text-gray-900">₹4.2M</h3>
+              </div>
             </div>
-            <div>
-              <p class="text-sm font-semibold text-gray-500 mb-1">Total Revenue</p>
-              <h3 class="text-3xl font-extrabold text-gray-900">₹4.2M</h3>
-            </div>
-          </div>
+          }
 
-          <div class="glass-panel p-6 flex flex-col gap-4">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-                <span class="material-symbols-outlined">receipt_long</span>
+          @if (hasPermission('jobcards.view') || isAdmin()) {
+            <div class="glass-panel p-6 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                  <span class="material-symbols-outlined">receipt_long</span>
+                </div>
+                <span class="text-xs font-bold text-success flex items-center gap-1 bg-success/10 px-2 py-1 rounded-full">+8.2%</span>
               </div>
-              <span class="text-xs font-bold text-success flex items-center gap-1 bg-success/10 px-2 py-1 rounded-full">+8.2%</span>
+              <div>
+                <p class="text-sm font-semibold text-gray-500 mb-1">Active Job Cards</p>
+                <h3 class="text-3xl font-extrabold text-gray-900">142</h3>
+              </div>
             </div>
-            <div>
-              <p class="text-sm font-semibold text-gray-500 mb-1">Active Job Cards</p>
-              <h3 class="text-3xl font-extrabold text-gray-900">142</h3>
-            </div>
-          </div>
+          }
 
-          <div class="glass-panel p-6 flex flex-col gap-4">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
-                <span class="material-symbols-outlined">inventory_2</span>
+          @if (hasPermission('inquiries.view') || isAdmin()) {
+            <div class="glass-panel p-6 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <span class="material-symbols-outlined">contact_support</span>
+                </div>
+                <span class="text-xs font-bold text-warning flex items-center gap-1 bg-warning/10 px-2 py-1 rounded-full">-2.4%</span>
               </div>
-              <span class="text-xs font-bold text-danger flex items-center gap-1 bg-danger/10 px-2 py-1 rounded-full">-2.4%</span>
+              <div>
+                <p class="text-sm font-semibold text-gray-500 mb-1">Pending Inquiries</p>
+                <h3 class="text-3xl font-extrabold text-gray-900">28</h3>
+              </div>
             </div>
-            <div>
-              <p class="text-sm font-semibold text-gray-500 mb-1">Pending Dispatches</p>
-              <h3 class="text-3xl font-extrabold text-gray-900">28</h3>
-            </div>
-          </div>
+          }
 
-          <div class="glass-panel p-6 flex flex-col gap-4">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <span class="material-symbols-outlined">speed</span>
+          @if (hasPermission('purchase_orders.view') || isAdmin()) {
+            <div class="glass-panel p-6 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <span class="material-symbols-outlined">speed</span>
+                </div>
+                <span class="text-xs font-bold text-success flex items-center gap-1 bg-success/10 px-2 py-1 rounded-full">+4.1%</span>
               </div>
-              <span class="text-xs font-bold text-success flex items-center gap-1 bg-success/10 px-2 py-1 rounded-full">+4.1%</span>
+              <div>
+                <p class="text-sm font-semibold text-gray-500 mb-1">OEE Average</p>
+                <h3 class="text-3xl font-extrabold text-gray-900">89%</h3>
+              </div>
             </div>
-            <div>
-              <p class="text-sm font-semibold text-gray-500 mb-1">OEE Average</p>
-              <h3 class="text-3xl font-extrabold text-gray-900">89%</h3>
-            </div>
-          </div>
+          }
         </div>
+
+
 
         <!-- Main Content Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
-          <!-- Charts Section (Spans 2 columns) -->
+          <!-- Charts Section & Job Cards (Spans 2 columns) -->
           <div class="lg:col-span-2 space-y-6">
-            <div class="glass-panel p-6">
-              <div class="flex justify-between items-center mb-6">
-                <div>
-                  <h3 class="font-bold text-gray-900 text-lg">Production Output vs Targets</h3>
-                  <p class="text-sm text-gray-500 mt-1">Weekly performance across all major manufacturing hubs</p>
+            
+            @if (hasPermission('production.view') || isAdmin()) {
+              <div class="glass-panel p-6">
+                <div class="flex justify-between items-center mb-6">
+                  <div>
+                    <h3 class="font-bold text-gray-900 text-lg">Production Output vs Targets</h3>
+                    <p class="text-sm text-gray-500 mt-1">Weekly performance across all major manufacturing hubs</p>
+                  </div>
+                  <select class="erp-select !py-2 !w-auto text-sm">
+                    <option>This Week</option>
+                    <option>Last Week</option>
+                    <option>This Month</option>
+                  </select>
                 </div>
-                <select class="erp-select !py-2 !w-auto text-sm">
-                  <option>This Week</option>
-                  <option>Last Week</option>
-                  <option>This Month</option>
-                </select>
+                <div id="chart">
+                  <apx-chart
+                    [series]="chartOptions.series"
+                    [chart]="chartOptions.chart"
+                    [xaxis]="chartOptions.xaxis"
+                    [stroke]="chartOptions.stroke"
+                    [tooltip]="chartOptions.tooltip"
+                    [dataLabels]="chartOptions.dataLabels"
+                    [grid]="chartOptions.grid"
+                    [fill]="chartOptions.fill"
+                    [colors]="chartOptions.colors"
+                    [yaxis]="chartOptions.yaxis"
+                  ></apx-chart>
+                </div>
               </div>
-              <div id="chart">
-                <apx-chart
-                  [series]="chartOptions.series"
-                  [chart]="chartOptions.chart"
-                  [xaxis]="chartOptions.xaxis"
-                  [stroke]="chartOptions.stroke"
-                  [tooltip]="chartOptions.tooltip"
-                  [dataLabels]="chartOptions.dataLabels"
-                  [grid]="chartOptions.grid"
-                  [fill]="chartOptions.fill"
-                  [colors]="chartOptions.colors"
-                  [yaxis]="chartOptions.yaxis"
-                ></apx-chart>
-              </div>
-            </div>
+            }
 
-            <!-- Active Job Cards Table Mockup -->
-            <div class="glass-panel p-0 overflow-hidden">
-              <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-                <h3 class="font-bold text-gray-900">Critical Active Jobs</h3>
-                <button class="text-primary-600 font-semibold text-sm hover:text-primary-700 transition-colors">View All</button>
-              </div>
-              <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
+            @if (hasPermission('jobcards.view') || isAdmin()) {
+              <!-- Active Job Cards Table Mockup -->
+              <div class="glass-panel p-0 overflow-hidden">
+                <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                  <h3 class="font-bold text-gray-900">Critical Active Jobs</h3>
+                  <button class="text-primary-600 font-semibold text-sm hover:text-primary-700 transition-colors">View All</button>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse">
                   <thead>
                     <tr class="bg-white border-b border-gray-100">
                       <th class="py-4 px-6 text-xs font-bold text-gray-500 uppercase tracking-wider">Job ID</th>
@@ -213,6 +235,7 @@ export type ChartOptions = {
                 </table>
               </div>
             </div>
+            }
           </div>
 
           <!-- Side Panel (Spans 1 column) -->
@@ -231,9 +254,10 @@ export type ChartOptions = {
               </div>
             </div>
 
-            <!-- Recent Activity Timeline -->
-            <div class="glass-panel p-6">
-              <h3 class="font-bold text-gray-900 mb-6">Recent Activity</h3>
+            @if (hasPermission('production.view') || isAdmin()) {
+              <!-- Recent Activity Timeline -->
+              <div class="glass-panel p-6">
+                <h3 class="font-bold text-gray-900 mb-6">Recent Activity</h3>
               <div class="space-y-6 relative before:absolute before:inset-0 before:ml-[11px] before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-300 before:to-transparent">
                 
                 <!-- Activity Item -->
@@ -282,6 +306,8 @@ export type ChartOptions = {
                 
               </div>
             </div>
+
+            }
 
           </div>
         </div>
@@ -388,6 +414,11 @@ export class DashboardComponent implements OnInit {
 
   isOperator(): boolean {
     return hasOperationalPermissions(this.auth);
+  }
+
+  isAdmin(): boolean {
+    const user = this.currentUser();
+    return user?.role?.toLowerCase() === 'admin' || user?.role_code?.toLowerCase() === 'admin';
   }
 
   getAuthorizedQuickLinks() {
