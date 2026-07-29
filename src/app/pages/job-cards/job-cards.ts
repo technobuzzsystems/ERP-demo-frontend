@@ -370,6 +370,7 @@ interface JobCardListResponse {
                     <option *ngFor="let operator of bendingOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
                   </select>
                 </div>
+
                 <div class="flex items-center gap-3 py-2">
                   <div class="relative flex items-center">
                     <input type="checkbox" [(ngModel)]="formBendingDrawingAttached" name="formBendingDrawingAttached" [disabled]="!formBendingRequired" id="formBendingDrawingAttached" class="peer w-5 h-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer appearance-none checked:bg-emerald-600 checked:border-transparent transition-all disabled:opacity-50">

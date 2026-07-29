@@ -151,10 +151,18 @@ export class CuttingQcInspectionComponent implements OnInit {
   }
 
   addDimensionRow() {
-    this.dimensionalRows.update(rows => [
-      ...rows,
-      { dimension: '', tolerance: '', instrument: '', samples: ['', '', '', '', '', '', '', ''] }
-    ]);
+    this.dimensionalRows.update(rows => {
+      const lastRow = rows.length > 0 ? rows[rows.length - 1] : null;
+      return [
+        ...rows,
+        { 
+          dimension: '', 
+          tolerance: lastRow ? lastRow.tolerance : '', 
+          instrument: lastRow ? lastRow.instrument : '', 
+          samples: ['', '', '', '', '', '', '', ''] 
+        }
+      ];
+    });
   }
 
   removeDimensionRow(index: number) {

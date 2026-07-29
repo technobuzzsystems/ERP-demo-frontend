@@ -64,6 +64,11 @@ export class BendingQcInspectionComponent implements OnInit {
   acceptedQty = signal<number>(0);
   rejectedQty = signal<number>(0);
   reworkQty = signal<number>(0);
+  
+  actualPartsBent = signal<number | null>(null);
+  actualBendsPerPart = signal<number | null>(null);
+  bendingQcDeviationReason = signal<string>('');
+
   remarks = signal<string>('');
   rejectReason = signal<string>('');
   rejectReasonNote = signal<string>('');
@@ -139,14 +144,29 @@ export class BendingQcInspectionComponent implements OnInit {
     this.acceptedQty.set(draft.accepted_qty || 0);
     this.rejectedQty.set(draft.rejected_qty || 0);
     this.reworkQty.set(draft.rework_qty || 0);
+    
+    // Default actuals to expected if not set
+    if (this.jobCard()) {
+      this.actualPartsBent.set(this.jobCard().job_qty || 0);
+      this.actualBendsPerPart.set(this.jobCard().bending_strokes || 0);
+    }
+    
     this.remarks.set(draft.remarks || '');
   }
 
   addDimensionRow() {
-    this.dimensionalRows.update(rows => [
-      ...rows,
-      { dimension: '', tolerance: '', instrument: '', samples: ['', '', '', '', '', '', '', ''] }
-    ]);
+    this.dimensionalRows.update(rows => {
+      const lastRow = rows.length > 0 ? rows[rows.length - 1] : null;
+      return [
+        ...rows,
+        { 
+          dimension: '', 
+          tolerance: lastRow ? lastRow.tolerance : '', 
+          instrument: lastRow ? lastRow.instrument : '', 
+          samples: ['', '', '', '', '', '', '', ''] 
+        }
+      ];
+    });
   }
 
   removeDimensionRow(index: number) {
@@ -182,6 +202,25 @@ export class BendingQcInspectionComponent implements OnInit {
       this.showRejectDialog.set(true);
       return;
     }
+
+    if (action === 'pass') {
+      const job = this.jobCard();
+      const expectedParts = job?.job_qty || 0;
+      const expectedBends = job?.bending_strokes || 0;
+      const actualParts = this.actualPartsBent() || 0;
+      const actualBends = this.actualBendsPerPart() || 0;
+
+      if (actualParts !== expectedParts || actualBends !== expectedBends) {
+        if (!this.bendingQcDeviationReason().trim()) {
+          this.notification.error('A deviation reason is mandatory when actual bent quantities do not match the expected quantities.');
+          return;
+        }
+        if (!this.remarks().trim()) {
+          this.notification.error('Remarks are mandatory when actual bent quantities do not match the expected quantities.');
+          return;
+        }
+      }
+    }
     
     this.saveAndSubmit(action);
   }
@@ -210,6 +249,9 @@ export class BendingQcInspectionComponent implements OnInit {
       accepted_qty: this.acceptedQty(),
       rejected_qty: this.rejectedQty(),
       remarks: this.remarks(),
+      actual_parts_bent: this.actualPartsBent(),
+      actual_bends_per_part: this.actualBendsPerPart(),
+      bending_qc_deviation_reason: this.bendingQcDeviationReason(),
     };
     
     if (action === 'reject' || action === 'rework') {
