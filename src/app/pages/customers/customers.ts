@@ -253,7 +253,7 @@ interface CustomerListResponse {
             <option value="created_at">Sort: Newest</option>
             <option value="name">Sort: Contact</option>
           </select>
-          <button (click)="showCreateModal.set(true)" 
+          <button (click)="openAddModal()" 
                   class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center justify-center gap-2 shrink-0">
             <span>➕</span> Add Customer
           </button>
@@ -265,10 +265,7 @@ interface CustomerListResponse {
               <tr class="text-gray-500 border-b border-gray-200 dark:border-gray-200 ">
                 <th class="py-3 px-3">Code / ID</th>
                 <th class="py-3 px-3">Company / Client Name</th>
-                <th class="py-3 px-3">GST Number</th>
                 <th class="py-3 px-3">Mobile</th>
-                <th class="py-3 px-3">Email</th>
-                <th class="py-3 px-3">Address</th>
                 <th class="py-3 px-3">Outstanding</th>
                 <th class="py-3 px-3 text-right">Actions</th>
               </tr>
@@ -284,26 +281,33 @@ interface CustomerListResponse {
                   <div class="font-semibold text-gray-900">{{ c.company_name }}</div>
                   <div class="text-[10px] text-gray-500">{{ c.name }}</div>
                 </td>
-                <td class="py-4 px-3 font-mono">{{ c.gst_number || 'N/A' }}</td>
                 <td class="py-4 px-3">{{ c.mobile }}</td>
-                <td class="py-4 px-3">{{ c.email || 'N/A' }}</td>
-                <td class="py-4 px-3 truncate max-w-[150px]">{{ c.address || 'N/A' }}</td>
                 <td class="py-4 px-3 font-semibold" [ngClass]="c.outstanding_amount > 0 ? 'text-amber-500' : 'text-gray-500'">
                   ₹{{ c.outstanding_amount }}
                 </td>
                 <td class="py-4 px-3 text-right space-x-2">
-                  <button type="button"
+                  <button type="button" title="Ledger"
                           (click)="viewLedger(c.id); $event.stopPropagation()"
-                          class="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-500 hover:text-white rounded-lg font-semibold transition-all">
-                    Ledger
+                          class="p-2 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-500 hover:text-white rounded-lg transition-all inline-flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                  </button>
+                  <button type="button" title="Edit"
+                          (click)="openEditModal(c); $event.stopPropagation()"
+                          class="p-2 bg-blue-500/10 hover:bg-blue-500 text-blue-500 hover:text-white rounded-lg transition-all inline-flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                  </button>
+                  <button type="button" title="Delete"
+                          (click)="promptDeleteCustomer(c.id); $event.stopPropagation()"
+                          class="p-2 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white rounded-lg transition-all inline-flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                   </button>
                 </td>
               </tr>
               <tr *ngIf="!loading() && !customers().length">
-                <td colspan="8" class="text-center py-6 text-gray-500">No customers found.</td>
+                <td colspan="5" class="text-center py-6 text-gray-500">No customers found.</td>
               </tr>
               <tr *ngIf="loading()">
-                <td colspan="8" class="text-center py-6 text-gray-500">Loading customers...</td>
+                <td colspan="5" class="text-center py-6 text-gray-500">Loading customers...</td>
               </tr>
             </tbody>
           </table>
@@ -332,39 +336,55 @@ interface CustomerListResponse {
       <!-- Create Customer Modal -->
       <div *ngIf="showCreateModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
         <div class="w-full max-w-lg p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 bg-white max-h-[90vh] overflow-y-auto space-y-4">
-          <h3 class="font-bold text-lg border-b border-gray-200 pb-3">Register New Customer</h3>
+          <h3 class="font-bold text-lg border-b border-gray-200 pb-3">{{ editCustomerId ? 'Edit Customer' : 'Register New Customer' }}</h3>
           
-          <form (ngSubmit)="onCreateCustomer()" class="space-y-4 text-xs">
+          <form #customerForm="ngForm" (ngSubmit)="customerForm.form.valid ? onSaveCustomer() : customerForm.form.markAllAsTouched()" class="space-y-4 text-xs">
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-gray-500 mb-1">Company Name</label>
-                <input type="text" [(ngModel)]="newCompany" name="newCompany" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
+                <label class="block text-gray-500 mb-1">Company Name <span class="text-rose-500">*</span></label>
+                <input type="text" [(ngModel)]="newCompany" name="newCompany" required #companyCtrl="ngModel" 
+                       class="w-full p-2.5 rounded-lg bg-white border outline-none"
+                       [ngClass]="companyCtrl.invalid && companyCtrl.touched ? 'border-rose-500' : 'border-gray-200 focus:border-emerald-500'">
+                <div *ngIf="companyCtrl.invalid && companyCtrl.touched" class="text-rose-500 mt-1 text-[10px]">
+                  Enter company name
+                </div>
               </div>
               <div>
                 <label class="block text-gray-500 mb-1">Contact Person</label>
-                <input type="text" [(ngModel)]="newName" name="newName" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
+                <input type="text" [(ngModel)]="newName" name="newName" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500">
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-gray-500 mb-1">Mobile</label>
-                <input type="text" [(ngModel)]="newMobile" name="newMobile" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
+                <label class="block text-gray-500 mb-1">Mobile <span class="text-rose-500">*</span></label>
+                <input type="text" [(ngModel)]="newMobile" name="newMobile" required pattern="^[0-9]{10}$" maxlength="10" #mobileCtrl="ngModel"
+                       (input)="newMobile = newMobile.replace(/[^0-9]/g, '').slice(0, 10)"
+                       class="w-full p-2.5 rounded-lg bg-white border outline-none"
+                       [ngClass]="mobileCtrl.invalid && mobileCtrl.touched ? 'border-rose-500' : 'border-gray-200 focus:border-emerald-500'">
+                <div *ngIf="mobileCtrl.invalid && mobileCtrl.touched" class="text-rose-500 mt-1 text-[10px]">
+                  Enter 10 digit number
+                </div>
               </div>
               <div>
                 <label class="block text-gray-500 mb-1">Email</label>
-                <input type="email" [(ngModel)]="newEmail" name="newEmail" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
+                <input type="email" [(ngModel)]="newEmail" name="newEmail" pattern="^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$" #emailCtrl="ngModel"
+                       class="w-full p-2.5 rounded-lg bg-white border outline-none"
+                       [ngClass]="emailCtrl.invalid && emailCtrl.touched ? 'border-rose-500' : 'border-gray-200 focus:border-emerald-500'">
+                <div *ngIf="emailCtrl.invalid && emailCtrl.touched" class="text-rose-500 mt-1 text-[10px]">
+                  Correct email format
+                </div>
               </div>
             </div>
 
             <div>
               <label class="block text-gray-500 mb-1">GST Number</label>
-              <input type="text" [(ngModel)]="newGST" name="newGST" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none">
+              <input type="text" [(ngModel)]="newGST" name="newGST" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500">
             </div>
 
             <div>
               <label class="block text-gray-500 mb-1">Address</label>
-              <textarea [(ngModel)]="newAddress" name="newAddress" rows="3" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none"></textarea>
+              <textarea [(ngModel)]="newAddress" name="newAddress" rows="3" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500"></textarea>
             </div>
 
             <div class="flex justify-end gap-3 pt-3">
@@ -372,6 +392,21 @@ interface CustomerListResponse {
               <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Save</button>
             </div>
           </form>
+        </div>
+      </div>
+
+      <!-- Delete Confirmation Modal -->
+      <div *ngIf="deleteConfirmId() !== null" class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div class="w-full max-w-sm p-6 bg-white border border-gray-200 shadow-sm rounded-2xl flex flex-col items-center text-center">
+          <div class="w-16 h-16 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mb-4">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+          </div>
+          <h3 class="font-bold text-gray-900 text-xl mb-2">Delete Customer</h3>
+          <p class="text-gray-500 text-sm mb-6">Are you sure you want to delete this customer? This action cannot be undone.</p>
+          <div class="flex gap-3 w-full">
+            <button (click)="deleteConfirmId.set(null)" class="flex-1 px-4 py-2.5 border border-gray-200 text-gray-700 hover:bg-gray-50 rounded-lg font-semibold transition-all text-sm">Cancel</button>
+            <button (click)="confirmDelete()" class="flex-1 px-4 py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg font-bold shadow-lg shadow-rose-600/20 transition-all text-sm">Delete</button>
+          </div>
         </div>
       </div>
 
@@ -394,6 +429,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
   outstandingFilter = '';
   sortBy = 'company_name';
   showCreateModal = signal<boolean>(false);
+  deleteConfirmId = signal<number | null>(null);
   loading = signal(false);
   ledgerLoading = signal(false);
   total = signal(0);
@@ -409,6 +445,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
   ledgerLimit = 10;
 
   // New customer form variables
+  editCustomerId: number | null = null;
   newCompany = '';
   newName = '';
   newMobile = '';
@@ -568,14 +605,68 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.loadLedger();
   }
 
-  onCreateCustomer() {
-    if (!this.newCompany || !this.newName || !this.newMobile) {
+  openAddModal() {
+    this.editCustomerId = null;
+    this.newCompany = '';
+    this.newName = '';
+    this.newMobile = '';
+    this.newEmail = '';
+    this.newGST = '';
+    this.newAddress = '';
+    this.showCreateModal.set(true);
+  }
+
+  openEditModal(c: CustomerItem) {
+    this.editCustomerId = c.id;
+    this.newCompany = c.company_name;
+    this.newName = c.name || '';
+    this.newMobile = c.mobile;
+    this.newEmail = c.email || '';
+    this.newGST = c.gst_number || '';
+    this.newAddress = c.address || '';
+    this.showCreateModal.set(true);
+  }
+
+  promptDeleteCustomer(id: number) {
+    this.deleteConfirmId.set(id);
+  }
+
+  confirmDelete() {
+    const id = this.deleteConfirmId();
+    if (!id) return;
+    
+    this.api.delete(`customers/${id}`).subscribe({
+      next: () => {
+        this.notification.success('Customer deleted successfully!');
+        this.deleteConfirmId.set(null);
+        this.loadCustomers();
+      },
+      error: (err: any) => {
+        this.deleteConfirmId.set(null);
+        const msg = err?.error?.error || 'Error deleting customer.';
+        this.notification.error(msg);
+      }
+    });
+  }
+
+  onSaveCustomer() {
+    if (!this.newCompany || !this.newMobile) {
       this.notification.error('Please fill in all required fields.');
       return;
     }
 
+    if (this.newMobile.length !== 10 || !/^[0-9]{10}$/.test(this.newMobile)) {
+      this.notification.error('Enter 10 digit number.');
+      return;
+    }
+
+    if (this.newEmail && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(this.newEmail)) {
+      this.notification.error('Correct email format required.');
+      return;
+    }
+
     const payload = {
-      name: this.newName,
+      name: this.newName, // Now optional
       company_name: this.newCompany,
       mobile: this.newMobile,
       email: this.newEmail,
@@ -584,21 +675,25 @@ export class CustomersComponent implements OnInit, OnDestroy {
       outstanding_amount: 0.00
     };
 
-    this.api.post<any>('customers', payload).subscribe({
-      next: () => {
-        this.notification.success('Customer registered successfully!');
-        this.showCreateModal.set(false);
-        this.loadCustomers();
-        // Clear fields
-        this.newCompany = '';
-        this.newName = '';
-        this.newMobile = '';
-        this.newEmail = '';
-        this.newGST = '';
-        this.newAddress = '';
-      },
-      error: () => this.notification.error('Error registering customer.')
-    });
+    if (this.editCustomerId) {
+      this.api.put<any>(`customers/${this.editCustomerId}`, payload).subscribe({
+        next: () => {
+          this.notification.success('Customer updated successfully!');
+          this.showCreateModal.set(false);
+          this.loadCustomers();
+        },
+        error: () => this.notification.error('Error updating customer.')
+      });
+    } else {
+      this.api.post<any>('customers', payload).subscribe({
+        next: () => {
+          this.notification.success('Customer registered successfully!');
+          this.showCreateModal.set(false);
+          this.loadCustomers();
+        },
+        error: () => this.notification.error('Error registering customer.')
+      });
+    }
   }
 
   // --- Invoice Viewing and Payment Logic ---

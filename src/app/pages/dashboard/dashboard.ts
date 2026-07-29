@@ -87,7 +87,7 @@ export type ChartOptions = {
               </div>
               <div>
                 <p class="text-sm font-semibold text-gray-500 mb-1">Total Revenue</p>
-                <h3 class="text-3xl font-extrabold text-gray-900">₹4.2M</h3>
+                <h3 class="text-3xl font-extrabold text-gray-900">{{ (dashboardData()?.totalRevenue || 0) | currency:'INR':'symbol':'1.0-0' }}</h3>
               </div>
             </div>
           }
@@ -102,7 +102,7 @@ export type ChartOptions = {
               </div>
               <div>
                 <p class="text-sm font-semibold text-gray-500 mb-1">Active Job Cards</p>
-                <h3 class="text-3xl font-extrabold text-gray-900">142</h3>
+                <h3 class="text-3xl font-extrabold text-gray-900">{{ dashboardData()?.activeJobCards || 0 }}</h3>
               </div>
             </div>
           }
@@ -117,7 +117,7 @@ export type ChartOptions = {
               </div>
               <div>
                 <p class="text-sm font-semibold text-gray-500 mb-1">Pending Inquiries</p>
-                <h3 class="text-3xl font-extrabold text-gray-900">28</h3>
+                <h3 class="text-3xl font-extrabold text-gray-900">{{ dashboardData()?.pendingInquiries || 0 }}</h3>
               </div>
             </div>
           }
@@ -195,42 +195,36 @@ export type ChartOptions = {
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-gray-50">
+                    @for (job of dashboardData()?.criticalJobs; track job.job_id) {
                     <tr class="hover:bg-gray-50/50 transition-colors group">
-                      <td class="py-4 px-6 font-semibold text-gray-900 group-hover:text-primary-600 transition-colors">#JC-2026-892</td>
-                      <td class="py-4 px-6 font-medium text-gray-600">Tata Motors</td>
-                      <td class="py-4 px-6"><span class="px-2.5 py-1 rounded-md text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100">Cutting</span></td>
+                      <td class="py-4 px-6 font-semibold text-gray-900 group-hover:text-primary-600 transition-colors">#{{ job.job_id }}</td>
+                      <td class="py-4 px-6 font-medium text-gray-600">{{ job.client }}</td>
+                      <td class="py-4 px-6">
+                        <span class="px-2.5 py-1 rounded-md text-xs font-bold border"
+                          [ngClass]="{
+                            'bg-blue-50 text-blue-700 border-blue-100': job.status !== 'Ready to Dispatch' && job.status !== 'Pending',
+                            'bg-emerald-50 text-emerald-700 border-emerald-100': job.status === 'Ready to Dispatch',
+                            'bg-amber-50 text-amber-700 border-amber-100': job.status === 'Pending'
+                          }">
+                          {{ job.status }}
+                        </span>
+                      </td>
                       <td class="py-4 px-6">
                         <div class="flex items-center gap-3">
-                          <div class="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden"><div class="h-full bg-blue-500 w-[45%]"></div></div>
-                          <span class="text-xs font-bold text-gray-600">45%</span>
+                          <div class="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+                            <div class="h-full bg-primary-500" [style.width.%]="job.progress"></div>
+                          </div>
+                          <span class="text-xs font-bold text-gray-600">{{ job.progress }}%</span>
                         </div>
                       </td>
-                      <td class="py-4 px-6 text-right font-medium text-gray-900">Today, 5:00 PM</td>
+                      <td class="py-4 px-6 text-right font-medium text-gray-900">{{ job.deadline | date:'MMM d, y' }}</td>
                     </tr>
-                    <tr class="hover:bg-gray-50/50 transition-colors group">
-                      <td class="py-4 px-6 font-semibold text-gray-900 group-hover:text-primary-600 transition-colors">#JC-2026-891</td>
-                      <td class="py-4 px-6 font-medium text-gray-600">Mahindra & Mahindra</td>
-                      <td class="py-4 px-6"><span class="px-2.5 py-1 rounded-md text-xs font-bold bg-amber-50 text-amber-700 border border-amber-100">Bending QC</span></td>
-                      <td class="py-4 px-6">
-                        <div class="flex items-center gap-3">
-                          <div class="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden"><div class="h-full bg-amber-500 w-[78%]"></div></div>
-                          <span class="text-xs font-bold text-gray-600">78%</span>
-                        </div>
-                      </td>
-                      <td class="py-4 px-6 text-right font-medium text-gray-900">Tomorrow</td>
-                    </tr>
-                    <tr class="hover:bg-gray-50/50 transition-colors group">
-                      <td class="py-4 px-6 font-semibold text-gray-900 group-hover:text-primary-600 transition-colors">#JC-2026-890</td>
-                      <td class="py-4 px-6 font-medium text-gray-600">L&T Heavy Engineering</td>
-                      <td class="py-4 px-6"><span class="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">Ready to Dispatch</span></td>
-                      <td class="py-4 px-6">
-                        <div class="flex items-center gap-3">
-                          <div class="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden"><div class="h-full bg-emerald-500 w-[100%]"></div></div>
-                          <span class="text-xs font-bold text-gray-600">100%</span>
-                        </div>
-                      </td>
-                      <td class="py-4 px-6 text-right font-medium text-gray-900">Aug 2, 2026</td>
-                    </tr>
+                    }
+                    @empty {
+                      <tr>
+                        <td colspan="5" class="py-8 text-center text-gray-500 font-medium">No critical jobs found.</td>
+                      </tr>
+                    }
                   </tbody>
                 </table>
               </div>
@@ -322,6 +316,7 @@ export class DashboardComponent implements OnInit {
   private readonly router = inject(Router);
 
   public chartOptions: Partial<ChartOptions> | any;
+  public dashboardData = signal<any>(null);
 
   constructor() {
     this.chartOptions = {
@@ -457,5 +452,17 @@ export class DashboardComponent implements OnInit {
   }
 
   ngOnInit() {
+    if (!this.isDesigner() && !this.isOperator() && (this.hasPermission('production.view') || this.isAdmin())) {
+      this.fetchAdminDashboard();
+    }
+  }
+
+  fetchAdminDashboard() {
+    this.api.get<any>('api/dashboard/admin').subscribe({
+      next: (data) => {
+        this.dashboardData.set(data);
+      },
+      error: (err) => console.error('Failed to load admin dashboard:', err)
+    });
   }
 }

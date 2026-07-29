@@ -26,9 +26,49 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
     });
   }
 
+  const isAuthRoute = req.url.includes('/auth/login') || req.url.includes('/auth/refresh');
+  
+  if (token && !isAuthRoute && authService.isTokenExpired(token)) {
+    if (!isRefreshing) {
+      isRefreshing = true;
+      refreshTokenSubject.next(null);
+
+      return authService.refreshToken().pipe(
+        switchMap((res: any) => {
+          isRefreshing = false;
+          refreshTokenSubject.next(res.token);
+          req = req.clone({
+            setHeaders: {
+              Authorization: `Bearer ${res.token}`
+            }
+          });
+          return next(req);
+        }),
+        catchError((refreshError) => {
+          isRefreshing = false;
+          authService.clearLocalSession();
+          router.navigate(['/login']);
+          return throwError(() => refreshError);
+        })
+      );
+    } else {
+      return refreshTokenSubject.pipe(
+        filter(t => t != null),
+        take(1),
+        switchMap(jwt => {
+          return next(req.clone({
+            setHeaders: {
+              Authorization: `Bearer ${jwt}`
+            }
+          }));
+        })
+      );
+    }
+  }
+
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 && !req.url.includes('/auth/login') && !req.url.includes('/auth/refresh')) {
+      if (error.status === 401 && !isAuthRoute) {
         if (!isRefreshing) {
           isRefreshing = true;
           refreshTokenSubject.next(null);
@@ -53,7 +93,7 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
           );
         } else {
           return refreshTokenSubject.pipe(
-            filter(token => token != null),
+            filter(t => t != null),
             take(1),
             switchMap(jwt => {
               return next(req.clone({

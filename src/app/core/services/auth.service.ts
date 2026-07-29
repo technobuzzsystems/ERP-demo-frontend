@@ -72,7 +72,22 @@ export class AuthService {
   }
 
   isLoggedIn(): boolean {
-    return !!this.token();
+    const currentToken = this.token();
+    if (!currentToken) return false;
+    // We consider them logged in if they have a token, even if expired, 
+    // because the interceptor will attempt to refresh it.
+    return true;
+  }
+
+  isTokenExpired(token: string): boolean {
+    if (!token) return true;
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      // Add a 10 second buffer to prevent edge cases
+      return payload.exp ? (Math.floor(Date.now() / 1000) >= payload.exp - 10) : false;
+    } catch (e) {
+      return true;
+    }
   }
 
   login(credentials: { username: string; password: string }): Observable<LoginResponse> {
