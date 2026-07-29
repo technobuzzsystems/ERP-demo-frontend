@@ -13,7 +13,9 @@ import { MatStepper, MatStepperModule } from '@angular/material/stepper';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { takeUntil, Subject } from 'rxjs';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { MatInputModule } from '@angular/material/input';
+import { takeUntil, Subject, forkJoin, Observable } from 'rxjs';
 import { ApiService } from '../../../../core/services/api.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -110,6 +112,8 @@ const FIELD_STEP_INDEX: Partial<Record<FormControlName, number>> = {
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    MatAutocompleteModule,
+    MatInputModule,
     JobCardPrintComponent,
     PageBackNavComponent,
   ],
@@ -141,8 +145,25 @@ export class JobCardFormComponent implements OnInit {
   readonly drawings = signal<any[]>([]);
   readonly machineOperators = signal<any[]>([]);
   readonly bendingOperators = signal<any[]>([]);
+  readonly designers = signal<any[]>([]);
   readonly attachments = signal<JobCardAttachment[]>([]);
   readonly pendingUploadType = signal<JobCardAttachmentType>('DXF');
+  readonly pendingAutoCADFile = signal<File | null>(null);
+  readonly pendingBendingFile = signal<File | null>(null);
+  readonly showUploadRequiredPopup = signal<{ type: 'autocad' | 'bending' } | null>(null);
+
+  readonly customerSearchCtrl = new FormControl<string | any>('');
+  readonly filteredCustomers = signal<any[]>([]);
+  readonly showCreateCustomerModal = signal(false);
+  readonly creatingCustomer = signal(false);
+  newCustomer = {
+    company_name: '',
+    name: '',
+    mobile: '',
+    email: '',
+    gst_number: '',
+    address: ''
+  };
 
   readonly form = new FormGroup({
     customer_id: new FormControl<number | ''>('', { validators: [Validators.required] }),
@@ -197,6 +218,32 @@ export class JobCardFormComponent implements OnInit {
       .subscribe((customerId) => {
         if (customerId) {
           this.onCustomerSelected(Number(customerId));
+          
+          // Sync search control if not already matched
+          if (!this.customerSearchCtrl.value || this.customerSearchCtrl.value.id !== customerId) {
+            const c = this.customers().find(x => x.id === Number(customerId));
+            if (c) {
+               this.customerSearchCtrl.setValue(c, { emitEvent: false });
+            }
+          }
+        }
+      });
+
+    this.customerSearchCtrl.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((val) => {
+        const search = typeof val === 'string' ? val.toLowerCase() : val?.company_name?.toLowerCase() || '';
+        if (!search) {
+          this.filteredCustomers.set(this.customers());
+          this.form.controls.customer_id.setValue('');
+        } else {
+          this.filteredCustomers.set(
+            this.customers().filter(c => 
+              c.company_name?.toLowerCase().includes(search) || 
+              c.name?.toLowerCase().includes(search) ||
+              c.mobile?.includes(search)
+            )
+          );
         }
       });
   }
@@ -215,8 +262,18 @@ export class JobCardFormComponent implements OnInit {
   }
 
   loadCustomers(): void {
-    this.api.get<any>('customers', { page: 1, limit: 200 }).subscribe({
-      next: (res) => this.customers.set(res.customers || []),
+    this.api.get<any>('customers', { page: 1, limit: 1000 }).subscribe({
+      next: (res) => {
+        const list = res.customers || [];
+        this.customers.set(list);
+        this.filteredCustomers.set(list);
+        
+        const currentId = this.form.value.customer_id;
+        if (currentId) {
+          const c = list.find((x: any) => x.id === Number(currentId));
+          if (c) this.customerSearchCtrl.setValue(c, { emitEvent: false });
+        }
+      },
       error: () => this.notification.error('Failed to load customers.'),
     });
   }
@@ -228,6 +285,14 @@ export class JobCardFormComponent implements OnInit {
     this.jobCardService.getAssignableOperators('bending').subscribe({
       next: (res) => this.bendingOperators.set(res.operators || []),
     });
+    this.jobCardService.getAssignableOperators('designer').subscribe({
+      next: (res) => {
+        const designers = (res.operators || []).filter(
+          (d: any) => d.username?.toLowerCase() !== 'admin' && d.roleRecord?.role_code !== 'admin'
+        );
+        this.designers.set(designers);
+      },
+    });
   }
 
   loadJobCard(id: number): void {
@@ -238,6 +303,12 @@ export class JobCardFormComponent implements OnInit {
         this.isLocked.set(Boolean(job.is_locked));
         this.attachments.set(job.attachments || []);
         this.form.patchValue(jobCardToFormPayload(job));
+        
+        const customer = this.customers().find((c: any) => c.id === job.customer_id);
+        if (customer) {
+           this.customerSearchCtrl.setValue(customer, { emitEvent: false });
+        }
+        
         if (job.is_locked) {
           this.form.disable();
         }
@@ -292,9 +363,17 @@ export class JobCardFormComponent implements OnInit {
       return;
     }
 
+    const isUpdate = Boolean(this.jobCardId());
+    if (this.form.controls.auto_card_drawing.value) {
+      const hasUploaded = this.attachments().length > 0;
+      if (!hasUploaded && !this.pendingAutoCADFile()) {
+        this.notification.error('AutoCAD Drawing is marked as attached. Please select a file to upload.');
+        return;
+      }
+    }
+
     this.saving.set(true);
     const payload = this.buildPayload();
-    const isUpdate = Boolean(this.jobCardId());
     const request = isUpdate
       ? this.jobCardService.update(this.jobCardId()!, payload)
       : this.jobCardService.create(payload);
@@ -306,21 +385,93 @@ export class JobCardFormComponent implements OnInit {
         this.attachments.set(job.attachments || []);
         this.isEditMode.set(true);
         this.isLocked.set(Boolean(job.is_locked));
+        
+        const fileToUpload = this.pendingAutoCADFile();
+        const bendingFileToUpload = this.pendingBendingFile();
+        
+        const uploads: Observable<any>[] = [];
+        if (this.form.controls.auto_card_drawing.value && fileToUpload) {
+          uploads.push(this.jobCardService.uploadAttachment(job.id, 'DXF', fileToUpload));
+        }
+        if (this.form.controls.bending_required.value && this.form.controls.bending_drawing_attached.value && bendingFileToUpload) {
+          uploads.push(this.jobCardService.uploadAttachment(job.id, 'CUSTOMER_DRAWING', bendingFileToUpload));
+        }
+
+        if (uploads.length > 0) {
+          forkJoin(uploads).subscribe({
+             next: (results) => {
+                const newAttachments = results.map(res => res.attachment);
+                this.attachments.update(items => [...items, ...newAttachments]);
+                this.saving.set(false);
+                this.notification.success(isUpdate ? `Job Card ${job.job_number} updated with drawings.` : `Job Card ${job.job_number} created with drawings.`);
+                this.router.navigate(['/job-cards']);
+             },
+             error: (err) => {
+                this.saving.set(false);
+                this.notification.error(err?.error?.error || 'Job card saved, but failed to upload some drawings.');
+                this.router.navigate(['/job-cards']);
+             }
+          });
+          return;
+        }
+
         this.saving.set(false);
         this.notification.success(
           isUpdate ? `Job Card ${job.job_number} updated.` : `Job Card ${job.job_number} created.`
         );
-        if (isUpdate) {
-          this.router.navigate(['/job-cards']);
-        } else {
-          this.router.navigate(['/job-cards', job.id, 'edit'], { replaceUrl: true });
-        }
+        this.router.navigate(['/job-cards']);
       },
       error: (err) => {
         this.saving.set(false);
         this.notification.error(err?.error?.error || 'Failed to save job card.');
       },
     });
+  }
+
+  onAutoCADFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) {
+      this.pendingAutoCADFile.set(file);
+    } else {
+      this.pendingAutoCADFile.set(null);
+    }
+  }
+
+  onBendingFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) {
+      this.pendingBendingFile.set(file);
+    } else {
+      this.pendingBendingFile.set(null);
+    }
+  }
+
+  onStep2Next(): void {
+    if (this.form.controls.auto_card_drawing.value) {
+      const hasUploaded = this.attachments().some(a => a.attachment_type === 'DXF');
+      if (!hasUploaded && !this.pendingAutoCADFile()) {
+        this.showUploadRequiredPopup.set({ type: 'autocad' });
+        return;
+      }
+    }
+    if (this.stepper) {
+      this.stepper.next();
+    }
+  }
+
+  onStep3Next(): void {
+    if (this.form.controls.bending_required.value && this.form.controls.bending_drawing_attached.value) {
+      const hasUploaded = this.attachments().some(a => a.attachment_type === 'CUSTOMER_DRAWING');
+      if (!hasUploaded && !this.pendingBendingFile()) {
+        this.showUploadRequiredPopup.set({ type: 'bending' });
+        return;
+      }
+    }
+    if (this.stepper) {
+      this.stepper.next();
+    }
   }
 
   openPrintPreview(): void {
@@ -385,7 +536,7 @@ export class JobCardFormComponent implements OnInit {
 
   previewJobCard(): JobCardDetail | null {
     const current = this.jobCard();
-    const customer = this.customers().find((c) => c.id === this.form.controls.customer_id.value);
+    const customer = this.customers().find((c) => c.id === Number(this.form.controls.customer_id.value));
     const values = this.form.getRawValue();
 
     const processes = [
@@ -437,7 +588,47 @@ export class JobCardFormComponent implements OnInit {
   selectedCustomer(): any | null {
     const customerId = this.form.controls.customer_id.value;
     if (!customerId) return null;
-    return this.customers().find((c) => c.id === customerId) || null;
+    return this.customers().find((c) => c.id === Number(customerId)) || null;
+  }
+
+  displayCustomerFn(c: any): string {
+    return c ? `${c.company_name} (${c.name})` : '';
+  }
+
+  onCustomerAutoSelected(event: any): void {
+    const c = event.option.value;
+    if (c) {
+      this.form.controls.customer_id.setValue(c.id);
+    }
+  }
+
+  onCreateCustomer(): void {
+    if (!this.newCustomer.company_name || !this.newCustomer.name || !this.newCustomer.mobile) {
+      this.notification.error('Company Name, Contact Person, and Mobile are required.');
+      return;
+    }
+    
+    this.creatingCustomer.set(true);
+    this.api.post<any>('customers', this.newCustomer).subscribe({
+      next: (res) => {
+        this.creatingCustomer.set(false);
+        this.showCreateCustomerModal.set(false);
+        this.notification.success('Customer created successfully');
+        
+        const created = res;
+        this.customers.update(curr => [created, ...curr]);
+        this.filteredCustomers.set(this.customers());
+        
+        this.customerSearchCtrl.setValue(created);
+        this.form.controls.customer_id.setValue(created.id);
+        
+        this.newCustomer = { company_name: '', name: '', mobile: '', email: '', gst_number: '', address: '' };
+      },
+      error: (err) => {
+        this.creatingCustomer.set(false);
+        this.notification.error(err.error?.error || 'Failed to create customer');
+      }
+    });
   }
 
   getMissingRequiredFields(): string[] {

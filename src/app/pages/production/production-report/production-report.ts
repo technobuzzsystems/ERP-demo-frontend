@@ -11,9 +11,9 @@ import { ActivatedRoute, Router } from '@angular/router';
     <div class="space-y-6">
       
       <!-- Actions Header -->
-      <div class="flex items-center justify-between no-print border-b border-slate-200 dark:border-slate-800 pb-4">
+      <div class="flex items-center justify-between no-print border-b border-gray-200 dark:border-gray-200 pb-4">
         <div>
-          <button (click)="goBack()" class="text-xs text-slate-400 hover:text-white flex items-center gap-1 mb-2">
+          <button (click)="goBack()" class="text-xs text-gray-500 hover:text-white flex items-center gap-1 mb-2">
             ← Back to job card
           </button>
           <h2 class="text-xl font-bold flex items-center gap-3">
@@ -45,8 +45,8 @@ import { ActivatedRoute, Router } from '@angular/router';
           <div class="text-right flex flex-col items-end">
             <img [src]="qrCodeUrl()" 
                  alt="Report QR Code" 
-                 class="w-24 h-24 border border-black p-1 bg-white">
-            <span class="text-[8px] uppercase tracking-wider mt-1 text-slate-500">Scan to Verify</span>
+                 class="w-24 h-24 border border-black p-1 bg-white ">
+            <span class="text-[8px] uppercase tracking-wider mt-1 text-gray-500">Scan to Verify</span>
           </div>
         </div>
 
@@ -75,7 +75,7 @@ import { ActivatedRoute, Router } from '@angular/router';
         <!-- NESTING SCHEMATIC GRAPHIC PANEL (Matching second image layout) -->
         <div class="border border-black p-4 mb-6 relative bg-slate-50 flex flex-col items-center">
           <span class="absolute top-2 right-4 font-bold text-sm text-slate-800 font-mono">3kW, 6kW M/C</span>
-          <h4 class="text-[9px] uppercase tracking-wider text-slate-400 font-bold mb-3">Sheet Nesting Visualizer</h4>
+          <h4 class="text-[9px] uppercase tracking-wider text-gray-500 font-bold mb-3">Sheet Nesting Visualizer</h4>
           
           <!-- Responsive Nesting SVG Diagram -->
           <svg viewBox="0 0 600 400" class="w-full max-w-[500px] border border-black bg-white shadow-sm">

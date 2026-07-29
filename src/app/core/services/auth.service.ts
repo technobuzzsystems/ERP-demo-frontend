@@ -8,11 +8,15 @@ import { isProcurementRole } from '../constants/role.constants';
 export interface UserProfile {
   id: number;
   user_code: string;
+  full_name?: string;
   username: string;
   email: string;
   role: string;
   role_id?: number | null;
   role_code?: string | null;
+  status?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface LoginResponse {
@@ -68,7 +72,22 @@ export class AuthService {
   }
 
   isLoggedIn(): boolean {
-    return !!this.token();
+    const currentToken = this.token();
+    if (!currentToken) return false;
+    // We consider them logged in if they have a token, even if expired, 
+    // because the interceptor will attempt to refresh it.
+    return true;
+  }
+
+  isTokenExpired(token: string): boolean {
+    if (!token) return true;
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      // Add a 10 second buffer to prevent edge cases
+      return payload.exp ? (Math.floor(Date.now() / 1000) >= payload.exp - 10) : false;
+    } catch (e) {
+      return true;
+    }
   }
 
   login(credentials: { username: string; password: string }): Observable<LoginResponse> {
@@ -173,5 +192,24 @@ export class AuthService {
 
   hasAnyPermission(...permissionCodes: string[]): boolean {
     return permissionCodes.some(code => this.hasPermission(code));
+  }
+
+  getProfile(): Observable<UserProfile> {
+    return this.http.get<UserProfile>(`${this.apiUrl}/profile`);
+  }
+
+  updateProfile(payload: { full_name: string; email: string }): Observable<{ message: string; user: UserProfile }> {
+    return this.http.put<{ message: string; user: UserProfile }>(`${this.apiUrl}/profile`, payload).pipe(
+      tap(res => {
+        if (res.user) {
+          this.currentUser.set(res.user);
+          localStorage.setItem('user', JSON.stringify(res.user));
+        }
+      })
+    );
+  }
+
+  changePassword(payload: { oldPassword: string; newPassword: string }): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.apiUrl}/change-password`, payload);
   }
 }

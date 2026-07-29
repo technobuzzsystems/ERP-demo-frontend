@@ -1,13 +1,11 @@
-import { Component, OnInit, inject, signal, DestroyRef } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
-import { MatTableModule } from '@angular/material/table';
-import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatDialog } from '@angular/material/dialog';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 
 import { UserService } from '../../services/user.service';
 import { User, ActiveRoleOption } from '../../models/user.interface';
@@ -37,11 +35,7 @@ import {
     CommonModule,
     ReactiveFormsModule,
     RouterLink,
-    MatTableModule,
     MatPaginatorModule,
-    MatSortModule,
-    BreadcrumbComponent,
-    PageBackNavComponent,
     HasPermissionDirective,
   ],
   templateUrl: './user-list.component.html',
@@ -62,16 +56,6 @@ export class UserListComponent implements OnInit {
   readonly canToggleUserStatus = canToggleUserStatus;
   readonly displayUserRole = displayUserRole;
 
-  readonly displayedColumns = [
-    'full_name',
-    'username',
-    'email',
-    'role',
-    'status',
-    'created_at',
-    'actions',
-  ];
-
   readonly users = signal<User[]>([]);
   readonly activeRoles = signal<ActiveRoleOption[]>([]);
   readonly loading = signal(false);
@@ -91,6 +75,12 @@ export class UserListComponent implements OnInit {
     status: new FormControl<'' | 'Active' | 'Inactive'>('', { nonNullable: true }),
     role_id: new FormControl<'' | number>('', { nonNullable: true }),
   });
+
+  onPageChange(event: PageEvent): void {
+    this.pageIndex.set(event.pageIndex);
+    this.pageSize.set(event.pageSize);
+    this.loadUsers();
+  }
 
   ngOnInit(): void {
     this.loadActiveRoles();
@@ -141,27 +131,7 @@ export class UserListComponent implements OnInit {
       });
   }
 
-  onPageChange(event: PageEvent): void {
-    this.pageIndex.set(event.pageIndex);
-    this.pageSize.set(event.pageSize);
-    this.loadUsers();
-  }
-
-  onSortChange(sort: Sort): void {
-    if (!sort.active || sort.direction === '') {
-      this.sortBy.set('full_name');
-      this.sortOrder.set('ASC');
-    } else {
-      const allowed = ['full_name', 'username', 'email', 'created_at'] as const;
-      const active = allowed.includes(sort.active as typeof allowed[number])
-        ? (sort.active as typeof allowed[number])
-        : 'full_name';
-      this.sortBy.set(active);
-      this.sortOrder.set(sort.direction === 'desc' ? 'DESC' : 'ASC');
-    }
-    this.pageIndex.set(0);
-    this.loadUsers();
-  }
+  // Sorting logic removed as per HTML template
 
   viewUser(user: User): void {
     this.router.navigate(['/users/view', user.id]);

@@ -45,33 +45,33 @@ interface ProfitResponse {
       <!-- Top Title -->
       <div>
         <h2 class="text-xl font-bold">Profitability & Margin Analysis</h2>
-        <p class="text-xs text-slate-400">Summarize factory revenue against material sheet costs, gas, labor, and machine rates.</p>
+        <p class="text-xs text-gray-500">Summarize factory revenue against material sheet costs, gas, labor, and machine rates.</p>
       </div>
 
       <!-- Financial KPI Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-slate-100">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-gray-900">
         <!-- Revenue Card -->
-        <div class="p-6 rounded-2xl bg-slate-900/40 glass-panel border border-white/5 space-y-2">
-          <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Total Cumulative Revenue</p>
+        <div class="p-6 rounded-2xl bg-gray-50/40 bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 space-y-2">
+          <p class="text-xs text-gray-500 font-semibold uppercase tracking-wider">Total Cumulative Revenue</p>
           <h3 class="text-3xl font-extrabold text-emerald-400">₹{{ data()?.summary?.total_revenue?.toFixed(2) || '0.00' }}</h3>
-          <p class="text-[10px] text-slate-500">Accumulated from issued invoices</p>
+          <p class="text-[10px] text-gray-500">Accumulated from issued invoices</p>
         </div>
 
         <!-- Costs Card -->
-        <div class="p-6 rounded-2xl bg-slate-900/40 glass-panel border border-white/5 space-y-2">
-          <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Accumulated Cost of Production</p>
+        <div class="p-6 rounded-2xl bg-gray-50/40 bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 space-y-2">
+          <p class="text-xs text-gray-500 font-semibold uppercase tracking-wider">Accumulated Cost of Production</p>
           <h3 class="text-3xl font-extrabold text-rose-400">₹{{ data()?.summary?.total_cost?.toFixed(2) || '0.00' }}</h3>
-          <p class="text-[10px] text-slate-500">Sheet metal, cutting, punch, and gas</p>
+          <p class="text-[10px] text-gray-500">Sheet metal, cutting, punch, and gas</p>
         </div>
 
         <!-- Profit Margin Card -->
-        <div class="p-6 rounded-2xl bg-slate-900/40 glass-panel border border-white/5 space-y-2">
-          <p class="text-xs text-slate-400 font-semibold uppercase tracking-wider">Net Margin Performance</p>
+        <div class="p-6 rounded-2xl bg-gray-50/40 bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 space-y-2">
+          <p class="text-xs text-gray-500 font-semibold uppercase tracking-wider">Net Margin Performance</p>
           <h3 class="text-3xl font-extrabold text-teal-400">
             ₹{{ data()?.summary?.net_profit?.toFixed(2) || '0.00' }}
-            <span class="text-xs font-semibold text-slate-400">({{ data()?.summary?.profit_margin_pct?.toFixed(1) || '0.0' }}% margin)</span>
+            <span class="text-xs font-semibold text-gray-500">({{ data()?.summary?.profit_margin_pct?.toFixed(1) || '0.0' }}% margin)</span>
           </h3>
-          <p class="text-[10px] text-slate-500">Calculated after overhead allowances</p>
+          <p class="text-[10px] text-gray-500">Calculated after overhead allowances</p>
         </div>
       </div>
 
@@ -79,16 +79,16 @@ interface ProfitResponse {
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
         <!-- Left: Cost Breakdowns Widget (ColSpan 1) -->
-        <div class="p-6 rounded-2xl glass-panel border border-white/5 space-y-5">
-          <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Cost Component Distribution</h3>
+        <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 space-y-5">
+          <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3">Cost Component Distribution</h3>
           
-          <div class="space-y-4 text-xs text-slate-400">
+          <div class="space-y-4 text-xs text-gray-500">
             <div class="space-y-1.5">
               <div class="flex justify-between font-semibold">
                 <span>Material Sheet Steel Cost:</span>
-                <span class="text-slate-200">₹{{ data()?.summary?.cost_breakdown?.sheet_cost?.toFixed(2) || '0.00' }}</span>
+                <span class="text-gray-900">₹{{ data()?.summary?.cost_breakdown?.sheet_cost?.toFixed(2) || '0.00' }}</span>
               </div>
-              <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+              <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
                 <div class="bg-amber-500 h-full rounded-full" [style.width]="calcPct(data()?.summary?.cost_breakdown?.sheet_cost) + '%'"></div>
               </div>
             </div>
@@ -96,9 +96,9 @@ interface ProfitResponse {
             <div class="space-y-1.5">
               <div class="flex justify-between font-semibold">
                 <span>Cutting Length Fee:</span>
-                <span class="text-slate-200">₹{{ data()?.summary?.cost_breakdown?.cutting_cost?.toFixed(2) || '0.00' }}</span>
+                <span class="text-gray-900">₹{{ data()?.summary?.cost_breakdown?.cutting_cost?.toFixed(2) || '0.00' }}</span>
               </div>
-              <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+              <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
                 <div class="bg-cyan-500 h-full rounded-full" [style.width]="calcPct(data()?.summary?.cost_breakdown?.cutting_cost) + '%'"></div>
               </div>
             </div>
@@ -106,9 +106,9 @@ interface ProfitResponse {
             <div class="space-y-1.5">
               <div class="flex justify-between font-semibold">
                 <span>Machine Hours & Gas Cost:</span>
-                <span class="text-slate-200">₹{{ data()?.summary?.cost_breakdown?.working_cost?.toFixed(2) || '0.00' }}</span>
+                <span class="text-gray-900">₹{{ data()?.summary?.cost_breakdown?.working_cost?.toFixed(2) || '0.00' }}</span>
               </div>
-              <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+              <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
                 <div class="bg-indigo-500 h-full rounded-full" [style.width]="calcPct(data()?.summary?.cost_breakdown?.working_cost) + '%'"></div>
               </div>
             </div>
@@ -116,9 +116,9 @@ interface ProfitResponse {
             <div class="space-y-1.5">
               <div class="flex justify-between font-semibold">
                 <span>Punch Counts & Piercing:</span>
-                <span class="text-slate-200">₹{{ data()?.summary?.cost_breakdown?.punch_cost?.toFixed(2) || '0.00' }}</span>
+                <span class="text-gray-900">₹{{ data()?.summary?.cost_breakdown?.punch_cost?.toFixed(2) || '0.00' }}</span>
               </div>
-              <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+              <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
                 <div class="bg-purple-500 h-full rounded-full" [style.width]="calcPct(data()?.summary?.cost_breakdown?.punch_cost) + '%'"></div>
               </div>
             </div>
@@ -126,13 +126,13 @@ interface ProfitResponse {
         </div>
 
         <!-- Right: Job-level Profitability Table (ColSpan 2) -->
-        <div class="lg:col-span-2 p-6 rounded-2xl glass-panel border border-white/5 space-y-4">
-          <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Job Profitability Ledger</h3>
+        <div class="lg:col-span-2 p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 space-y-4">
+          <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3">Job Profitability Ledger</h3>
           
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs border-collapse">
               <thead>
-                <tr class="text-slate-400 border-b border-slate-800 pb-2">
+                <tr class="text-gray-500 border-b border-gray-200 pb-2">
                   <th class="py-2.5">Job Card ID</th>
                   <th class="py-2.5">Client Account</th>
                   <th class="py-2.5 text-right">Revenue (₹)</th>
@@ -141,37 +141,37 @@ interface ProfitResponse {
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let job of jobs()" class="border-b border-slate-800/40 hover:bg-slate-800/10">
+                <tr *ngFor="let job of jobs()" class="border-b border-gray-200 /40 hover:bg-gray-100/10">
                   <td class="py-3 font-semibold text-emerald-500">{{ job.job_number }}</td>
-                  <td class="py-3 font-semibold text-slate-300">{{ job.company_name }}</td>
+                  <td class="py-3 font-semibold text-gray-900">{{ job.company_name }}</td>
                   <td class="py-3 text-right">₹{{ job.revenue.toFixed(2) }}</td>
                   <td class="py-3 text-right text-rose-400">₹{{ job.cost.toFixed(2) }}</td>
                   <td class="py-3 text-right font-bold text-emerald-400">
                     ₹{{ job.profit.toFixed(2) }}
-                    <span class="text-[10px] text-slate-500 font-medium">({{ job.margin_percentage.toFixed(1) }}%)</span>
+                    <span class="text-[10px] text-gray-500 font-medium">({{ job.margin_percentage.toFixed(1) }}%)</span>
                   </td>
                 </tr>
                 <tr *ngIf="!jobs().length">
-                  <td colspan="5" class="text-center py-6 text-slate-500">No operations reported.</td>
+                  <td colspan="5" class="text-center py-6 text-gray-500">No operations reported.</td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          <div *ngIf="jobsTotal() > 0" class="flex items-center justify-between pt-2 text-xs text-slate-400">
+          <div *ngIf="jobsTotal() > 0" class="flex items-center justify-between pt-2 text-xs text-gray-500">
             <span>Showing {{ jobs().length }} of {{ jobsTotal() }} jobs</span>
             <div class="flex items-center gap-2">
               <button type="button"
                       [disabled]="jobsPage() <= 1 || loading()"
                       (click)="goToJobsPage(jobsPage() - 1)"
-                      class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+                      class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">
                 Previous
               </button>
               <span>Page {{ jobsPage() }} / {{ jobsTotalPages() }}</span>
               <button type="button"
                       [disabled]="jobsPage() >= jobsTotalPages() || loading()"
                       (click)="goToJobsPage(jobsPage() + 1)"
-                      class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">
+                      class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">
                 Next
               </button>
             </div>

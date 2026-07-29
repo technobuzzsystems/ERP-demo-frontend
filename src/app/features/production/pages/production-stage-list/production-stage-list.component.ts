@@ -22,7 +22,7 @@ import { ProductionStageConfig, ProductionStageAction, getProductionStageByKey }
             <span>Production Workflow</span>
           </div>
           <h2 class="text-xl font-bold">{{ stage()?.title }}</h2>
-          <p class="text-xs text-slate-400 mt-1">{{ stage()?.subtitle }}</p>
+          <p class="text-xs text-gray-500 mt-1">{{ stage()?.subtitle }}</p>
         </div>
         <div class="flex items-center gap-3">
           <span class="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-400 text-xs font-bold border border-emerald-500/20">
@@ -31,20 +31,20 @@ import { ProductionStageConfig, ProductionStageAction, getProductionStageByKey }
         </div>
       </div>
 
-      <div class="p-4 md:p-6 rounded-2xl glass-panel shadow-sm space-y-4">
+      <div class="p-4 md:p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm space-y-4">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div class="md:col-span-2">
-            <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">Search</label>
+            <label class="block text-[10px] uppercase tracking-wider text-gray-500 mb-1 font-semibold">Search</label>
             <input type="text"
                    [(ngModel)]="searchQuery"
                    (ngModelChange)="onSearchChange()"
                    [placeholder]="'Search job number, customer, material...'"
-                   class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-emerald-500/50" />
+                   class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-emerald-500/50" />
           </div>
           <div>
-            <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">Page Size</label>
+            <label class="block text-[10px] uppercase tracking-wider text-gray-500 mb-1 font-semibold">Page Size</label>
             <select [(ngModel)]="limit" (ngModelChange)="onFilterChange()"
-                    class="w-full px-4 py-2.5 rounded-xl bg-zinc-900/60 border border-white/10 text-sm outline-none focus:border-emerald-500/50 text-slate-300">
+                    class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-emerald-500/50 text-gray-900">
               <option [ngValue]="10">10 per page</option>
               <option [ngValue]="20">20 per page</option>
               <option [ngValue]="50">50 per page</option>
@@ -53,14 +53,14 @@ import { ProductionStageConfig, ProductionStageAction, getProductionStageByKey }
         </div>
 
         @if (loading()) {
-          <div class="py-12 text-center text-slate-400 text-sm">Loading jobs...</div>
+          <div class="py-12 text-center text-gray-500 text-sm">Loading jobs...</div>
         } @else if (!jobCards().length) {
-          <div class="py-12 text-center text-slate-400 text-sm">No jobs in this stage.</div>
+          <div class="py-12 text-center text-gray-500 text-sm">No jobs in this stage.</div>
         } @else {
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs border-collapse">
               <thead>
-                <tr class="text-slate-400 border-b border-slate-800">
+                <tr class="text-gray-500 border-b border-gray-200 ">
                   <th class="py-3 px-3">Job Card</th>
                   <th class="py-3 px-3">Customer</th>
                   <th class="py-3 px-3">Material</th>
@@ -71,14 +71,14 @@ import { ProductionStageConfig, ProductionStageAction, getProductionStageByKey }
               </thead>
               <tbody>
                 @for (job of jobCards(); track job.id) {
-                  <tr class="border-b border-slate-800/40 hover:bg-slate-800/20">
+                  <tr class="border-b border-gray-200 /40 hover:bg-gray-100/50">
                     <td class="py-3 px-3">
                       <div class="font-bold text-emerald-500">{{ job.job_number }}</div>
-                      <div class="text-[10px] text-slate-500 font-mono">#{{ job.id }}</div>
+                      <div class="text-[10px] text-gray-500 font-mono">#{{ job.id }}</div>
                     </td>
-                    <td class="py-3 px-3 text-slate-200">{{ job.customer?.company_name || job.customer?.name || 'N/A' }}</td>
-                    <td class="py-3 px-3 text-slate-300">{{ job.material_name }} / {{ job.thickness_mm }}mm</td>
-                    <td class="py-3 px-3 text-slate-300">{{ job.machineOperatorUser?.full_name || job.machine_operator || 'Unassigned' }}</td>
+                    <td class="py-3 px-3 text-gray-900">{{ job.customer?.company_name || job.customer?.name || 'N/A' }}</td>
+                    <td class="py-3 px-3 text-gray-900">{{ job.material_name }} / {{ job.thickness_mm }}mm</td>
+                    <td class="py-3 px-3 text-gray-900">{{ job.machineOperatorUser?.full_name || job.machine_operator || 'Unassigned' }}</td>
                     <td class="py-3 px-3">
                       <span class="px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase border"
                             [ngClass]="statusClass(job)">
@@ -116,14 +116,14 @@ import { ProductionStageConfig, ProductionStageAction, getProductionStageByKey }
             </table>
           </div>
 
-          <div class="flex items-center justify-between pt-2 text-xs text-slate-400">
+          <div class="flex items-center justify-between pt-2 text-xs text-gray-500">
             <span>Showing {{ jobCards().length }} of {{ total() }} jobs</span>
             <div class="flex items-center gap-2">
               <button type="button" [disabled]="page() <= 1 || loading()" (click)="goToPage(page() - 1)"
-                      class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">Previous</button>
+                      class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">Previous</button>
               <span>Page {{ page() }} / {{ totalPages() }}</span>
               <button type="button" [disabled]="page() >= totalPages() || loading()" (click)="goToPage(page() + 1)"
-                      class="px-3 py-1.5 rounded-lg border border-slate-700 disabled:opacity-40 hover:bg-slate-800">Next</button>
+                      class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">Next</button>
             </div>
           </div>
         }
@@ -205,7 +205,7 @@ export class ProductionStageListComponent implements OnInit, OnDestroy {
     const base = 'px-2.5 py-1.5 rounded-lg font-semibold text-[10px] transition-all';
     if (variant === 'primary') return `${base} bg-emerald-600 hover:bg-emerald-500 text-white`;
     if (variant === 'danger') return `${base} bg-rose-500/10 hover:bg-rose-500 text-rose-400 hover:text-white`;
-    return `${base} bg-slate-700/40 hover:bg-slate-700 text-slate-200`;
+    return `${base} bg-gray-200/40 hover:bg-gray-200 text-gray-900`;
   }
 
   runAction(job: any, action: ProductionStageAction) {

@@ -54,6 +54,11 @@ export interface JobCardDetail {
   bending_drawing_attached: boolean;
   bending_operator?: string;
   bending_operator_id?: number | null;
+  job_qty?: number | null;
+  bending_strokes?: number | null;
+  actual_parts_bent?: number | null;
+  actual_bends_per_part?: number | null;
+  bending_qc_deviation_reason?: string | null;
   customer_challan_no?: string;
   customer_po_no?: string;
   our_bill_challan?: string;

@@ -1,18 +1,20 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { JobCardPrintComponent } from '../../../features/job-card/components/job-card-print/job-card-print.component';
+import { InvoicePrintComponent } from '../../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
 import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment } from '../../../features/job-card/models/job-card.model';
 import { environment } from '../../../../environments/environment';
+import { hasOperationalPermissions } from '../../../core/constants/role.constants';
 
 @Component({
   selector: 'app-job-card-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, JobCardPrintComponent],
+  imports: [CommonModule, FormsModule, RouterLink, JobCardPrintComponent, InvoicePrintComponent],
   styles: [`
     .print-only { display: none; }
     @media print {
@@ -23,141 +25,258 @@ import { environment } from '../../../../environments/environment';
   template: `
     <div class="space-y-6">
       
-      <!-- Top Action Bar (hidden when printing) -->
-      <div class="flex items-center justify-between no-print border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div>
-          <button (click)="goBack()" class="text-xs text-slate-400 hover:text-white flex items-center gap-1 mb-2">
-            ← Back to register
+      <!-- Combined Main Header -->
+      <div class="bg-white border border-gray-200 rounded-3xl p-4 md:p-6 mb-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
+        <div class="flex items-start md:items-center gap-4">
+          <!-- Back Button -->
+          <button (click)="goBack()" class="p-2.5 text-gray-400 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-colors border border-gray-100 shadow-sm" title="Back to Job Cards">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
           </button>
-          <h2 class="text-xl font-bold flex items-center gap-3">
-            <span>Job Card Details:</span>
-            <span class="text-emerald-500 font-semibold">{{ jobCard()?.job_number }}</span>
-            <span *ngIf="jobCard()?.id" class="text-xs text-slate-500 font-mono">#{{ jobCard()?.id }}</span>
-          </h2>
+          
+          <div>
+            <div class="flex items-center gap-3">
+              <!-- Main Title: Job Card Number -->
+              <h1 class="text-2xl font-extrabold font-mono text-emerald-700 tracking-tight leading-none">
+                {{ jobCard()?.job_number }}
+              </h1>
+              
+              <!-- Status Badge -->
+              <span *ngIf="jobCard()?.status" class="px-3 py-1 text-[11px] font-bold uppercase rounded-full tracking-wider border whitespace-nowrap"
+                  [ngClass]="{
+                    'bg-orange-50 text-orange-600 border-orange-200': jobCard()?.status === 'Pending',
+                    'bg-blue-50 text-blue-600 border-blue-200': jobCard()?.status === 'Cutting' || jobCard()?.status === 'Bending',
+                    'bg-purple-50 text-purple-600 border-purple-200': jobCard()?.status === 'Cutting QC' || jobCard()?.status === 'Bending QC',
+                    'bg-cyan-50 text-cyan-600 border-cyan-200': jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Invoicing',
+                    'bg-emerald-50 text-emerald-600 border-emerald-200': jobCard()?.status === 'Completed',
+                    'bg-red-50 text-red-600 border-red-200': jobCard()?.status === 'Cancelled'
+                  }">
+                {{ jobCard()?.status }}
+              </span>
+            </div>
+            
+            <!-- Contextual Subtitle -->
+            <div class="flex items-center gap-2 text-[13px] text-gray-500 font-medium mt-2">
+              <span *ngIf="jobCard()?.customer?.name">{{ jobCard()?.customer?.name }}</span>
+              <span *ngIf="jobCard()?.customer?.name && jobCard()?.customer?.company_name" class="text-gray-300">•</span>
+              <span *ngIf="jobCard()?.customer?.company_name">{{ jobCard()?.customer?.company_name }}</span>
+              <span *ngIf="jobCard()?.job_date" class="text-gray-300">•</span>
+              <span *ngIf="jobCard()?.job_date">{{ displayDate(jobCard()?.job_date) }}</span>
+            </div>
+          </div>
         </div>
 
-        <div class="flex gap-2.5">
+        <div class="flex items-center gap-3 shrink-0">
           <a *ngIf="canEditJobCard()" [routerLink]="['/job-cards', jobCard()?.id, 'edit']"
-             class="px-4 py-2.5 rounded-xl text-xs border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 transition-all">
-            ✏️ Edit
+             class="px-5 py-2.5 rounded-xl text-sm font-semibold border border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-gray-900 shadow-sm transition-all no-underline">
+            Edit
           </a>
           <button (click)="printDocument()"
-                  class="px-4 py-2.5 rounded-xl text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-all">
-            🖨️ Print Job Card
+                  class="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 border border-emerald-600 text-white hover:bg-emerald-700 hover:border-emerald-700 shadow-sm transition-all">
+            Print Card
           </button>
         </div>
       </div>
 
-      <div *ngIf="jobCard() as card" class="grid grid-cols-1 lg:grid-cols-3 gap-6 no-print">
+      <div *ngIf="jobCard() as card" class="grid grid-cols-1 lg:grid-cols-3 gap-4 no-print">
         <!-- Left: Job Card PDF preview -->
         <div class="lg:col-span-2">
-          <div class="p-4 md:p-6 rounded-2xl glass-panel shadow-sm border border-white/5 overflow-x-auto">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3 mb-4">Job Card</h3>
+          <div class="overflow-x-auto">
             <app-job-card-print [jobCard]="card"></app-job-card-print>
           </div>
         </div>
 
         <!-- Right: Assignments -->
-        <div class="space-y-6">
-          <div class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Uploaded Files</h3>
-
-            <div *ngIf="!hasUploadedFiles(card)" class="text-xs text-slate-500">
-              No files uploaded for this job card yet.
-            </div>
-
-            <div *ngIf="card.drawing?.filename" class="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-zinc-900/50 px-3 py-2.5 text-xs">
-              <div class="min-w-0">
-                <span class="text-emerald-400 font-semibold">Drawing</span>
-                <span class="text-slate-400 mx-2">·</span>
-                <span class="text-slate-200 break-all">{{ card.drawing.filename }}</span>
-              </div>
-              <a *ngIf="card.drawing.file_path"
-                 [href]="fileUrl(card.drawing.file_path)"
-                 target="_blank"
-                 rel="noopener noreferrer"
-                 class="shrink-0 text-emerald-400 hover:text-emerald-300 font-semibold">
-                Download
-              </a>
-            </div>
-
-            <div *ngFor="let file of card.attachments"
-                 class="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-zinc-900/50 px-3 py-2.5 text-xs">
-              <div class="min-w-0">
-                <span class="text-emerald-400 font-semibold">{{ attachmentTypeLabel(file) }}</span>
-                <span class="text-slate-400 mx-2">·</span>
-                <span class="text-slate-200 break-all">{{ file.filename }}</span>
-                <span *ngIf="file.file_size" class="text-slate-500 ml-2">({{ formatFileSize(file.file_size) }})</span>
-              </div>
-              <a [href]="fileUrl(file.file_path)"
-                 target="_blank"
-                 rel="noopener noreferrer"
-                 class="shrink-0 text-emerald-400 hover:text-emerald-300 font-semibold">
-                Download
-              </a>
+        <div class="space-y-4">
+          <!-- Production Status -->
+          <div *ngIf="!isOperator()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Production Status</h3>
+            <div class="space-y-2 text-[11px] font-medium">
+              <ng-container *ngFor="let stage of ['Design', 'Cutting', 'Cutting QC', 'Bending', 'Bending QC', 'Dispatch']">
+                <div class="flex justify-between items-center" *ngIf="getStageStatus(stage) !== 'Not Required'">
+                  <span class="text-gray-600">{{ stage }}</span>
+                  <span [ngClass]="{
+                    'text-emerald-500': getStageStatus(stage) === 'Completed',
+                    'text-amber-500': getStageStatus(stage) === 'In Progress',
+                    'text-gray-400': getStageStatus(stage) === 'Pending'
+                  }">
+                    {{ getStageStatus(stage) === 'Completed' ? '✓ Completed' : 
+                       getStageStatus(stage) === 'In Progress' ? '● In Progress' : '— Pending' }}
+                  </span>
+                </div>
+              </ng-container>
             </div>
           </div>
 
-          <div *ngIf="canAssignDesigner()" class="p-6 rounded-2xl glass-panel shadow-sm border border-sky-500/20 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Assign Designer</h3>
-            <div class="space-y-3 text-xs">
+          <!-- Production Assignment -->
+          <div *ngIf="!isOperator()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Production Assignment</h3>
+            <div class="space-y-4">
+              <!-- Cutting -->
               <div>
-                <label class="block text-slate-400 mb-1">Designer</label>
-                <select [(ngModel)]="assignDesignerId" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                <h4 class="text-xs font-semibold text-gray-800 mb-1">Cutting</h4>
+                <div class="text-[11px] text-gray-600 mb-1">
+                  <div>Operator: {{ card.machineOperatorUser?.full_name || card.machine_operator || 'Not Assigned' }}</div>
+                  <div>Machine: {{ card.machine_no ? 'M/C No. ' + card.machine_no : 'N/A' }}</div>
+                </div>
+                <div class="text-[11px] font-medium" [ngClass]="{
+                    'text-emerald-500': getStageStatus('Cutting') === 'Completed',
+                    'text-amber-500': getStageStatus('Cutting') === 'In Progress',
+                    'text-gray-400': getStageStatus('Cutting') === 'Pending'
+                  }">
+                    {{ getStageStatus('Cutting') === 'Completed' ? '✓ Completed' : 
+                       getStageStatus('Cutting') === 'In Progress' ? '● In Progress' : '— Pending' }}
+                </div>
+              </div>
+              
+              <!-- Bending -->
+              <div>
+                <h4 class="text-xs font-semibold text-gray-800 mb-1">Bending</h4>
+                <ng-container *ngIf="card.bending_required">
+                  <div class="text-[11px] text-gray-600 mb-1">
+                    <div>Operator: {{ card.bendingOperatorUser?.full_name || card.bending_operator || 'Not Assigned' }}</div>
+                  </div>
+                  <div class="text-[11px] font-medium" [ngClass]="{
+                      'text-emerald-500': getStageStatus('Bending') === 'Completed',
+                      'text-amber-500': getStageStatus('Bending') === 'In Progress',
+                      'text-gray-400': getStageStatus('Bending') === 'Pending'
+                    }">
+                      {{ getStageStatus('Bending') === 'Completed' ? '✓ Completed' : 
+                         getStageStatus('Bending') === 'In Progress' ? '● In Progress' : '— Pending' }}
+                  </div>
+                </ng-container>
+                <div *ngIf="!card.bending_required" class="text-[11px] text-gray-400 font-medium">Not Required</div>
+              </div>
+            </div>
+          </div>
+
+          <div *ngIf="canAssignDesigner()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Assign Designer</h3>
+            <div class="space-y-2 text-[11px]">
+              <div>
+                <label class="block text-gray-500 mb-1">Designer</label>
+                <select [(ngModel)]="assignDesignerId" class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 focus:border-sky-500">
                   <option value="">Select designer...</option>
                   <option *ngFor="let designer of designers()" [value]="designer.id">{{ designer.full_name }} ({{ designer.username }})</option>
                 </select>
               </div>
-              <button type="button" (click)="saveDesignerAssignment()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-500 font-bold text-xs text-white rounded-xl">
-                Save Designer Assignment
-              </button>
-            </div>
-          </div>
-
-          <div *ngIf="canAssignOperators()" class="p-6 rounded-2xl glass-panel shadow-sm border border-emerald-500/20 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Assign Operators</h3>
-            <div class="space-y-3 text-xs">
-              <div>
-                <label class="block text-slate-400 mb-1">Cutting Operator</label>
-                <select [(ngModel)]="assignMachineOperatorId" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
-                  <option value="">Select operator...</option>
-                  <option *ngFor="let operator of machineOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
-                </select>
-              </div>
-              <div *ngIf="jobCard()?.bending_required">
-                <label class="block text-slate-400 mb-1">Bending Operator</label>
-                <select [(ngModel)]="assignBendingOperatorId" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
-                  <option value="">Select operator...</option>
-                  <option *ngFor="let operator of bendingOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
-                </select>
-              </div>
-              <button type="button" (click)="saveAssignment()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white rounded-xl">
+              <button type="button" (click)="saveDesignerAssignment()" class="w-full py-2 bg-sky-600 hover:bg-sky-500 font-semibold text-white rounded-lg transition-colors">
                 Save Assignment
               </button>
             </div>
           </div>
 
+          <div *ngIf="canAssignOperators()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Assign Operators</h3>
+            <div class="space-y-2 text-[11px]">
+              <div>
+                <label class="block text-gray-500 mb-1">Cutting Operator</label>
+                <select [(ngModel)]="assignMachineOperatorId" class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
+                  <option value="">Select operator...</option>
+                  <option *ngFor="let operator of machineOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
+                </select>
+              </div>
+              <div *ngIf="jobCard()?.bending_required">
+                <label class="block text-gray-500 mb-1">Bending Operator</label>
+                <select [(ngModel)]="assignBendingOperatorId" class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
+                  <option value="">Select operator...</option>
+                  <option *ngFor="let operator of bendingOperators()" [value]="operator.id">{{ operator.full_name }} ({{ operator.username }})</option>
+                </select>
+              </div>
+              <button type="button" (click)="saveAssignment()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 font-semibold text-white rounded-lg transition-colors">
+                Save Assignment
+              </button>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Uploaded Files</h3>
+            <div *ngIf="!hasUploadedFiles(card)" class="text-[11px] text-gray-500">
+              No files uploaded for this job card yet.
+            </div>
+
+            <div *ngIf="card.drawing?.filename" class="flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px]">
+              <div class="flex items-center justify-between">
+                <div class="min-w-0">
+                  <span class="text-emerald-500 font-semibold">Drawing</span>
+                  <span class="text-gray-400 mx-1">·</span>
+                  <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="text-gray-900 truncate hover:text-emerald-600 hover:underline transition-colors cursor-pointer">{{ card.drawing.filename }}</a>
+                  <span *ngIf="!card.drawing.file_path" class="text-gray-900 truncate">{{ card.drawing.filename }}</span>
+                </div>
+                <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Open</a>
+              </div>
+              <div *ngIf="isImage(card.drawing.filename) && card.drawing.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
+                <img [src]="fileUrl(card.drawing.file_path)" alt="Drawing preview" class="w-full h-auto max-h-64 object-contain bg-white">
+              </div>
+            </div>
+
+            <div *ngFor="let file of card.attachments" class="flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px]">
+              <div class="flex items-center justify-between">
+                <div class="min-w-0">
+                  <span class="text-emerald-500 font-semibold">{{ attachmentTypeLabel(file) }}</span>
+                  <span class="text-gray-400 mx-1">·</span>
+                  <a [href]="fileUrl(file.file_path)" target="_blank" class="text-gray-900 truncate hover:text-emerald-600 hover:underline transition-colors cursor-pointer">{{ file.filename }}</a>
+                  <span *ngIf="file.file_size" class="text-gray-400 ml-1">({{ formatFileSize(file.file_size) }})</span>
+                </div>
+                <a [href]="fileUrl(file.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Open</a>
+              </div>
+              <div *ngIf="isImage(file.filename) && file.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
+                <img [src]="fileUrl(file.file_path)" alt="Attachment preview" class="w-full h-auto max-h-64 object-contain bg-white">
+              </div>
+            </div>
+          </div>
+
+            <div *ngIf="qcInspections().length > 0" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+              <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">QC Inspections</h3>
+              <div class="space-y-2 text-[11px]">
+                <div *ngFor="let qc of qcInspections()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
+                  <div class="flex flex-col">
+                    <span class="font-bold text-gray-900">{{ qc.inspection_type || qc.type }} QC</span>
+                    <span class="text-gray-500">{{ qc.status }} • {{ displayDate(qc.createdAt) }}</span>
+                  </div>
+                  <a *ngIf="qc.status !== 'Draft' && canViewQcReport(qc)" [routerLink]="qc.inspection_type === 'Bending' ? ['/production/bending-qc-reports', qc.id] : ['/production/qc-reports', qc.id]" class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors">
+                    View
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div *ngIf="invoices().length > 0 && canViewInvoices()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+              <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Generated Invoices</h3>
+              <div class="space-y-2 text-[11px]">
+                <div *ngFor="let invoice of invoices()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
+                  <div class="flex flex-col">
+                    <span class="font-bold text-gray-900">{{ invoice.invoice_number }}</span>
+                    <span class="text-gray-500">{{ invoice.invoice_type }} • ₹{{ invoice.total_amount | number:'1.2-2' }}</span>
+                  </div>
+                  <!-- We will show the invoice preview in a new window or just direct them to invoices -->
+                  <button (click)="viewInvoice(invoice)" class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors">
+                    View Invoice
+                  </button>
+                </div>
+              </div>
+            </div>
+
           <div *ngIf="canManageInvoicing() && (jobCard()?.status === 'Invoicing' || jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Completed')" 
-               class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3 flex items-center gap-2">
+               class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2 flex items-center gap-2">
               <span>🧾</span> Generate Finance Invoice
             </h3>
             
-            <form (ngSubmit)="generateInvoice()" class="space-y-4 text-xs">
+            <form (ngSubmit)="generateInvoice()" class="space-y-3 text-[11px]">
               <div>
-                <label class="block text-slate-400 mb-1">Subtotal Amount (₹)</label>
-                <input type="number" [(ngModel)]="invoiceSubtotal" name="invoiceSubtotal" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+                <label class="block text-gray-500 mb-1">Subtotal Amount (₹)</label>
+                <input type="number" [(ngModel)]="invoiceSubtotal" name="invoiceSubtotal" required class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Invoice Type</label>
-                <select [(ngModel)]="invoiceType" name="invoiceType" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-300">
+                <label class="block text-gray-500 mb-1">Invoice Type</label>
+                <select [(ngModel)]="invoiceType" name="invoiceType" required class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
                   <option value="Tax Invoice">Tax Invoice (18% GST)</option>
                   <option value="Proforma Invoice">Proforma Invoice</option>
                   <option value="Delivery Challan">Delivery Challan</option>
                 </select>
               </div>
 
-              <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 font-bold rounded-xl text-white shadow-md transition-all">
+              <button type="submit" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 font-semibold rounded-lg text-white transition-all">
                 Issue Invoice
               </button>
             </form>
@@ -165,9 +284,46 @@ import { environment } from '../../../../environments/environment';
         </div>
       </div>
 
-      <!-- Print-only copy -->
       <div *ngIf="jobCard() as card" class="print-only">
         <app-job-card-print [jobCard]="card"></app-job-card-print>
+      </div>
+      
+      @if (showInvoiceView() && selectedInvoice(); as invoice) {
+        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm no-print">
+          <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h3 class="text-lg font-bold text-gray-900">
+                  Invoice — {{ invoice.invoice_number }}
+                </h3>
+                <p class="text-xs text-gray-500 mt-1">
+                  Job Card {{ invoice.jobCard?.job_number }} | {{ invoice.customer?.company_name }}
+                </p>
+              </div>
+              <div class="flex gap-2">
+                <button type="button"
+                        (click)="printInvoice()"
+                        class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+                  Print Invoice
+                </button>
+                <button type="button"
+                        (click)="closeInvoiceView()"
+                        class="px-4 py-2 rounded-xl text-xs font-semibold border border-gray-200 hover:bg-gray-100 text-gray-900">
+                  Close
+                </button>
+              </div>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+              <app-invoice-print [invoice]="invoice" [isDraft]="false" />
+            </div>
+          </div>
+        </div>
+      }
+      
+      <div class="print-only">
+        @if (selectedInvoice(); as invoice) {
+          <app-invoice-print [invoice]="invoice" [isDraft]="false" />
+        }
       </div>
 
     </div>
@@ -176,6 +332,7 @@ import { environment } from '../../../../environments/environment';
 export class JobCardDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
@@ -184,18 +341,69 @@ export class JobCardDetailComponent implements OnInit {
   machineOperators = signal<any[]>([]);
   bendingOperators = signal<any[]>([]);
   designers = signal<any[]>([]);
+  qcInspections = signal<any[]>([]);
+  invoices = signal<any[]>([]);
+
+  showInvoiceView = signal(false);
+  selectedInvoice = signal<any | null>(null);
 
   assignMachineOperatorId: number | '' = '';
   assignBendingOperatorId: number | '' = '';
   assignDesignerId: number | '' = '';
 
   // Invoice variables
-  invoiceSubtotal = 0;
-  invoiceType = 'Tax Invoice';
+  invoiceSubtotal: number = 0;
+  invoiceType: string = 'Tax Invoice';
+
+  isOperator(): boolean {
+    return hasOperationalPermissions(this.auth);
+  }
 
   ngOnInit() {
+    const idParam = this.route.snapshot.paramMap.get('id');
     this.loadJobCard();
     this.loadDesigners();
+  }
+
+  // --- Production Status Helpers ---
+  getStageStatus(stage: string): 'Completed' | 'In Progress' | 'Pending' | 'Not Required' {
+    const card = this.jobCard();
+    if (!card) return 'Pending';
+    
+    const statuses = ['Pending', 'Cutting', 'Cutting QC', 'Bending', 'Bending QC', 'Dispatch', 'Invoicing', 'Completed'];
+    const currentIndex = statuses.indexOf(card.status) >= 0 ? statuses.indexOf(card.status) : 0;
+    
+    if (stage === 'Design') {
+      return currentIndex >= statuses.indexOf('Cutting') ? 'Completed' : (card.status === 'Pending' ? 'In Progress' : 'Pending');
+    }
+    if (stage === 'Cutting') {
+      if (currentIndex >= statuses.indexOf('Cutting QC')) return 'Completed';
+      if (currentIndex === statuses.indexOf('Cutting')) return 'In Progress';
+      return 'Pending';
+    }
+    if (stage === 'Cutting QC') {
+      if (currentIndex >= statuses.indexOf('Bending') && (card.bending_required || card.status === 'Dispatch' || card.status === 'Completed' || card.status === 'Invoicing')) return 'Completed';
+      if (currentIndex === statuses.indexOf('Cutting QC')) return 'In Progress';
+      return 'Pending';
+    }
+    if (stage === 'Bending') {
+      if (!card.bending_required) return 'Not Required';
+      if (currentIndex >= statuses.indexOf('Bending QC')) return 'Completed';
+      if (currentIndex === statuses.indexOf('Bending')) return 'In Progress';
+      return 'Pending';
+    }
+    if (stage === 'Bending QC') {
+      if (!card.bending_required) return 'Not Required';
+      if (currentIndex >= statuses.indexOf('Dispatch')) return 'Completed';
+      if (currentIndex === statuses.indexOf('Bending QC')) return 'In Progress';
+      return 'Pending';
+    }
+    if (stage === 'Dispatch') {
+      if (currentIndex >= statuses.indexOf('Completed') || currentIndex === statuses.indexOf('Invoicing')) return 'Completed';
+      if (currentIndex === statuses.indexOf('Dispatch')) return 'In Progress';
+      return 'Pending';
+    }
+    return 'Pending';
   }
 
   /** Assigned designer assigns cutting/bending operators; admin assigns designer only. */
@@ -223,6 +431,17 @@ export class JobCardDetailComponent implements OnInit {
       return false;
     }
     return !job.is_locked && job.status === 'Pending';
+  }
+
+  canViewInvoices(): boolean {
+    return this.auth.hasPermission('production.invoicing.view') || this.auth.hasPermission('production.dispatch.view') || this.auth.hasPermission('jobcards.view_all');
+  }
+
+  canViewQcReport(qc: any): boolean {
+    if (qc.inspection_type === 'Bending') {
+      return this.auth.hasPermission('production.bending_qc.view') || this.auth.hasPermission('jobcards.view_all');
+    }
+    return this.auth.hasPermission('production.cutting_qc.view') || this.auth.hasPermission('jobcards.view_all');
   }
 
   loadDesigners(): void {
@@ -264,9 +483,50 @@ export class JobCardDetailComponent implements OnInit {
         this.assignBendingOperatorId = res.bending_operator_id || '';
         this.assignDesignerId = res.programmer_user_id || '';
         this.loadOperatorOptions();
+        this.loadQcInspections(Number(id));
+        this.loadInvoices(Number(id));
       },
       error: () => this.notification.error('Failed to load Job Card details.')
     });
+  }
+
+  loadQcInspections(jobCardId: number) {
+    this.api.get<any[]>(`job-cards/${jobCardId}/qc-inspections`).subscribe({
+      next: (inspections) => {
+        this.qcInspections.set(inspections);
+      },
+      error: (err) => {
+        console.error('Failed to load QC inspections', err);
+      }
+    });
+  }
+
+  loadInvoices(jobCardId: number) {
+    if (!this.canViewInvoices()) return;
+    this.api.get<{ invoices: any[] }>(`invoices`, { job_card_id: jobCardId }).subscribe({
+      next: (res) => {
+        this.invoices.set(res.invoices || []);
+      },
+      error: (err) => {
+        console.error('Failed to load invoices', err);
+      }
+    });
+  }
+
+  viewInvoice(invoice: any) {
+    // If the invoice lacks full customer data, we need to load it. 
+    // Actually, listInvoices includes customer and processes. So it's fine.
+    this.selectedInvoice.set(invoice);
+    this.showInvoiceView.set(true);
+  }
+
+  closeInvoiceView() {
+    this.showInvoiceView.set(false);
+    this.selectedInvoice.set(null);
+  }
+
+  printInvoice() {
+    window.print();
   }
 
   generateInvoice() {
@@ -342,11 +602,27 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   goBack() {
-    this.router.navigate(['/job-cards']);
+    const returnTo = this.route.snapshot.queryParamMap.get('returnTo');
+    if (returnTo) {
+      this.router.navigateByUrl(returnTo);
+    } else {
+      this.location.back();
+    }
+  }
+
+  displayDate(value?: string | null): string {
+    if (!value) return '';
+    return value;
   }
 
   hasUploadedFiles(card: { attachments?: JobCardAttachment[]; drawing?: { filename?: string } | null }): boolean {
     return Boolean(card.drawing?.filename || card.attachments?.length);
+  }
+
+  isImage(filename?: string): boolean {
+    if (!filename) return false;
+    const lower = filename.toLowerCase();
+    return lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.png') || lower.endsWith('.gif') || lower.endsWith('.webp');
   }
 
   attachmentTypeLabel(file: JobCardAttachment): string {

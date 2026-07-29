@@ -6,26 +6,12 @@
         {{ isEditMode() ? 'Edit Job Card' : 'Create Job Card' }}
         <span *ngIf="jobCard()?.job_number" class="text-emerald-500 font-semibold ml-2">{{ jobCard()?.job_number }}</span>
       </h2>
-      <p class="text-xs text-slate-400 mt-1">
+      <p class="text-xs text-gray-500 mt-1">
         Fill in all sections and create the job card directly. You can edit pending job cards until production starts.
       </p>
     </div>
 
-    <div class="flex flex-wrap gap-2">
-      <button type="button"
-              class="erp-btn-primary"
-              [disabled]="saving() || isLocked()"
-              (click)="submitJobCard()">
-        {{ isEditMode() ? 'Save Changes' : 'Create Job Card' }}
-      </button>
-      <button type="button"
-              *ngIf="canPrint()"
-              class="erp-btn-secondary"
-              [disabled]="!jobCard()"
-              (click)="printJobCard()">
-        Print Job Card
-      </button>
-    </div>
+
   </div>
 
   <div *ngIf="isLocked()" class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200 no-print">
@@ -37,7 +23,7 @@
   </div>
 
   <div *ngIf="!loading()" class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6 no-print">
-    <div class="glass-panel rounded-2xl border border-white/5 p-4 md:p-6">
+    <div class="bg-white border border-gray-200 shadow-sm rounded-2xl rounded-2xl border border-gray-200 p-4 md:p-6">
       <mat-stepper #stepper linear="false" class="job-card-stepper">
         <!-- Section 1 -->
         <mat-step label="Basic Information">
@@ -45,12 +31,26 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="field-label">Customer *</label>
-                <select formControlName="customer_id" class="erp-input">
-                  <option value="" disabled>Select customer...</option>
-                  <option *ngFor="let c of customers()" [value]="c.id">
-                    {{ c.company_name || c.name }}
-                  </option>
-                </select>
+                <div class="flex items-start gap-2">
+                  <div class="flex-1">
+                    <input type="text"
+                           class="erp-input"
+                           placeholder="Search customer..."
+                           [formControl]="customerSearchCtrl"
+                           [matAutocomplete]="auto">
+                    <mat-autocomplete #auto="matAutocomplete" [displayWith]="displayCustomerFn" (optionSelected)="onCustomerAutoSelected($event)">
+                      <mat-option *ngFor="let c of filteredCustomers()" [value]="c">
+                        {{ c.company_name }} <span class="text-xs text-gray-500">({{ c.name }})</span>
+                      </mat-option>
+                    </mat-autocomplete>
+                  </div>
+                  <button type="button" 
+                          (click)="showCreateCustomerModal.set(true)"
+                          class="p-2.5 bg-emerald-100 text-emerald-600 rounded-lg hover:bg-emerald-200 transition-colors shrink-0" 
+                          title="Create New Customer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                  </button>
+                </div>
                 <p *ngIf="isInvalid('customer_id')" class="field-error">Customer is required.</p>
               </div>
               <div>
@@ -92,18 +92,41 @@
           <form class="step-form space-y-4 pt-4" [formGroup]="form">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="field-label">Programmer Name</label>
-                <input type="text" formControlName="programmer_name" class="erp-input" />
+                <label class="field-label">Designer / Programmer</label>
+                <select formControlName="programmer_name" class="erp-input">
+                  <option value="">Select designer...</option>
+                  <option *ngFor="let d of designers()" [value]="d.full_name || d.username">
+                    {{ d.full_name || d.username }}
+                  </option>
+                </select>
               </div>
-              <div class="flex items-center gap-6 pt-6">
-                <label class="inline-flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" formControlName="auto_card_drawing" class="accent-emerald-500" />
-                  <span>AutoCAD Drawing Attached</span>
-                </label>
-                <label class="inline-flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" formControlName="with_material" class="accent-emerald-500" />
-                  <span>Material Provided By Customer</span>
-                </label>
+              <div class="flex flex-col gap-3 pt-6">
+                <div class="flex items-center gap-6">
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" formControlName="auto_card_drawing" class="accent-emerald-500" />
+                    <span>AutoCAD Drawing Attached</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" formControlName="with_material" class="accent-emerald-500" />
+                    <span>Material Provided By Customer</span>
+                  </label>
+                </div>
+
+                <div *ngIf="form.controls.auto_card_drawing.value" class="p-3 bg-emerald-50/50 rounded-xl border border-emerald-100 flex items-center justify-between">
+                  <div class="flex-1">
+                    <label class="block text-xs font-semibold text-emerald-800 mb-1">Upload AutoCAD Drawing (Required)</label>
+                    <input type="file" 
+                           class="text-sm w-full file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-100 file:text-emerald-700 hover:file:bg-emerald-200 transition-colors cursor-pointer" 
+                           accept=".dxf,.dwg,.pdf,image/*,.nc,.ncex" 
+                           (change)="onAutoCADFileSelected($event)" />
+                  </div>
+                  <div *ngIf="pendingAutoCADFile()" class="text-emerald-600 ml-4 shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                  </div>
+                  <div *ngIf="!pendingAutoCADFile() && attachments().length > 0" class="text-emerald-600 text-xs font-medium ml-4 shrink-0">
+                    File previously uploaded
+                  </div>
+                </div>
               </div>
               <div>
                 <label class="field-label">Material *</label>
@@ -124,7 +147,7 @@
             </div>
             <div class="step-actions">
               <button mat-button matStepperPrevious type="button">Back</button>
-              <button mat-button matStepperNext type="button" class="step-next">Next</button>
+              <button mat-button type="button" class="step-next" (click)="onStep2Next()">Next</button>
             </div>
           </form>
         </mat-step>
@@ -136,15 +159,34 @@
               <input type="checkbox" formControlName="bending_required" class="accent-emerald-500" />
               <span class="font-semibold">Bending Required</span>
             </label>
-            <div *ngIf="form.controls.bending_required.value" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div *ngIf="form.controls.bending_required.value" class="grid grid-cols-1 gap-4">
               <label class="inline-flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" formControlName="bending_drawing_attached" class="accent-emerald-500" />
                 <span>Bending Drawing Attached</span>
               </label>
+              
+              <div *ngIf="form.controls.bending_drawing_attached.value" class="p-3 bg-emerald-50/50 rounded-xl border border-emerald-100 flex items-center justify-between">
+                <div class="flex-1">
+                  <label class="block text-xs font-semibold text-emerald-800 mb-1">Upload Bending Drawing (Required)</label>
+                  <input type="file" 
+                         class="text-sm w-full file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-100 file:text-emerald-700 hover:file:bg-emerald-200 transition-colors cursor-pointer" 
+                         accept=".dxf,.dwg,.pdf,image/*,.nc,.ncex" 
+                         (change)="onBendingFileSelected($event)" />
+                </div>
+                <div *ngIf="pendingBendingFile()" class="text-emerald-600 ml-4 shrink-0">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                </div>
+                <div *ngIf="!pendingBendingFile() && attachments().length > 0" class="text-emerald-600 text-xs font-medium ml-4 shrink-0">
+                  <!-- Checking attachments().length to avoid complex checks in template for BENDING type -->
+                  <ng-container *ngIf="attachments().length > 0">
+                    File previously uploaded
+                  </ng-container>
+                </div>
+              </div>
             </div>
             <div class="step-actions">
               <button mat-button matStepperPrevious type="button">Back</button>
-              <button mat-button matStepperNext type="button" class="step-next">Next</button>
+              <button mat-button type="button" class="step-next" (click)="onStep3Next()">Next</button>
             </div>
           </form>
         </mat-step>
@@ -181,7 +223,7 @@
         <!-- Section 5 -->
         <mat-step label="Machine Assignment">
           <form class="step-form space-y-4 pt-4" [formGroup]="form">
-            <p class="text-xs text-slate-400">Machine and operator assignment can also be done later by Production Manager.</p>
+            <p class="text-xs text-gray-500">Machine and operator assignment can also be done later by Production Manager.</p>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="field-label">Machine</label>
@@ -240,7 +282,7 @@
         <!-- Section 7 -->
         <mat-step label="Attachments">
           <div class="step-form space-y-4 pt-4">
-            <p class="text-xs text-slate-400">Upload DXF, DWG, NC, NCEX, Nesting Report, and Customer Drawing files after the job card is created.</p>
+            <p class="text-xs text-gray-500">Upload DXF, DWG, NC, NCEX, Nesting Report, and Customer Drawing files after the job card is created.</p>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -259,10 +301,10 @@
 
             <div *ngIf="attachments().length" class="space-y-2">
               <div *ngFor="let file of attachments()"
-                   class="flex items-center justify-between rounded-lg border border-white/10 bg-zinc-900/50 px-3 py-2 text-sm">
+                   class="flex items-center justify-between rounded-lg border border-gray-200 bg-white/50 px-3 py-2 text-sm">
                 <div>
                   <span class="text-emerald-400 font-semibold">{{ file.attachment_type }}</span>
-                  <span class="text-slate-400 mx-2">·</span>
+                  <span class="text-gray-500 mx-2">·</span>
                   <span>{{ file.filename }}</span>
                 </div>
                 <button type="button" class="text-red-400 hover:text-red-300 text-xs" (click)="removeAttachment(file)">
@@ -273,7 +315,9 @@
 
             <div class="step-actions">
               <button mat-button matStepperPrevious type="button">Back</button>
-              <button mat-button type="button" class="step-next" (click)="openPrintPreview()">Preview Print</button>
+              <button type="button" class="erp-btn-primary" [disabled]="saving() || isLocked()" (click)="submitJobCard()">
+                {{ isEditMode() ? 'Save Changes' : 'Create Job Card' }}
+              </button>
             </div>
           </div>
         </mat-step>
@@ -281,28 +325,71 @@
     </div>
 
     <aside class="space-y-4">
-      <div class="glass-panel rounded-2xl border border-white/5 p-5 space-y-3">
+      <div class="bg-white border border-gray-200 shadow-sm rounded-2xl rounded-2xl border border-gray-200 p-5 space-y-3">
         <h3 class="font-bold text-sm">Quick Summary</h3>
-        <div class="text-xs space-y-2 text-slate-400">
-          <div class="flex justify-between"><span>Customer</span><span class="text-slate-200">{{ selectedCustomer()?.company_name || '—' }}</span></div>
-          <div class="flex justify-between"><span>Material</span><span class="text-slate-200">{{ form.controls.material_name.value || '—' }}</span></div>
-          <div class="flex justify-between"><span>Thickness</span><span class="text-slate-200">{{ form.controls.thickness_mm.value || '—' }} mm</span></div>
-          <div class="flex justify-between"><span>Job Qty</span><span class="text-slate-200">{{ form.controls.job_qty_req.value || '—' }}</span></div>
-          <div class="flex justify-between"><span>Bending</span><span class="text-slate-200">{{ form.controls.bending_required.value ? 'Yes' : 'No' }}</span></div>
+        <div class="text-xs space-y-2 text-gray-500">
+          <div class="flex justify-between"><span>Customer</span><span class="text-gray-900">{{ selectedCustomer()?.company_name || '—' }}</span></div>
+          <div class="flex justify-between"><span>Material</span><span class="text-gray-900">{{ form.controls.material_name.value || '—' }}</span></div>
+          <div class="flex justify-between"><span>Thickness</span><span class="text-gray-900">{{ form.controls.thickness_mm.value || '—' }} mm</span></div>
+          <div class="flex justify-between"><span>Job Qty</span><span class="text-gray-900">{{ form.controls.job_qty_req.value || '—' }}</span></div>
+          <div class="flex justify-between"><span>Bending</span><span class="text-gray-900">{{ form.controls.bending_required.value ? 'Yes' : 'No' }}</span></div>
           <div class="flex justify-between"><span>Status</span><span class="text-emerald-400">{{ jobCard()?.status || 'New' }}</span></div>
         </div>
       </div>
 
-      <div class="glass-panel rounded-2xl border border-emerald-500/20 p-5 text-xs text-slate-400">
-        <p class="font-semibold text-slate-200 mb-2">Permissions</p>
-        <ul class="space-y-1 list-disc list-inside">
-          <li>Admin / Designer: create, edit before production, print</li>
-          <li>Production Manager: assign machine &amp; operators</li>
-          <li>Departments: update only their workflow section after creation</li>
-        </ul>
+      <div class="bg-white border border-gray-200 shadow-sm rounded-2xl rounded-2xl border border-emerald-500/20 p-5 text-xs text-gray-500">
+        <p class="font-semibold text-gray-900 mb-2">Permissions</p>
+        <ul class="text-xs text-gray-500 space-y-1 mt-2 list-disc pl-4">
+        <li>Admin / Designer: create, edit before production, print</li>
+        <li>Production Manager: assign machine & operators</li>
+        <li>Departments: update only their workflow section after creation</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+<!-- Create Customer Modal -->
+<div *ngIf="showCreateCustomerModal()" class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+  <div class="w-full max-w-lg p-6 rounded-2xl bg-white border border-gray-200 shadow-xl flex flex-col max-h-[90vh] overflow-y-auto">
+    <h3 class="font-bold text-lg border-b border-gray-200 pb-3 mb-4">Register New Customer</h3>
+    <form (ngSubmit)="onCreateCustomer()" class="space-y-4 text-xs">
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-gray-500 mb-1">Company Name *</label>
+          <input type="text" [(ngModel)]="newCustomer.company_name" name="companyName" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500">
+        </div>
+        <div>
+          <label class="block text-gray-500 mb-1">Contact Person *</label>
+          <input type="text" [(ngModel)]="newCustomer.name" name="contactPerson" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500">
+        </div>
       </div>
-    </aside>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-gray-500 mb-1">Mobile *</label>
+          <input type="text" [(ngModel)]="newCustomer.mobile" name="mobile" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500">
+        </div>
+        <div>
+          <label class="block text-gray-500 mb-1">Email</label>
+          <input type="email" [(ngModel)]="newCustomer.email" name="email" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500">
+        </div>
+      </div>
+      <div>
+        <label class="block text-gray-500 mb-1">GST Number</label>
+        <input type="text" [(ngModel)]="newCustomer.gst_number" name="gstNumber" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500">
+      </div>
+      <div>
+        <label class="block text-gray-500 mb-1">Address</label>
+        <textarea [(ngModel)]="newCustomer.address" name="address" rows="3" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500"></textarea>
+      </div>
+      <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
+        <button type="button" (click)="showCreateCustomerModal.set(false)" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold transition-colors">Cancel</button>
+        <button type="submit" [disabled]="creatingCustomer()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 rounded-lg font-bold text-white transition-colors flex items-center gap-2">
+          <mat-spinner *ngIf="creatingCustomer()" diameter="16"></mat-spinner>
+          Save Customer
+        </button>
+      </div>
+    </form>
   </div>
+</div>
 
   <div *ngIf="showPrintPreview() && previewJobCard() as printable" class="no-print space-y-4">
     <div class="flex justify-end gap-2">
@@ -314,5 +401,22 @@
 
   <div *ngIf="showPrintPreview() && previewJobCard() as printable" class="print-only">
     <app-job-card-print [jobCard]="printable"></app-job-card-print>
+  </div>
+</div>
+
+<div *ngIf="showUploadRequiredPopup()" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 backdrop-blur-sm p-4">
+  <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div class="p-6 text-center">
+      <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-4">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+      </div>
+      <h3 class="text-lg font-bold text-gray-900 mb-2">Upload Required</h3>
+      <p class="text-sm text-gray-600 mb-6">
+        You marked that a <strong class="font-semibold text-gray-900">{{ showUploadRequiredPopup()?.type === 'autocad' ? 'AutoCAD' : 'Bending' }} Drawing</strong> is attached. Please upload the file before proceeding.
+      </p>
+      <button type="button" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-semibold transition-colors" (click)="showUploadRequiredPopup.set(null)">
+        Okay, I'll upload it
+      </button>
+    </div>
   </div>
 </div>

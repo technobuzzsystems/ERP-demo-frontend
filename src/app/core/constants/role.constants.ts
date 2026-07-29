@@ -37,3 +37,43 @@ export const JOB_CARD_REGISTER_PERMISSION = 'jobcards.create';
 export function canAccessJobCardRegister(auth: { hasPermission: (code: string) => boolean }): boolean {
   return auth.hasPermission(JOB_CARD_REGISTER_PERMISSION);
 }
+
+export function isAdminRole(user: RoleIdentity | null | undefined): boolean {
+  if (!user) return false;
+  if (user.role_code?.trim().toUpperCase() === 'ADMIN') return true;
+  return normalizeRoleKey(user.role) === 'admin';
+}
+
+export const DESIGNER_PERMISSIONS = [
+  'jobcards.create',
+  'inquiries.view'
+];
+
+/** Designer role — used for designer-specific dashboard */
+export function isDesignerRole(auth: { hasPermission: (code: string) => boolean, currentUser: () => any }): boolean {
+  if (isAdminRole(auth.currentUser())) return false;
+  return DESIGNER_PERMISSIONS.some(p => auth.hasPermission(p));
+}
+
+export const OPERATIONAL_PERMISSIONS = [
+  'production.cutting.manage',
+  'production.bending.manage',
+  'production.cutting_qc.manage',
+  'production.bending_qc.manage',
+  'production.dispatch.manage'
+];
+
+export const JOB_CARD_VIEW_PERMISSIONS = [
+  'jobcards.view',
+  ...OPERATIONAL_PERMISSIONS,
+  'production.cutting.view',
+  'production.bending.view',
+  'production.cutting_qc.view',
+  'production.bending_qc.view',
+  'production.dispatch.view'
+];
+
+export function hasOperationalPermissions(auth: { hasPermission: (code: string) => boolean, currentUser: () => any }): boolean {
+  if (isAdminRole(auth.currentUser())) return false;
+  return OPERATIONAL_PERMISSIONS.some(p => auth.hasPermission(p));
+}

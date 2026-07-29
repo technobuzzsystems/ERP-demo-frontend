@@ -1,9 +1,10 @@
-import { Component, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, OnDestroy, Input } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet, NavigationEnd } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { filter, Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
+import { PageTitleService } from '../../../core/services/page-title.service';
 
 import { PRODUCTION_STAGES } from '../../../features/production/constants/production-stages.config';
 import { CUTTING_PRODUCTION_MENU } from '../../../features/cutting-workflow/constants/cutting-workflow.config';
@@ -12,7 +13,14 @@ import { BENDING_PRODUCTION_MENU } from '../../../features/bending-workflow/cons
 import { BENDING_QC_PRODUCTION_MENU } from '../../../features/bending-qc-workflow/constants/bending-qc-workflow.config';
 import { DISPATCH_PRODUCTION_MENU } from '../../../features/dispatch-workflow/constants/dispatch-workflow.config';
 import { INVOICING_PRODUCTION_MENU } from '../../../features/invoicing-workflow/constants/invoicing-workflow.config';
-import { JOB_CARD_REGISTER_PERMISSION } from '../../../core/constants/role.constants';
+import { JOB_CARD_REGISTER_PERMISSION, isDesignerRole, isAdminRole } from '../../../core/constants/role.constants';
+import { DesignerDashboardService, DesignerNotification } from '../../../core/services/designer-dashboard.service';
+
+import {
+  LucideLayoutDashboard, LucideInbox, LucideUsers, LucideClipboardList, LucideSettings, LucideTrendingUp, LucideUserCog, LucideShield, LucideLock, 
+  LucideShoppingCart, LucideFileText, LucideRuler, LucideFactory, LucidePackage, LucideFolder, LucideScissors, LucideSquare, LucideWrench, LucideTruck, 
+  LucideReceipt, LucideLogOut, LucideChevronRight, LucideMenu, LucideBell, LucideCircle
+} from '@lucide/angular';
 
 interface MenuItem {
   label: string;
@@ -24,162 +32,363 @@ interface MenuItem {
   children?: MenuItem[];
 }
 
+interface MenuSection {
+  title: string;
+  items: MenuItem[];
+}
+
+@Component({
+  selector: 'app-sidebar-icon',
+  standalone: true,
+  imports: [
+    CommonModule,
+    LucideLayoutDashboard, LucideInbox, LucideUsers, LucideClipboardList, LucideSettings, LucideTrendingUp, LucideUserCog, LucideShield, LucideLock, 
+    LucideShoppingCart, LucideFileText, LucideRuler, LucideFactory, LucidePackage, LucideFolder, LucideScissors, LucideSquare, LucideWrench, LucideTruck, 
+    LucideReceipt, LucideLogOut, LucideChevronRight, LucideMenu, LucideBell, LucideCircle
+  ],
+  template: `
+    <ng-container [ngSwitch]="getMapped(icon)">
+      <svg *ngSwitchCase="'LayoutDashboard'" lucideLayoutDashboard [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Inbox'" lucideInbox [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Users'" lucideUsers [class]="customClass"></svg>
+      <svg *ngSwitchCase="'ClipboardList'" lucideClipboardList [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Settings'" lucideSettings [class]="customClass"></svg>
+      <svg *ngSwitchCase="'TrendingUp'" lucideTrendingUp [class]="customClass"></svg>
+      <svg *ngSwitchCase="'UserCog'" lucideUserCog [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Shield'" lucideShield [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Lock'" lucideLock [class]="customClass"></svg>
+      <svg *ngSwitchCase="'ShoppingCart'" lucideShoppingCart [class]="customClass"></svg>
+      <svg *ngSwitchCase="'FileText'" lucideFileText [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Ruler'" lucideRuler [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Factory'" lucideFactory [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Package'" lucidePackage [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Folder'" lucideFolder [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Scissors'" lucideScissors [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Square'" lucideSquare [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Wrench'" lucideWrench [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Truck'" lucideTruck [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Receipt'" lucideReceipt [class]="customClass"></svg>
+      <svg *ngSwitchCase="'LogOut'" lucideLogOut [class]="customClass"></svg>
+      <svg *ngSwitchCase="'ChevronRight'" lucideChevronRight [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Menu'" lucideMenu [class]="customClass"></svg>
+      <svg *ngSwitchCase="'Bell'" lucideBell [class]="customClass"></svg>
+      <svg *ngSwitchDefault lucideCircle [class]="customClass"></svg>
+    </ng-container>
+  `
+})
+export class SidebarIconComponent {
+  @Input() icon = '';
+  @Input() customClass = '';
+
+  getMapped(iconOrEmoji: string): string {
+    const map: Record<string, string> = {
+      '📊': 'LayoutDashboard',
+      '📩': 'Inbox',
+      '👥': 'Users',
+      '📋': 'ClipboardList',
+      '⚙️': 'Settings',
+      '💰': 'TrendingUp',
+      '👤': 'UserCog',
+      '🛡️': 'Shield',
+      '🔐': 'Lock',
+      '🛒': 'ShoppingCart',
+      '📄': 'FileText',
+      '📏': 'Ruler',
+      '🏭': 'Factory',
+      '📦': 'Package',
+      '📁': 'Folder',
+      '✂️': 'Scissors',
+      '📐': 'Square',
+      '🛠️': 'Wrench',
+      '🚚': 'Truck',
+      '🧾': 'Receipt',
+      'log-out': 'LogOut',
+      'chevron-right': 'ChevronRight',
+      'menu': 'Menu',
+      'bell': 'Bell',
+    };
+    return map[iconOrEmoji] || 'Circle';
+  }
+}
+
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [
+    CommonModule, 
+    RouterOutlet, 
+    RouterLink, 
+    RouterLinkActive,
+    SidebarIconComponent
+  ],
   template: `
-    <div class="min-h-screen flex transition-colors duration-300" 
-         [ngClass]="theme.darkMode() ? 'bg-zinc-950 text-slate-100' : 'bg-slate-50 text-slate-900'">
+    <div class="h-screen overflow-hidden flex bg-[#F8FAFC] text-gray-900 font-sans font-[Inter]">
       
-      <!-- Glassmorphic Sidebar -->
-      <aside [class.translate-x-0]="sidebarOpen()" [class.-translate-x-full]="!sidebarOpen()"
-             class="fixed inset-y-0 left-0 z-50 w-64 h-[calc(100vh-2rem)] glass-panel m-4 rounded-2xl shadow-xl transition-all duration-300 md:translate-x-0 flex flex-col overflow-hidden">
+      <!-- Floating Premium Sidebar -->
+      <aside [class.translate-x-0]="sidebarOpen()" [class.-translate-x-[110%]]="!sidebarOpen()"
+             class="fixed inset-y-0 left-0 z-50 w-[280px] bg-sidebar border-r border-sidebar-hover transition-transform duration-300 md:translate-x-0 flex flex-col overflow-hidden shadow-xl">
         
         <!-- Sidebar Logo -->
-        <div class="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white font-bold text-xl shadow-lg">
+        <div class="h-[72px] px-6 flex items-center gap-3 border-b border-sidebar-hover">
+          <div class="w-9 h-9 rounded-lg bg-primary-600 text-white flex items-center justify-center font-black text-lg shadow-sm shrink-0">
             HL
           </div>
-          <div>
-            <h1 class="font-bold tracking-wide text-lg bg-gradient-to-r from-emerald-500 to-teal-400 bg-clip-text text-transparent">HINDUSTAN</h1>
-            <p class="text-[10px] tracking-widest text-slate-400 uppercase">Laser & Bending</p>
+          <div class="flex flex-col justify-center mt-0.5">
+            <h1 class="font-bold tracking-tight text-[15px] text-white leading-none mb-1">Hindustan ERP</h1>
+            <p class="text-[10px] font-bold tracking-widest text-primary-400 uppercase leading-none">Enterprise</p>
           </div>
         </div>
 
         <!-- Navigation Menu -->
-        <nav class="flex-1 min-h-0 px-3 py-4 space-y-1 overflow-y-auto overscroll-contain">
-          <ng-container *ngFor="let item of menuItems()">
-            <!-- Collapsible group -->
-            <div *ngIf="item.children; else flatLink">
-              <button type="button"
-                      (click)="toggleGroup(item.label)"
-                      [class.bg-emerald-600]="isGroupActive(item)"
-                      [class.text-white]="isGroupActive(item)"
-                      [class.shadow-md]="isGroupActive(item)"
-                      [class.shadow-emerald-500/20]="isGroupActive(item)"
-                      class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-sm group">
-                <span class="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span class="text-base shrink-0 transition-transform group-hover:scale-110" [ngClass]="item.iconClass">{{ item.icon }}</span>
-                  <span class="truncate whitespace-nowrap">{{ item.label }}</span>
-                </span>
-                <span class="text-xs shrink-0 transition-transform duration-200"
-                      [class.rotate-90]="isGroupExpanded(item.label)">›</span>
-              </button>
-              <div *ngIf="isGroupExpanded(item.label)" class="ml-3 mt-1 space-y-0.5 border-l-2 border-emerald-500/20 pl-2">
-                <a *ngFor="let child of item.children"
-                   [routerLink]="child.path"
-                   (click)="closeMobileSidebar()"
-                   routerLinkActive="bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
-                   [routerLinkActiveOptions]="{ exact: child.exact ?? false }"
-                   class="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-xs group">
-                  <span class="text-sm shrink-0 transition-transform group-hover:scale-110" [ngClass]="child.iconClass">{{ child.icon }}</span>
-                  <span class="truncate">{{ child.label }}</span>
-                </a>
+        <nav class="flex-1 min-h-0 px-3 py-6 overflow-y-auto overscroll-contain custom-scrollbar relative space-y-6">
+          <ng-container *ngFor="let section of menuSections(); let lastSection = last">
+            <div>
+              <h3 class="px-3 text-[11px] font-bold text-sidebar-text uppercase tracking-wider mb-2.5">{{ section.title }}</h3>
+              
+              <div class="space-y-1">
+                <ng-container *ngFor="let item of section.items">
+                  <!-- Collapsible group -->
+                  <div *ngIf="item.children; else flatLink">
+                    <button type="button"
+                            (click)="toggleGroup(item.label)"
+                            [class.bg-sidebar-hover]="isGroupActive(item)"
+                            [class.text-sidebar-text-active]="isGroupActive(item)"
+                            class="relative w-full flex items-center justify-between gap-3 px-3 h-10 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-text-active transition-all duration-200 font-medium text-[14px] group"
+                            [class.font-semibold]="isGroupActive(item)">
+                      <!-- Active Indicator -->
+                      <div *ngIf="isGroupActive(item)" class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-primary-500 rounded-r-md"></div>
+                      
+                      <span class="flex items-center gap-3 min-w-0 flex-1">
+                        <app-sidebar-icon [icon]="item.icon" [customClass]="isGroupActive(item) ? 'w-5 h-5 text-primary-400' : 'w-5 h-5 text-sidebar-text group-hover:text-sidebar-text-active'"></app-sidebar-icon>
+                        <span class="truncate whitespace-nowrap">{{ item.label }}</span>
+                      </span>
+                      <app-sidebar-icon icon="chevron-right" customClass="w-4 h-4 shrink-0 transition-transform duration-200 text-sidebar-text"
+                            [class.rotate-90]="isGroupExpanded(item.label)"></app-sidebar-icon>
+                    </button>
+                    
+                    <!-- Children -->
+                    <div *ngIf="isGroupExpanded(item.label)" class="ml-9 mt-1 space-y-1 py-1">
+                      <a *ngFor="let child of item.children"
+                         [routerLink]="child.path"
+                         (click)="closeMobileSidebar()"
+                         routerLinkActive="text-sidebar-text-active font-semibold bg-sidebar-hover"
+                         [routerLinkActiveOptions]="{ exact: child.exact ?? false }"
+                         class="flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-text-active transition-all duration-200 font-medium text-[13px] group">
+                        <span class="truncate">{{ child.label }}</span>
+                      </a>
+                    </div>
+                  </div>
+
+                  <!-- Flat link -->
+                  <ng-template #flatLink>
+                    <a [routerLink]="item.path"
+                       (click)="closeMobileSidebar()"
+                       routerLinkActive="active-menu-item"
+                       #rla="routerLinkActive"
+                       [class.bg-sidebar-hover]="rla.isActive"
+                       [class.text-sidebar-text-active]="rla.isActive"
+                       [class.font-semibold]="rla.isActive"
+                       [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+                       class="relative flex items-center gap-3 px-3 h-10 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-text-active transition-all duration-200 font-medium text-[14px] group">
+                      
+                      <!-- Active Indicator -->
+                      <div *ngIf="rla.isActive" class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-primary-500 rounded-r-md"></div>
+                      
+                      <app-sidebar-icon [icon]="item.icon" [customClass]="rla.isActive ? 'w-5 h-5 text-primary-400' : 'w-5 h-5 text-sidebar-text group-hover:text-sidebar-text-active'"></app-sidebar-icon>
+                      <span class="truncate whitespace-nowrap">{{ item.label }}</span>
+                    </a>
+                  </ng-template>
+                </ng-container>
               </div>
             </div>
-
-            <!-- Flat link -->
-            <ng-template #flatLink>
-              <a [routerLink]="item.path"
-                 (click)="closeMobileSidebar()"
-                 routerLinkActive="bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
-                 [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-                 class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-200/50 dark:hover:bg-slate-800/40 transition-all duration-200 font-medium text-sm group">
-                <span class="text-base shrink-0 transition-transform group-hover:scale-110" [ngClass]="item.iconClass">{{ item.icon }}</span>
-                <span class="truncate whitespace-nowrap">{{ item.label }}</span>
-              </a>
-            </ng-template>
           </ng-container>
         </nav>
 
-        <!-- Sidebar Footer -->
-        <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-200/20 dark:bg-slate-900/40">
-          <div class="flex items-center gap-3 mb-4">
-            <div class="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center font-bold text-emerald-500">
+        <!-- Sidebar Footer (Profile & Logout) -->
+        <div class="p-4 border-t border-sidebar-hover space-y-3">
+          <!-- Premium Profile Card -->
+          <div class="flex items-center gap-3 p-3 rounded-xl hover:bg-sidebar-hover transition-colors cursor-pointer group"
+               (click)="goToProfile()">
+            <div class="w-10 h-10 rounded-full bg-primary-900 text-primary-300 flex items-center justify-center font-bold">
               {{ auth.currentUser()?.username?.[0]?.toUpperCase() }}
             </div>
-            <div class="overflow-hidden">
-              <h4 class="font-semibold text-xs truncate">{{ auth.currentUser()?.username }}</h4>
-              <p class="text-[10px] text-slate-400 truncate">{{ auth.currentUser()?.role }}</p>
+            <div class="flex-1 min-w-0">
+              <h4 class="font-bold text-sm text-white truncate">{{ auth.currentUser()?.username }}</h4>
+              <p class="text-[11px] text-sidebar-text font-medium uppercase tracking-wider truncate mt-0.5">{{ auth.currentUser()?.role }}</p>
             </div>
           </div>
+
+          <!-- Logout Button -->
           <button (click)="logout()" 
-                  class="w-full py-2.5 rounded-xl border border-slate-300 dark:border-slate-800 hover:bg-rose-500 hover:text-white dark:hover:bg-rose-600/30 dark:hover:text-rose-400 hover:border-transparent transition-all duration-200 text-xs font-semibold flex items-center justify-center gap-2">
-            <span>🚪</span> Logout
+                  class="w-full h-10 rounded-lg bg-transparent hover:bg-sidebar-hover text-sidebar-text hover:text-white transition-all duration-200 text-[13px] font-semibold flex items-center justify-center gap-2">
+            <app-sidebar-icon icon="log-out" customClass="w-[18px] h-[18px]"></app-sidebar-icon>
+            <span>Sign Out</span>
           </button>
         </div>
       </aside>
 
       <!-- Main Workspace Area -->
-      <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden p-4 md:p-6 md:ml-72">
+      <div class="flex-1 flex flex-col min-w-0 md:pl-[280px] h-screen">
         
-        <!-- Header -->
-        <header class="w-full flex items-center justify-between mb-6 glass-panel py-3.5 px-6 rounded-2xl shadow-sm">
+        <!-- Sticky Header Wrapper -->
+        <div class="shrink-0 relative z-40 bg-white border-b border-gray-200 shadow-sm h-[72px]">
+          <!-- Premium Header -->
+          <header class="w-full h-full flex items-center justify-between px-6">
           
-          <!-- Sidebar Toggle -->
-          <button (click)="sidebarOpen.set(!sidebarOpen())" class="md:hidden p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800">
-            ☰
-          </button>
-          
-          <!-- Left side header -->
-          <div class="hidden md:flex items-center gap-2 text-sm font-medium text-slate-400">
-            <span>Factory ERP Portal</span>
-            <span>•</span>
-            <span class="text-emerald-500 font-semibold">Live System</span>
-          </div>
-
-          <!-- Right side toolbar -->
-          <div class="flex items-center gap-4">
-            <!-- Theme Toggle -->
-            <button (click)="theme.toggleTheme()" 
-                    class="p-2.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors text-lg" 
-                    title="Toggle Theme">
-              {{ theme.darkMode() ? '☀️' : '🌙' }}
+            <!-- Sidebar Toggle -->
+            <button (click)="sidebarOpen.set(!sidebarOpen())" class="md:hidden p-2 rounded-lg bg-gray-50 text-gray-600 hover:bg-gray-100 transition-colors mr-4">
+              <app-sidebar-icon icon="menu" customClass="w-5 h-5"></app-sidebar-icon>
             </button>
+            
+            <!-- Left side header -->
+            <div class="hidden md:flex items-center gap-6 flex-1">
+              <!-- Dynamic Title -->
+              <div class="flex flex-col border-r border-gray-200 pr-6 shrink-0">
+                @if (isDesignerUser() || isDashboardView()) {
+                  <h1 class="text-base font-bold text-gray-900 capitalize">{{ getGreeting() }}, {{ auth.currentUser()?.username }}</h1>
+                  @if (isDesignerUser()) {
+                    <p class="text-[11px] text-gray-500 mt-0.5">Here's what needs your attention today.</p>
+                  } @else {
+                    <p class="text-[11px] text-gray-500 mt-0.5 uppercase tracking-wider font-bold">{{ (auth.currentUser()?.role || '').replace('_', ' ') }} • Production Floor</p>
+                  }
+                } @else {
+                  <span class="text-gray-900 text-base font-bold">{{ getPageTitle() }}</span>
+                  <p class="text-[11px] text-gray-500 mt-0.5 uppercase tracking-wider font-bold">Hindustan ERP</p>
+                }
+              </div>
 
-            <!-- Notifications -->
-            <div class="relative cursor-pointer p-2.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors" title="Notifications">
-              <span class="text-lg">🔔</span>
-              <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500"></span>
+              <!-- Search Bar -->
+              <div class="relative w-full max-w-sm">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 material-symbols-outlined text-[18px]">search</span>
+                <input type="text" placeholder="Search everywhere..." class="w-full bg-gray-50 border border-gray-200 text-sm rounded-lg pl-9 pr-4 py-2 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all placeholder:text-gray-400">
+              </div>
             </div>
 
-            <div class="h-6 w-[1px] bg-slate-200 dark:bg-slate-800"></div>
+            <!-- Right side toolbar -->
+            <div class="flex items-center gap-6">
+              
+              <div class="hidden lg:flex items-center gap-4 text-xs font-semibold text-gray-500 border-r border-gray-200 pr-6">
+                <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-green-500"></span> Shift A</div>
+                <div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">calendar_today</span> {{ currentDate | date:'MMM dd, yyyy' }}</div>
+                <div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">factory</span> Plant 1</div>
+              </div>
 
-            <!-- Profile Info -->
-            <div class="flex items-center gap-2.5">
-              <span class="px-2.5 py-1 text-[10px] font-bold tracking-wider rounded-lg bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 uppercase">
-                {{ auth.currentUser()?.role }}
-              </span>
+              <!-- Notifications -->
+              <div class="relative">
+                <button type="button"
+                        (click)="toggleNotifications()"
+                        class="relative p-2 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition-colors"
+                        title="Notifications">
+                  <app-sidebar-icon icon="bell" customClass="w-5 h-5"></app-sidebar-icon>
+                  @if (designerNotificationCount() > 0) {
+                    <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
+                      {{ designerNotificationCount() > 9 ? '9+' : designerNotificationCount() }}
+                    </span>
+                  }
+                </button>
+                @if (notificationsOpen()) {
+                  <div class="absolute right-0 top-full mt-3 w-80 max-h-96 overflow-y-auto bg-white rounded-xl border border-gray-200 shadow-xl z-50">
+                    <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                      <span class="text-xs font-bold text-gray-900 uppercase tracking-wider">Notifications</span>
+                    </div>
+                    @if (!designerNotifications().length) {
+                      <p class="px-4 py-6 text-sm text-gray-500 text-center">No notifications</p>
+                    }
+                    @for (n of designerNotifications(); track n.id) {
+                      <button type="button" (click)="openNotification(n)"
+                              class="w-full text-left px-4 py-3 border-b border-gray-50 hover:bg-gray-50 transition-colors">
+                        <p class="text-xs font-bold text-primary-600">{{ n.title }}</p>
+                        <p class="text-[12px] text-gray-700 mt-1">{{ n.message }}</p>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+
+              <!-- Profile Info Mini -->
+              <div class="flex items-center gap-3 cursor-pointer group" (click)="goToProfile()">
+                <div class="w-9 h-9 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center font-bold text-sm border border-primary-200">
+                  {{ auth.currentUser()?.username?.[0]?.toUpperCase() }}
+                </div>
+              </div>
             </div>
-          </div>
-        </header>
+          </header>
+        </div>
 
         <!-- Sub-Route View Outlet -->
-        <main class="flex-1">
+        <main class="flex-1 w-full p-6 md:p-8 overflow-y-auto relative">
           <router-outlet></router-outlet>
         </main>
       </div>
 
       <!-- Backdrop for mobile sidebar -->
       <div *ngIf="sidebarOpen()" (click)="sidebarOpen.set(false)" 
-           class="fixed inset-0 z-40 bg-black/40 md:hidden backdrop-blur-sm">
+           class="fixed inset-0 z-40 bg-gray-900/40 md:hidden backdrop-blur-sm transition-opacity">
       </div>
+      
+      <style>
+        .custom-scrollbar::-webkit-scrollbar {
+          display: none;
+        }
+        .custom-scrollbar {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+      </style>
     </div>
   `
 })
 export class LayoutComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   readonly theme = inject(ThemeService);
+  private readonly pageTitleService = inject(PageTitleService);
   private readonly router = inject(Router);
+  private readonly designerDashboard = inject(DesignerDashboardService);
   private routerSub?: Subscription;
+
+  currentDate = new Date();
+  notificationsOpen = signal(false);
+  designerNotificationCount = this.designerDashboard.notificationCount;
+  designerNotifications = this.designerDashboard.notifications;
+
+  isJobCardDetailView(): boolean {
+    return this.router.url.match(/\/job-cards\/\d+(?:\/edit)?$/) !== null;
+  }
+
+  isProfileView(): boolean {
+    return this.router.url.startsWith('/profile');
+  }
+
+  isDashboardView(): boolean {
+    const url = this.router.url;
+    return url === '/' || url === '/dashboard';
+  }
+
+  isDesignerDashboardView(): boolean {
+    return (this.router.url === '/dashboard' || this.router.url === '/') && isDesignerRole(this.auth);
+  }
+
+  isDesignerUser(): boolean {
+    return isDesignerRole(this.auth);
+  }
+
+  isAdminUser(): boolean {
+    return isAdminRole(this.auth.currentUser());
+  }
+
+  getGreeting(): string {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  }
 
   sidebarOpen = signal<boolean>(false);
   expandedGroups = signal<Set<string>>(new Set());
 
-  menuItems = computed(() => {
+  menuSections = computed(() => {
     this.auth.permissions();
-    return this.buildMenuItems();
+    return this.buildMenuSections();
   });
 
   ngOnInit() {
@@ -189,7 +398,55 @@ export class LayoutComponent implements OnInit, OnDestroy {
       .subscribe(event => {
         this.autoExpandActiveGroup(event.urlAfterRedirects);
         this.closeMobileSidebar();
+        this.notificationsOpen.set(false);
       });
+
+    if (isDesignerRole(this.auth)) {
+      this.designerDashboard.load();
+    }
+  }
+
+  toggleNotifications(): void {
+    this.notificationsOpen.update((v) => !v);
+    if (isDesignerRole(this.auth) && !this.designerDashboard.data()) {
+      this.designerDashboard.load();
+    }
+  }
+
+  openNotification(notification: DesignerNotification): void {
+    this.notificationsOpen.set(false);
+    if (notification.link_type === 'job_card') {
+      this.router.navigate(['/job-cards', notification.link_id]);
+      return;
+    }
+    this.router.navigate(['/inquiries']);
+  }
+
+  getPageTitle(): string {
+    const url = this.router.url;
+    if (url.startsWith('/inquiries') && isDesignerRole(this.auth)) {
+      return '';
+    }
+
+    const customTitle = this.pageTitleService.title();
+    if (customTitle) {
+      return customTitle;
+    }
+    if (url.startsWith('/profile')) {
+      return 'My Profile';
+    }
+
+    for (const section of this.menuSections()) {
+      for (const item of section.items) {
+        if (item.path && url.startsWith(item.path)) return item.label;
+        if (item.children) {
+          for (const child of item.children) {
+            if (child.path && url.startsWith(child.path)) return child.label;
+          }
+        }
+      }
+    }
+    return 'Hindustan ERP';
   }
 
   ngOnDestroy() {
@@ -358,102 +615,51 @@ export class LayoutComponent implements OnInit, OnDestroy {
     };
   }
 
-  private buildMenuItems(): MenuItem[] {
+  private buildMenuSections(): MenuSection[] {
     const flatItems: MenuItem[] = [
-      {
-        label: 'Dashboard',
-        path: '/dashboard',
-        icon: '📊',
-        iconClass: '',
-        exact: true,
-      },
-      {
-        label: 'Inquiries',
-        path: '/inquiries',
-        icon: '📩',
-        iconClass: '',
-        exact: false,
-        permission: 'inquiries.view',
-      },
-      {
-        label: 'Customers',
-        path: '/customers',
-        icon: '👥',
-        iconClass: '',
-        exact: false,
-        permission: 'customers.view',
-      },
-      {
-        label: 'Job Cards',
-        path: '/job-cards',
-        icon: '📋',
-        iconClass: '',
-        exact: false,
-        permission: JOB_CARD_REGISTER_PERMISSION,
-      },
-      {
-        label: 'Machines',
-        path: '/machines',
-        icon: '⚙️',
-        iconClass: '',
-        exact: false,
-        permission: 'machines.view',
-      },
-      {
-        label: 'Profit Analysis',
-        path: '/profit-analysis',
-        icon: '💰',
-        iconClass: '',
-        exact: false,
-        permission: 'production.view',
-      },
-      {
-        label: 'User Management',
-        path: '/users',
-        icon: '👤',
-        iconClass: '',
-        exact: false,
-        permission: 'users.view',
-      },
-      {
-        label: 'Role Management',
-        path: '/roles',
-        icon: '🛡️',
-        iconClass: '',
-        exact: false,
-        permission: 'roles.view',
-      },
-      {
-        label: 'Permission Management',
-        path: '/permissions',
-        icon: '🔐',
-        iconClass: '',
-        exact: false,
-        permission: 'permissions.view',
-      },
+      { label: 'Dashboard', path: '/dashboard', icon: '📊', iconClass: '', exact: true },
+      { label: 'Inquiries', path: '/inquiries', icon: '📩', iconClass: '', exact: false, permission: 'inquiries.view' },
+      { label: 'Customers', path: '/customers', icon: '👥', iconClass: '', exact: false, permission: 'customers.view' },
+      { label: 'Job Cards', path: '/job-cards', icon: '📋', iconClass: '', exact: false, permission: JOB_CARD_REGISTER_PERMISSION },
+      { label: 'Machines', path: '/machines', icon: '⚙️', iconClass: '', exact: false, permission: 'machines.view' },
+      { label: 'Profit Analysis', path: '/profit-analysis', icon: '💰', iconClass: '', exact: false, permission: 'production.view' },
+      { label: 'User Management', path: '/users', icon: '👤', iconClass: '', exact: false, permission: 'users.view' },
+      { label: 'Role Management', path: '/roles', icon: '🛡️', iconClass: '', exact: false, permission: 'roles.view' },
+      { label: 'Permission Management', path: '/permissions', icon: '🔐', iconClass: '', exact: false, permission: 'permissions.view' },
     ];
 
-    const items: MenuItem[] = [];
+    const mainItems: MenuItem[] = [];
+    const prodItems: MenuItem[] = [];
+    const adminItems: MenuItem[] = [];
 
     for (const item of flatItems) {
-      if (item.label === 'Customers') {
-        const production = this.productionWorkflowGroup();
-        if (production) {
-          items.push(production);
-        }
-      }
-
-      if (this.canShowMenuItem(item)) {
-        items.push(item);
+      if (['Dashboard', 'Inquiries', 'Customers'].includes(item.label)) {
+        if (this.canShowMenuItem(item)) mainItems.push(item);
+      } else if (['Job Cards', 'Machines'].includes(item.label)) {
+        if (this.canShowMenuItem(item)) prodItems.push(item);
+      } else {
+        if (this.canShowMenuItem(item)) adminItems.push(item);
       }
     }
-
-    const procurement = this.procurementGroup();
-    if (procurement) {
-      items.push(procurement);
+    
+    // Add production workflow group under PRODUCTION section
+    const productionGroup = this.productionWorkflowGroup();
+    if (productionGroup) {
+      prodItems.push(productionGroup);
+    }
+    
+    // Add procurement group under PRODUCTION section
+    const procurementGroup = this.procurementGroup();
+    if (procurementGroup) {
+      prodItems.push(procurementGroup);
     }
 
-    return items;
+    const sections: MenuSection[] = [];
+    if (mainItems.length > 0) sections.push({ title: 'Main', items: mainItems });
+    if (prodItems.length > 0) sections.push({ title: 'Production', items: prodItems });
+    if (adminItems.length > 0) sections.push({ title: 'Administration', items: adminItems });
+
+    return sections;
   }
 
   private canShowMenuItem(item: MenuItem): boolean {
@@ -484,20 +690,22 @@ export class LayoutComponent implements OnInit, OnDestroy {
   }
 
   private autoExpandActiveGroup(url: string) {
-    for (const item of this.menuItems()) {
-      const isProductionRoute = url.startsWith('/production');
-      if (item.label === 'Production Workflow' && isProductionRoute) {
-        const next = new Set(this.expandedGroups());
-        next.add(item.label);
-        this.expandedGroups.set(next);
-        return;
-      }
+    for (const section of this.menuSections()) {
+      for (const item of section.items) {
+        const isProductionRoute = url.startsWith('/production');
+        if (item.label === 'Production Workflow' && isProductionRoute) {
+          const next = new Set(this.expandedGroups());
+          next.add(item.label);
+          this.expandedGroups.set(next);
+          return;
+        }
 
-      if (item.children?.some(child => child.path && url.startsWith(child.path))) {
-        const next = new Set(this.expandedGroups());
-        next.add(item.label);
-        this.expandedGroups.set(next);
-        return;
+        if (item.children?.some(child => child.path && url.startsWith(child.path))) {
+          const next = new Set(this.expandedGroups());
+          next.add(item.label);
+          this.expandedGroups.set(next);
+          return;
+        }
       }
     }
   }
@@ -509,5 +717,10 @@ export class LayoutComponent implements OnInit, OnDestroy {
   logout() {
     this.auth.logout();
     this.router.navigate(['/login']);
+  }
+
+  goToProfile(): void {
+    this.router.navigate(['/profile']);
+    this.closeMobileSidebar();
   }
 }

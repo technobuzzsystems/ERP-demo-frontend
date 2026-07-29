@@ -7,7 +7,6 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { CuttingQcWorkflowService } from '../../services/cutting-qc-workflow.service';
 import {
-  CUTTING_QC_REJECT_REASONS,
   CUTTING_QC_TABS,
   CuttingQcTab,
   customerLabel,
@@ -35,7 +34,6 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
   private readonly search$ = new Subject<void>();
 
   readonly tabs = CUTTING_QC_TABS;
-  readonly rejectReasons = CUTTING_QC_REJECT_REASONS;
   readonly customerLabel = customerLabel;
   readonly drawingLabel = drawingLabel;
   readonly rejectReasonLabel = rejectReasonLabel;
@@ -50,11 +48,6 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
   limit = signal(12);
   totalPages = signal(1);
   searchQuery = '';
-
-  showRejectDialog = signal(false);
-  rejectTargetJob = signal<any | null>(null);
-  rejectReason = '';
-  rejectReasonNote = '';
 
   ngOnInit(): void {
     const initialTab = this.route.snapshot.data['qcTab'] as CuttingQcTab | undefined;
@@ -129,7 +122,7 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
 
   jobStatusClass(status: string): string {
     const map: Record<string, string> = {
-      Pending: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
+      Pending: 'bg-slate-500/10 text-gray-500 border-slate-500/20',
       Cutting: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
       'Cutting QC': 'bg-sky-500/10 text-sky-400 border-sky-500/20',
       Bending: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
@@ -138,7 +131,7 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
       Dispatch: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
       Completed: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
     };
-    return map[status] ?? 'bg-slate-500/10 text-slate-400 border-slate-500/20';
+    return map[status] ?? 'bg-slate-500/10 text-gray-500 border-slate-500/20';
   }
 
   qcTabLabel(): string {
@@ -160,72 +153,6 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
     this.reload$.next();
   }
 
-  confirmPass(job: any): void {
-    if (!confirm('Are you sure you want to approve this job?')) return;
-    this.runWorkflow(job, 'pass_cutting_qc', 'Job passed QC successfully.');
-  }
-
-  openRejectDialog(job: any): void {
-    this.rejectTargetJob.set(job);
-    this.rejectReason = '';
-    this.rejectReasonNote = '';
-    this.showRejectDialog.set(true);
-  }
-
-  closeRejectDialog(): void {
-    this.showRejectDialog.set(false);
-    this.rejectTargetJob.set(null);
-    this.rejectReason = '';
-    this.rejectReasonNote = '';
-  }
-
-  confirmReject(): void {
-    const job = this.rejectTargetJob();
-    if (!job) return;
-
-    if (!this.rejectReason) {
-      this.notification.error('Please select a reject reason.');
-      return;
-    }
-
-    if (this.rejectReason === 'Other' && !this.rejectReasonNote.trim()) {
-      this.notification.error('Please enter details for the reject reason.');
-      return;
-    }
-
-    this.runWorkflow(
-      job,
-      'reject_cutting_qc',
-      'Job rejected and returned to cutting pending jobs.',
-      {
-        qc_reject_reason: this.rejectReason,
-        qc_reject_note: this.rejectReason === 'Other' ? this.rejectReasonNote.trim() : null,
-      },
-      () => this.closeRejectDialog()
-    );
-  }
-
-  private runWorkflow(
-    job: any,
-    action: string,
-    successMessage: string,
-    payload: Record<string, unknown> = {},
-    onSuccess?: () => void
-  ): void {
-    this.actionLoading.set(true);
-    this.workflowService.runAction(job.id, action, payload).subscribe({
-      next: () => {
-        this.notification.success(successMessage);
-        this.actionLoading.set(false);
-        onSuccess?.();
-        this.reload$.next();
-      },
-      error: (err: { error?: { error?: string } }) => {
-        this.actionLoading.set(false);
-        this.notification.error(err?.error?.error || 'Action failed.');
-      },
-    });
-  }
 
   private buildQueryParams(): Record<string, string | number> {
     const params: Record<string, string | number> = {

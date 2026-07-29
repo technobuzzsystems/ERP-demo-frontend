@@ -75,7 +75,7 @@ export function priorityBadgeClass(priority: string): string {
     case 'High':
       return 'bg-amber-500/10 text-amber-400 border-amber-500/20';
     default:
-      return 'bg-slate-500/10 text-slate-400 border-slate-500/20';
+      return 'bg-slate-500/10 text-gray-500 border-slate-500/20';
   }
 }
 

@@ -20,253 +20,327 @@ import { environment } from '../../../../../environments/environment';
     }
   `],
   template: `
-    <div class="space-y-6">
-      <div class="flex items-center justify-between no-print border-b border-slate-800 pb-4">
+    <div class="max-w-7xl mx-auto space-y-6 animate-fade-in pb-12">
+      <!-- Header -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between no-print gap-4 pb-2 border-b border-gray-100">
         <div>
-          <button type="button" (click)="goBack()" class="text-xs text-slate-400 hover:text-white flex items-center gap-1 mb-2">
-            ← Back to jobs
+          <button type="button" (click)="goBack()" class="text-[13px] font-semibold text-gray-400 hover:text-emerald-600 flex items-center gap-1 mb-1 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+            Back to jobs
           </button>
-          <h2 class="text-xl font-bold flex items-center gap-3">
+          <h2 class="text-2xl font-extrabold text-gray-900 flex items-center gap-3">
             <span>Manage Job:</span>
-            <span class="text-emerald-500 font-semibold">{{ jobCard()?.job_number }}</span>
-            <span *ngIf="jobCard()?.id" class="text-xs text-slate-500 font-mono">#{{ jobCard()?.id }}</span>
+            <span class="text-emerald-600">{{ jobCard()?.job_number }}</span>
+            <span *ngIf="jobCard()?.id" class="px-2.5 py-0.5 rounded-full bg-gray-100 text-[11px] text-gray-500 font-bold tracking-wider uppercase">ID: {{ jobCard()?.id }}</span>
           </h2>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-3">
           <a *ngIf="hasProductionReport()"
              [routerLink]="['/production-report', jobCard()?.id]"
-             class="px-4 py-2.5 rounded-xl text-xs border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 font-semibold transition-all">
+             class="h-10 px-4 rounded-xl text-[13px] border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 hover:text-emerald-600 hover:border-emerald-200 font-semibold flex items-center gap-2 transition-all shadow-sm">
+             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
             View Nesting Report
           </a>
           <button type="button" (click)="printDocument()"
-                  class="px-4 py-2.5 rounded-xl text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-all">
+                  class="h-10 px-5 rounded-xl text-[13px] bg-gray-900 hover:bg-gray-800 text-white font-bold flex items-center gap-2 transition-all shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
             Print Job Card
           </button>
         </div>
       </div>
 
-      <div *ngIf="jobCard() as card" class="grid grid-cols-1 lg:grid-cols-3 gap-6 no-print">
-        <div class="lg:col-span-2 space-y-6">
-          <div class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3 flex justify-between">
-              <span>Shopfloor Checklist Progress</span>
-              <span class="text-[10px] text-amber-500 font-medium">Operator Update Required</span>
-            </h3>
-
-            <div class="overflow-x-auto text-xs">
-              <table class="w-full text-left border-collapse">
-                <thead>
-                  <tr class="text-slate-400 border-b border-slate-800">
-                    <th class="py-2.5">Particular Process</th>
-                    <th class="py-2.5 text-center">Required Qty</th>
-                    <th class="py-2.5 text-center">Actual Qty</th>
-                    <th class="py-2.5">Operator Remarks</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr *ngFor="let proc of processes()" class="border-b border-slate-800/40">
-                    <td class="py-3 font-semibold text-slate-300">{{ proc.particular }}</td>
-                    <td class="py-3 text-center font-bold text-slate-400">{{ proc.required_qty }}</td>
-                    <td class="py-3 text-center">
-                      <input type="number"
-                             [(ngModel)]="proc.actual_qty"
-                             class="w-16 p-1.5 rounded bg-zinc-950 border border-white/10 outline-none focus:border-emerald-500 font-semibold text-center text-emerald-400">
-                    </td>
-                    <td class="py-3">
-                      <input type="text"
-                             [(ngModel)]="proc.remark"
-                             class="w-full p-1.5 rounded bg-zinc-950 border border-white/10 outline-none focus:border-emerald-500 text-slate-300"
-                             placeholder="Add note...">
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+      <div *ngIf="jobCard() as card" class="grid grid-cols-1 lg:grid-cols-12 gap-8 no-print mt-6">
+        <!-- Main Content Area -->
+        <div class="lg:col-span-8 space-y-8">
+          
+          <!-- Checklist Card -->
+          <div class="bg-white rounded-[24px] border border-gray-100 shadow-[0_4px_20px_rgb(0,0,0,0.03)] overflow-hidden">
+            <div class="px-6 py-5 border-b border-gray-50 flex items-center justify-between bg-white">
+              <h3 class="font-bold text-[15px] text-gray-900 flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                </div>
+                Shopfloor Checklist Progress
+              </h3>
+              <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-600 text-[11px] font-bold uppercase tracking-wider">Update Required</span>
             </div>
 
-            <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 pt-3 border-t border-slate-800">
-              <div>
-                <label class="text-xs text-slate-400 mr-2">Transition Stage:</label>
-                <select [(ngModel)]="workbenchStatus"
-                        class="p-2.5 rounded-lg bg-zinc-950 border border-white/10 text-xs text-slate-300 outline-none">
-                  <option value="Pending">Pending</option>
-                  <option value="Cutting">Cutting</option>
-                  <option value="Cutting QC">Cutting QC</option>
-                  <option value="Bending">Bending</option>
-                  <option value="Bending QC">Bending QC</option>
-                  <option value="Invoicing">Invoicing</option>
-                  <option value="Dispatch">Dispatch</option>
-                  <option value="Completed">Completed</option>
-                </select>
+            <div class="p-6">
+              <div class="overflow-hidden rounded-xl border border-gray-100 mb-6">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-gray-50/80">
+                      <th class="py-3.5 px-4 text-[11px] font-bold text-gray-500 uppercase tracking-wider">Process</th>
+                      <th class="py-3.5 px-4 text-[11px] font-bold text-gray-500 uppercase tracking-wider text-center w-28">Required</th>
+                      <th class="py-3.5 px-4 text-[11px] font-bold text-gray-500 uppercase tracking-wider text-center w-28">Actual</th>
+                      <th class="py-3.5 px-4 text-[11px] font-bold text-gray-500 uppercase tracking-wider w-1/3">Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-100">
+                    <tr *ngFor="let proc of processes()" class="group hover:bg-gray-50/50 transition-colors">
+                      <td class="py-3.5 px-4 font-semibold text-gray-900 text-[13px]">{{ proc.particular }}</td>
+                      <td class="py-3.5 px-4 text-center font-bold text-gray-400 text-[13px]">{{ proc.required_qty }}</td>
+                      <td class="py-3.5 px-4">
+                        <input type="number"
+                               [(ngModel)]="proc.actual_qty"
+                               class="w-full h-9 rounded-lg bg-white border border-gray-200 px-2 text-center text-[13px] font-bold text-gray-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all shadow-sm">
+                      </td>
+                      <td class="py-3.5 px-4">
+                        <input type="text"
+                               [(ngModel)]="proc.remark"
+                               class="w-full h-9 rounded-lg bg-gray-50 border border-transparent px-3 text-[13px] text-gray-900 placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all hover:bg-gray-100"
+                               placeholder="Add a remark...">
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
-              <button type="button"
-                      [disabled]="saving()"
-                      (click)="saveProgress()"
-                      class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white rounded-xl shadow-lg transition-all disabled:opacity-50">
-                Save Progress
-              </button>
+
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-gray-50 border border-gray-100">
+                <div class="flex items-center gap-3">
+                  <label class="text-[12px] font-semibold text-gray-500 uppercase tracking-wider">Transition Stage</label>
+                  <div class="relative">
+                    <select [(ngModel)]="workbenchStatus"
+                            class="appearance-none pl-4 pr-10 py-2.5 rounded-xl bg-white border border-gray-200 text-[13px] font-bold text-gray-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 shadow-sm cursor-pointer min-w-[140px]">
+                      <option value="Pending">Pending</option>
+                      <option value="Cutting">Cutting</option>
+                      <option value="Cutting QC">Cutting QC</option>
+                      <option value="Bending">Bending</option>
+                      <option value="Bending QC">Bending QC</option>
+                      <option value="Invoicing">Invoicing</option>
+                      <option value="Dispatch">Dispatch</option>
+                      <option value="Completed">Completed</option>
+                    </select>
+                    <svg class="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                  </div>
+                </div>
+                <button type="button"
+                        [disabled]="saving()"
+                        (click)="saveProgress()"
+                        class="h-10 px-6 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[13px] rounded-xl shadow-[0_2px_10px_rgba(16,185,129,0.3)] hover:shadow-[0_4px_15px_rgba(16,185,129,0.4)] transition-all disabled:opacity-50 flex items-center justify-center min-w-[140px]">
+                  <span *ngIf="!saving()">Save Progress</span>
+                  <div *ngIf="saving()" class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                </button>
+              </div>
             </div>
           </div>
 
-          <div class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3 flex items-center gap-2">
-              <span>Register CNC Nesting Production Report</span>
-            </h3>
+          <!-- Nesting Report Form -->
+          <div class="bg-white rounded-[24px] border border-gray-100 shadow-[0_4px_20px_rgb(0,0,0,0.03)] overflow-hidden">
+            <div class="px-6 py-5 border-b border-gray-50 flex items-center gap-2.5 bg-white">
+              <div class="w-8 h-8 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+              </div>
+              <h3 class="font-bold text-[15px] text-gray-900">Register CNC Nesting Production Report</h3>
+            </div>
 
-            <form (ngSubmit)="submitNestingReport()" class="space-y-4 text-xs">
-              <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div>
-                  <label class="block text-slate-400 mb-1">Sheet Size (W x H)</label>
-                  <input type="text" [(ngModel)]="nestSheetSize" name="nestSheetSize" required
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none"
-                         placeholder="e.g. 2000 x 1000">
-                </div>
-                <div>
-                  <label class="block text-slate-400 mb-1">Cutting Size</label>
-                  <input type="text" [(ngModel)]="nestCuttingSize" name="nestCuttingSize"
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none"
-                         placeholder="e.g. 102 x 121">
-                </div>
-                <div>
-                  <label class="block text-slate-400 mb-1">Sheet Count</label>
-                  <input type="number" [(ngModel)]="nestNumSheets" name="nestNumSheets" required
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
-                </div>
-                <div>
-                  <label class="block text-slate-400 mb-1">Plate Name/Num</label>
-                  <input type="text" [(ngModel)]="nestPlateNum" name="nestPlateNum"
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none"
-                         placeholder="e.g. Base Bracket Nest">
+            <form (ngSubmit)="submitNestingReport()" class="p-6 space-y-6">
+              
+              <div class="space-y-4">
+                <h4 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2 px-1">Sheet Specifications</h4>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                  <div class="space-y-1.5">
+                    <label class="block text-[12px] font-semibold text-gray-600 px-1">Sheet Size (W x H)</label>
+                    <input type="text" [(ngModel)]="nestSheetSize" name="nestSheetSize" required
+                           class="w-full h-10 px-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all"
+                           placeholder="e.g. 2000 x 1000">
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="block text-[12px] font-semibold text-gray-600 px-1">Cutting Size</label>
+                    <input type="text" [(ngModel)]="nestCuttingSize" name="nestCuttingSize"
+                           class="w-full h-10 px-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all"
+                           placeholder="e.g. 102 x 121">
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="block text-[12px] font-semibold text-gray-600 px-1">Sheet Count</label>
+                    <input type="number" [(ngModel)]="nestNumSheets" name="nestNumSheets" required
+                           class="w-full h-10 px-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all">
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="block text-[12px] font-semibold text-gray-600 px-1">Plate Name/Num</label>
+                    <input type="text" [(ngModel)]="nestPlateNum" name="nestPlateNum"
+                           class="w-full h-10 px-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all"
+                           placeholder="e.g. Base Bracket Nest">
+                  </div>
                 </div>
               </div>
 
-              <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div>
-                  <label class="block text-slate-400 mb-1">Utilization Rate (%)</label>
-                  <input type="number" step="0.1" [(ngModel)]="nestUtilRate" name="nestUtilRate" required
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
-                </div>
-                <div>
-                  <label class="block text-slate-400 mb-1">Scrap Rate (%)</label>
-                  <input type="number" step="0.1" [(ngModel)]="nestScrapRate" name="nestScrapRate"
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
-                </div>
-                <div>
-                  <label class="block text-slate-400 mb-1">Cut Length (meters)</label>
-                  <input type="number" step="0.001" [(ngModel)]="nestCutLength" name="nestCutLength" required
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
-                </div>
-                <div>
-                  <label class="block text-slate-400 mb-1">Punch Count</label>
-                  <input type="number" [(ngModel)]="nestPunchNum" name="nestPunchNum" required
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label class="block text-slate-400 mb-1">Sheet Price (₹/m²)</label>
-                  <input type="number" step="0.001" [(ngModel)]="nestSheetPrice" name="nestSheetPrice"
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
-                </div>
-                <div>
-                  <label class="block text-slate-400 mb-1">Cutting Price (₹/m)</label>
-                  <input type="number" step="0.001" [(ngModel)]="nestCuttingPrice" name="nestCuttingPrice"
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
-                </div>
-                <div>
-                  <label class="block text-slate-400 mb-1">Punch Price (₹/punch)</label>
-                  <input type="number" step="0.001" [(ngModel)]="nestPunchPrice" name="nestPunchPrice"
-                         class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none">
+              <div class="space-y-4">
+                <h4 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2 px-1">Production Metrics</h4>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                  <div class="space-y-1.5">
+                    <label class="block text-[12px] font-semibold text-gray-600 px-1">Utilization Rate (%)</label>
+                    <input type="number" step="0.1" [(ngModel)]="nestUtilRate" name="nestUtilRate" required
+                           class="w-full h-10 px-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all">
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="block text-[12px] font-semibold text-gray-600 px-1">Scrap Rate (%)</label>
+                    <input type="number" step="0.1" [(ngModel)]="nestScrapRate" name="nestScrapRate"
+                           class="w-full h-10 px-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all">
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="block text-[12px] font-semibold text-gray-600 px-1">Cut Length (m)</label>
+                    <input type="number" step="0.001" [(ngModel)]="nestCutLength" name="nestCutLength" required
+                           class="w-full h-10 px-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all">
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="block text-[12px] font-semibold text-gray-600 px-1">Punch Count</label>
+                    <input type="number" [(ngModel)]="nestPunchNum" name="nestPunchNum" required
+                           class="w-full h-10 px-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all">
+                  </div>
                 </div>
               </div>
 
-              <button type="submit"
-                      [disabled]="submittingReport()"
-                      class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 font-bold rounded-xl text-white shadow-lg shadow-emerald-950/20 active:scale-[0.98] transition-all disabled:opacity-50">
-                Publish Production Nesting Report
-              </button>
+              <div class="space-y-4">
+                <h4 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2 px-1">Costing Estimates</h4>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div class="space-y-1.5">
+                    <label class="block text-[12px] font-semibold text-gray-600 px-1">Sheet Price (₹/m²)</label>
+                    <div class="relative">
+                      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[13px]">₹</span>
+                      <input type="number" step="0.001" [(ngModel)]="nestSheetPrice" name="nestSheetPrice"
+                             class="w-full h-10 pl-7 pr-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all">
+                    </div>
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="block text-[12px] font-semibold text-gray-600 px-1">Cutting Price (₹/m)</label>
+                    <div class="relative">
+                      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[13px]">₹</span>
+                      <input type="number" step="0.001" [(ngModel)]="nestCuttingPrice" name="nestCuttingPrice"
+                             class="w-full h-10 pl-7 pr-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all">
+                    </div>
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="block text-[12px] font-semibold text-gray-600 px-1">Punch Price (₹/punch)</label>
+                    <div class="relative">
+                      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[13px]">₹</span>
+                      <input type="number" step="0.001" [(ngModel)]="nestPunchPrice" name="nestPunchPrice"
+                             class="w-full h-10 pl-7 pr-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all">
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-4 mt-6 border-t border-gray-100">
+                <button type="submit"
+                        [disabled]="submittingReport()"
+                        class="w-full h-12 bg-gray-900 hover:bg-gray-800 font-bold rounded-xl text-white shadow-sm hover:shadow-md transition-all disabled:opacity-50 flex items-center justify-center gap-2">
+                  <span *ngIf="!submittingReport()">Publish Production Nesting Report</span>
+                  <div *ngIf="submittingReport()" class="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                </button>
+              </div>
             </form>
           </div>
         </div>
 
-        <div class="space-y-6">
-          <div class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Uploaded Files</h3>
-
-            <div *ngIf="!hasUploadedFiles(card)" class="text-xs text-slate-500">
-              No files uploaded for this job card yet.
+        <!-- Right Sidebar Area -->
+        <div class="lg:col-span-4 space-y-6">
+          
+          <!-- Specifications Card -->
+          <div class="bg-white rounded-[24px] border border-gray-100 shadow-[0_4px_20px_rgb(0,0,0,0.03)] overflow-hidden">
+            <div class="px-6 py-5 border-b border-gray-50 flex items-center gap-2.5 bg-white">
+              <div class="w-8 h-8 rounded-full bg-purple-50 text-purple-500 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+              </div>
+              <h3 class="font-bold text-[15px] text-gray-900">Job Specifications</h3>
             </div>
-
-            <div *ngIf="card.drawing?.filename"
-                 class="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-zinc-900/50 px-3 py-2.5 text-xs">
-              <div class="min-w-0">
-                <span class="text-emerald-400 font-semibold">Drawing</span>
-                <span class="text-slate-400 mx-2">·</span>
-                <span class="text-slate-200 break-all">{{ card.drawing.filename }}</span>
-              </div>
-              <a *ngIf="card.drawing.file_path"
-                 [href]="fileUrl(card.drawing.file_path)"
-                 target="_blank"
-                 rel="noopener noreferrer"
-                 class="shrink-0 text-emerald-400 hover:text-emerald-300 font-semibold">
-                Download
-              </a>
-            </div>
-
-            <div *ngFor="let file of card.attachments"
-                 class="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-zinc-900/50 px-3 py-2.5 text-xs">
-              <div class="min-w-0">
-                <span class="text-emerald-400 font-semibold">{{ attachmentTypeLabel(file) }}</span>
-                <span class="text-slate-400 mx-2">·</span>
-                <span class="text-slate-200 break-all">{{ file.filename }}</span>
-                <span *ngIf="file.file_size" class="text-slate-500 ml-2">({{ formatFileSize(file.file_size) }})</span>
-              </div>
-              <a [href]="fileUrl(file.file_path)"
-                 target="_blank"
-                 rel="noopener noreferrer"
-                 class="shrink-0 text-emerald-400 hover:text-emerald-300 font-semibold">
-                Download
-              </a>
-            </div>
-          </div>
-
-          <div class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Job Card Specifications</h3>
-            <div class="space-y-3 text-xs text-slate-400">
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
-                <span>Client:</span>
-                <span class="font-semibold text-slate-100 text-right">{{ card.customer?.company_name || card.customer?.name || 'N/A' }}</span>
-              </div>
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
-                <span>Drawing Name:</span>
-                <span class="font-semibold text-slate-100 font-mono text-right break-all">{{ card.drawing?.filename || 'N/A' }}</span>
-              </div>
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
-                <span>Programmer:</span>
-                <span class="font-semibold text-slate-100">{{ card.programmer_name || 'N/A' }}</span>
-              </div>
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
-                <span>Material Type:</span>
-                <span class="font-semibold text-slate-100">{{ card.material_name }}</span>
-              </div>
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
-                <span>Thickness:</span>
-                <span class="font-semibold text-slate-100">{{ card.thickness_mm }} mm</span>
-              </div>
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
-                <span>Assist Gas:</span>
-                <span class="font-semibold text-slate-100">{{ card.gas_type }}</span>
-              </div>
-              <div class="flex justify-between border-b border-slate-800/40 pb-2 gap-3">
-                <span>Machine Operator:</span>
-                <span class="font-semibold text-slate-100">{{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }}</span>
-              </div>
-              <div class="flex justify-between gap-3">
-                <span>Bending Operator:</span>
-                <span class="font-semibold text-slate-100">{{ card.bending_required ? (card.bendingOperatorUser?.full_name || card.bending_operator || 'Unassigned') : 'No Bending' }}</span>
+            
+            <div class="p-2">
+              <div class="divide-y divide-gray-50">
+                <div class="px-4 py-3 flex justify-between items-center group hover:bg-gray-50/50 rounded-lg transition-colors">
+                  <span class="text-[12px] font-medium text-gray-500">Client</span>
+                  <span class="text-[13px] font-bold text-gray-900">{{ card.customer?.company_name || card.customer?.name || 'N/A' }}</span>
+                </div>
+                <div class="px-4 py-3 flex justify-between items-center group hover:bg-gray-50/50 rounded-lg transition-colors">
+                  <span class="text-[12px] font-medium text-gray-500">Drawing</span>
+                  <span class="text-[13px] font-bold text-gray-900 font-mono bg-gray-50 px-2 py-1 rounded max-w-[150px] truncate" [title]="card.drawing?.filename || 'N/A'">{{ card.drawing?.filename || 'N/A' }}</span>
+                </div>
+                <div class="px-4 py-3 flex justify-between items-center group hover:bg-gray-50/50 rounded-lg transition-colors">
+                  <span class="text-[12px] font-medium text-gray-500">Programmer</span>
+                  <span class="text-[13px] font-bold text-gray-900">{{ card.programmer_name || 'N/A' }}</span>
+                </div>
+                <div class="px-4 py-3 flex justify-between items-center group hover:bg-gray-50/50 rounded-lg transition-colors">
+                  <span class="text-[12px] font-medium text-gray-500">Material Type</span>
+                  <span class="text-[13px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full">{{ card.material_name }}</span>
+                </div>
+                <div class="px-4 py-3 flex justify-between items-center group hover:bg-gray-50/50 rounded-lg transition-colors">
+                  <span class="text-[12px] font-medium text-gray-500">Thickness</span>
+                  <span class="text-[13px] font-bold text-gray-900">{{ card.thickness_mm }} mm</span>
+                </div>
+                <div class="px-4 py-3 flex justify-between items-center group hover:bg-gray-50/50 rounded-lg transition-colors">
+                  <span class="text-[12px] font-medium text-gray-500">Assist Gas</span>
+                  <span class="text-[13px] font-bold text-gray-900">{{ card.gas_type }}</span>
+                </div>
+                <div class="px-4 py-3 flex justify-between items-center group hover:bg-gray-50/50 rounded-lg transition-colors">
+                  <span class="text-[12px] font-medium text-gray-500">Machine Operator</span>
+                  <span class="text-[13px] font-bold text-gray-900">{{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }}</span>
+                </div>
+                <div class="px-4 py-3 flex justify-between items-center group hover:bg-gray-50/50 rounded-lg transition-colors">
+                  <span class="text-[12px] font-medium text-gray-500">Bending Operator</span>
+                  <span class="text-[13px] font-bold" [class.text-gray-900]="card.bending_required" [class.text-gray-400]="!card.bending_required">
+                    {{ card.bending_required ? (card.bendingOperatorUser?.full_name || card.bending_operator || 'Unassigned') : 'No Bending' }}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
+
+          <!-- Attachments Card -->
+          <div class="bg-white rounded-[24px] border border-gray-100 shadow-[0_4px_20px_rgb(0,0,0,0.03)] overflow-hidden">
+            <div class="px-6 py-5 border-b border-gray-50 flex items-center gap-2.5 bg-white">
+              <div class="w-8 h-8 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+              </div>
+              <h3 class="font-bold text-[15px] text-gray-900">Attachments</h3>
+            </div>
+
+            <div class="p-4 space-y-3">
+              <div *ngIf="!hasUploadedFiles(card)" class="text-[13px] text-gray-500 text-center py-6 px-4 bg-gray-50/50 rounded-xl border border-gray-100 border-dashed">
+                No files uploaded for this job card yet.
+              </div>
+
+              <!-- Drawing File -->
+              <div *ngIf="card.drawing?.filename"
+                   class="flex items-center gap-3 p-3 rounded-xl border border-gray-100 bg-white hover:border-emerald-200 hover:shadow-sm transition-all group">
+                <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Drawing File</p>
+                  <p class="text-[13px] font-bold text-gray-900 truncate">{{ card.drawing.filename }}</p>
+                </div>
+                <a *ngIf="card.drawing.file_path"
+                   [href]="fileUrl(card.drawing.file_path)"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="w-8 h-8 rounded-full bg-gray-50 hover:bg-emerald-50 text-gray-400 hover:text-emerald-600 flex items-center justify-center transition-colors shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                </a>
+              </div>
+
+              <!-- Other Files -->
+              <div *ngFor="let file of card.attachments"
+                   class="flex items-center gap-3 p-3 rounded-xl border border-gray-100 bg-white hover:border-emerald-200 hover:shadow-sm transition-all group">
+                <div class="w-10 h-10 rounded-lg bg-gray-50 text-gray-500 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">{{ attachmentTypeLabel(file) }}</p>
+                  <div class="flex items-center gap-2">
+                    <p class="text-[13px] font-bold text-gray-900 truncate">{{ file.filename }}</p>
+                    <span *ngIf="file.file_size" class="shrink-0 text-[11px] font-medium text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">{{ formatFileSize(file.file_size) }}</span>
+                  </div>
+                </div>
+                <a [href]="fileUrl(file.file_path)"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="w-8 h-8 rounded-full bg-gray-50 hover:bg-emerald-50 text-gray-400 hover:text-emerald-600 flex items-center justify-center transition-colors shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                </a>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
 

@@ -15,10 +15,10 @@ export interface ConfirmDialogData {
   standalone: true,
   imports: [MatDialogModule, MatButtonModule],
   template: `
-    <h2 mat-dialog-title class="!text-base !font-bold !text-slate-900 dark:!text-slate-100">{{ data.title }}</h2>
-    <mat-dialog-content class="!text-sm !text-slate-500 dark:!text-slate-400">{{ data.message }}</mat-dialog-content>
+    <h2 mat-dialog-title class="!text-base !font-bold !text-slate-900 dark:!text-gray-900">{{ data.title }}</h2>
+    <mat-dialog-content class="!text-sm !text-gray-500 dark:!text-gray-500">{{ data.message }}</mat-dialog-content>
     <mat-dialog-actions align="end" class="!gap-2">
-      <button mat-button class="!text-slate-500 dark:!text-slate-400" (click)="close(false)">
+      <button mat-button class="!text-gray-500 dark:!text-gray-500" (click)="close(false)">
         {{ data.cancelText || 'Cancel' }}
       </button>
       <button

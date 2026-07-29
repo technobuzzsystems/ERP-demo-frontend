@@ -4,8 +4,8 @@
       <app-page-back-nav label="Back to User Management" route="/users" />
       <app-breadcrumb [items]="breadcrumbs" />
       <div>
-        <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">User Details</h2>
-        <p class="text-xs text-slate-500 dark:text-slate-400">Read-only view of user information.</p>
+        <h2 class="text-xl font-bold text-slate-900 dark:text-gray-900">User Details</h2>
+        <p class="text-xs text-gray-500 dark:text-gray-500">Read-only view of user information.</p>
       </div>
     </div>
 
@@ -16,7 +16,7 @@
     }
   </div>
 
-  <div class="p-4 md:p-6 rounded-2xl glass-panel shadow-sm max-w-3xl">
+  <div class="p-4 md:p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm max-w-3xl">
     @if (loading()) {
       <div class="space-y-4" aria-label="Loading user details">
         @for (row of [1, 2, 3, 4, 5, 6]; track row) {

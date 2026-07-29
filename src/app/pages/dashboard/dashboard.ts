@@ -1,180 +1,443 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
-import { PROCUREMENT_PERMISSIONS, canAccessJobCardRegister } from '../../core/constants/role.constants';
-import { extractListItems } from '../../core/utils/api-response.helper';
-import { RouterLink } from '@angular/router';
+import { PROCUREMENT_PERMISSIONS, canAccessJobCardRegister, isDesignerRole, hasOperationalPermissions } from '../../core/constants/role.constants';
+import { Router, RouterLink } from '@angular/router';
+import { DesignerDashboardComponent } from './designer-dashboard';
+import { OperatorDashboardComponent } from './operator-dashboard';
 
-interface DashboardStats {
-  totalReports: number;
-  totalLengthMeters: number;
-  totalTimeHours: number;
-  averageUtilizationPct: number;
-  recentReports: any[];
-}
+import { NgApexchartsModule } from 'ng-apexcharts';
+import {
+  ApexAxisChartSeries,
+  ApexChart,
+  ApexXAxis,
+  ApexDataLabels,
+  ApexTooltip,
+  ApexStroke,
+  ApexGrid,
+  ApexFill,
+  ApexYAxis
+} from 'ng-apexcharts';
+
+export type ChartOptions = {
+  series: ApexAxisChartSeries;
+  chart: ApexChart;
+  xaxis: ApexXAxis;
+  yaxis: ApexYAxis | ApexYAxis[];
+  stroke: ApexStroke;
+  tooltip: ApexTooltip;
+  dataLabels: ApexDataLabels;
+  grid: ApexGrid;
+  fill: ApexFill;
+  colors: string[];
+};
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, DesignerDashboardComponent, OperatorDashboardComponent, NgApexchartsModule],
   template: `
-    <div class="space-y-6">
-      
-      <!-- Welcome Hero Banner -->
-      <div class="p-6 md:p-8 rounded-3xl bg-gradient-to-r from-emerald-800 to-teal-700 text-white shadow-lg relative overflow-hidden">
-        <div class="absolute -right-10 -bottom-10 w-48 h-48 rounded-full bg-emerald-500/20 blur-2xl"></div>
-        <div class="relative z-10 max-w-xl">
-          <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight">Factory Production Control</h2>
-          <p class="text-emerald-100/90 mt-2 text-sm leading-relaxed">
-            Welcome to the Hindustan Laser ERP console. Track sheet cutting nesting rates, monitor bending stages, inspect components, and export direct job cards.
-          </p>
-          <div class="mt-5 flex gap-3 flex-wrap">
-            @if (canAccessJobCards()) {
-              <a routerLink="/job-cards" class="px-5 py-2.5 bg-white text-emerald-900 rounded-xl font-bold text-xs shadow-md shadow-black/10 active:scale-[0.98] transition-all">📋 View Job Cards</a>
-            }
-            <a routerLink="/inquiries" class="px-5 py-2.5 bg-emerald-950/40 text-white border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-900/40 transition-all">📩 Manage Inquiries</a>
-            @if (canAccessProcurement()) {
-              <a routerLink="/purchase-orders" class="px-5 py-2.5 bg-emerald-950/40 text-white border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-900/40 transition-all">🛒 Purchase Orders</a>
-            }
-            @if (canManageVendors()) {
-              <a routerLink="/vendors" class="px-5 py-2.5 bg-emerald-950/40 text-white border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-900/40 transition-all">🏭 Vendor Master</a>
-            }
-          </div>
-        </div>
-      </div>
-
-      <!-- Stats Grid -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <!-- Revenue Widget -->
-        <div class="p-5 rounded-2xl glass-panel shadow-sm border border-white/5 flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Operations Value</p>
-            <h3 class="text-2xl font-bold mt-1.5 bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">₹1,85,420</h3>
-            <span class="text-[10px] text-emerald-500 font-medium">✓ Auto Computed</span>
-          </div>
-          <span class="text-2xl p-3.5 rounded-xl bg-emerald-500/10 text-emerald-500">💰</span>
-        </div>
-
-        <!-- Cutting Utilization Rate Widget -->
-        <div class="p-5 rounded-2xl glass-panel shadow-sm border border-white/5 flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Avg Sheet Utilization</p>
-            <h3 class="text-2xl font-bold mt-1.5">{{ stats()?.averageUtilizationPct?.toFixed(1) || '82.5' }}%</h3>
-            <div class="w-24 bg-slate-800 h-1.5 rounded-full mt-2.5 overflow-hidden">
-              <div class="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full" [style.width]="(stats()?.averageUtilizationPct || 82.5) + '%'"></div>
-            </div>
-          </div>
-          <span class="text-2xl p-3.5 rounded-xl bg-teal-500/10 text-teal-400">⚡</span>
-        </div>
-
-        <!-- Total Meters Cut Widget -->
-        <div class="p-5 rounded-2xl glass-panel shadow-sm border border-white/5 flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Cut Length</p>
-            <h3 class="text-2xl font-bold mt-1.5">{{ stats()?.totalLengthMeters?.toFixed(2) || '0.51' }} m</h3>
-            <span class="text-[10px] text-slate-400 font-medium">From Nesting Data</span>
-          </div>
-          <span class="text-2xl p-3.5 rounded-xl bg-amber-500/10 text-amber-500">📐</span>
-        </div>
-
-        <!-- Running Hours Widget -->
-        <div class="p-5 rounded-2xl glass-panel shadow-sm border border-white/5 flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Laser Job Time</p>
-            <h3 class="text-2xl font-bold mt-1.5">{{ stats()?.totalTimeHours?.toFixed(4) || '0.0044' }} Hrs</h3>
-            <span class="text-[10px] text-slate-400 font-medium">Total cutting duration</span>
-          </div>
-          <span class="text-2xl p-3.5 rounded-xl bg-blue-500/10 text-blue-500">⏱️</span>
-        </div>
-      </div>
-
-      <!-- Main Section: Recent Production Reports & Quick Tools -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    @if (isDesigner()) {
+      <app-designer-dashboard></app-designer-dashboard>
+    } @else if (isOperator()) {
+      <app-operator-dashboard></app-operator-dashboard>
+    } @else {
+      <div class="space-y-6 max-w-[1600px] mx-auto animate-in fade-in duration-500">
         
-        <!-- Left: Recent CNC Nesting Production Reports -->
-        <div class="lg:col-span-2 p-6 rounded-2xl glass-panel shadow-sm space-y-4">
-          <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-            <h3 class="font-bold text-base flex items-center gap-2">
-              <span>📉</span> Recent Laser Nesting Reports
-            </h3>
-            <span class="text-xs text-slate-400">Auto parsed from CNC</span>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr class="text-slate-400 border-b border-slate-200 dark:border-slate-800">
-                  <th class="py-3 px-2">Job Card</th>
-                  <th class="py-3 px-2">Client / Drawing</th>
-                  <th class="py-3 px-2">Material / Thk</th>
-                  <th class="py-3 px-2">Sheet Size</th>
-                  <th class="py-3 px-2">Utilization</th>
-                  <th class="py-3 px-2 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let rep of stats()?.recentReports ?? []" 
-                    class="border-b border-slate-200/50 dark:border-slate-800/30 hover:bg-slate-200/20 dark:hover:bg-slate-800/20 transition-all">
-                  <td class="py-4 px-2 font-semibold text-emerald-500">{{ rep.job_num }}</td>
-                  <td class="py-4 px-2">
-                    <div class="font-medium">{{ rep.client_name }}</div>
-                    <div class="text-[10px] text-slate-400 truncate max-w-[150px]">{{ rep.plate_num }}</div>
-                  </td>
-                  <td class="py-4 px-2">{{ rep.material_name }} / {{ rep.thickness }}</td>
-                  <td class="py-4 px-2">{{ rep.sheet_size }}</td>
-                  <td class="py-4 px-2 font-medium text-emerald-400">{{ rep.utilization_rate }}%</td>
-                  <td class="py-4 px-2 text-right">
-                    <a [routerLink]="['/production-report', rep.job_card_id]" 
-                       class="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-500 hover:text-white rounded-lg font-semibold transition-all">
-                      View Report
-                    </a>
-                  </td>
-                </tr>
-                <tr *ngIf="!stats()?.recentReports?.length">
-                  <td colspan="6" class="text-center py-6 text-slate-400">No CNC production reports registered yet.</td>
-                </tr>
-              </tbody>
-            </table>
+        <!-- Hero Section (Visible to all in this layout) -->
+          <div class="glass-panel overflow-hidden relative">
+            <div class="absolute right-0 top-0 w-1/3 h-full bg-gradient-to-l from-primary-50 to-transparent"></div>
+            <div class="p-8 relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div>
+                <h2 class="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Good afternoon, {{ currentUser()?.username || 'Admin' }}</h2>
+                @if (hasPermission('production.view') || isAdmin()) {
+                  <p class="text-gray-500 font-medium mt-2 max-w-xl">Here is what’s happening with your manufacturing facility today. Production is running at 94% efficiency.</p>
+                } @else {
+                  <p class="text-gray-500 font-medium mt-2 max-w-xl">Here is the summary of your activities and pending tasks today.</p>
+                }
+              </div>
+              <div class="flex items-center gap-3">
+                @if (hasPermission('reports.view') || isAdmin()) {
+                  <button class="erp-btn-secondary">
+                    <span class="material-symbols-outlined text-[18px]">download</span>
+                    Download Report
+                  </button>
+                }
+                @if (hasPermission('jobcards.create') || isAdmin()) {
+                  <button class="erp-btn-primary">
+                    <span class="material-symbols-outlined text-[18px]">add</span>
+                    New Job Card
+                  </button>
+                }
+              </div>
           </div>
         </div>
 
-        <!-- Right: Active Factory Machines Status -->
-        <div class="p-6 rounded-2xl glass-panel shadow-sm flex flex-col space-y-4">
-          <h3 class="font-bold text-base border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center gap-2">
-            <span>⚙️</span> Machine Dashboard
-          </h3>
+        <!-- KPI Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
           
-          <div class="flex-1 space-y-4">
-            <div *ngFor="let m of machines()" class="p-4 rounded-xl bg-slate-200/30 dark:bg-slate-900/30 border border-white/5 flex items-center justify-between">
-              <div>
-                <h4 class="font-semibold text-sm">{{ m.name }}</h4>
-                <p class="text-xs text-slate-400">Cap: {{ m.capacity }} | Run time: {{ m.running_hours }} hrs</p>
+          @if (hasPermission('invoices.view') || isAdmin()) {
+            <div class="glass-panel p-6 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <span class="material-symbols-outlined">request_quote</span>
+                </div>
+                <span class="text-xs font-bold text-success flex items-center gap-1 bg-success/10 px-2 py-1 rounded-full">+12.5%</span>
               </div>
-              <span class="px-2 py-1 text-[9px] font-bold uppercase rounded-lg" 
-                    [ngClass]="{
-                      'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20': m.status === 'Active',
-                      'bg-amber-500/10 text-amber-500 border border-amber-500/20': m.status === 'Under Maintenance',
-                      'bg-slate-500/10 text-slate-400 border border-slate-500/20': m.status === 'Idle'
-                    }">
-                {{ m.status }}
-              </span>
+              <div>
+                <p class="text-sm font-semibold text-gray-500 mb-1">Total Revenue</p>
+                <h3 class="text-3xl font-extrabold text-gray-900">{{ (dashboardData()?.totalRevenue || 0) | currency:'INR':'symbol':'1.0-0' }}</h3>
+              </div>
             </div>
-            <div *ngIf="!machines().length" class="text-center py-6 text-slate-400">No active machines defined.</div>
+          }
+
+          @if (hasPermission('jobcards.view') || isAdmin()) {
+            <div class="glass-panel p-6 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                  <span class="material-symbols-outlined">receipt_long</span>
+                </div>
+                <span class="text-xs font-bold text-success flex items-center gap-1 bg-success/10 px-2 py-1 rounded-full">+8.2%</span>
+              </div>
+              <div>
+                <p class="text-sm font-semibold text-gray-500 mb-1">Active Job Cards</p>
+                <h3 class="text-3xl font-extrabold text-gray-900">{{ dashboardData()?.activeJobCards || 0 }}</h3>
+              </div>
+            </div>
+          }
+
+          @if (hasPermission('inquiries.view') || isAdmin()) {
+            <div class="glass-panel p-6 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <span class="material-symbols-outlined">contact_support</span>
+                </div>
+                <span class="text-xs font-bold text-warning flex items-center gap-1 bg-warning/10 px-2 py-1 rounded-full">-2.4%</span>
+              </div>
+              <div>
+                <p class="text-sm font-semibold text-gray-500 mb-1">Pending Inquiries</p>
+                <h3 class="text-3xl font-extrabold text-gray-900">{{ dashboardData()?.pendingInquiries || 0 }}</h3>
+              </div>
+            </div>
+          }
+
+          @if (hasPermission('purchase_orders.view') || isAdmin()) {
+            <div class="glass-panel p-6 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <span class="material-symbols-outlined">speed</span>
+                </div>
+                <span class="text-xs font-bold text-success flex items-center gap-1 bg-success/10 px-2 py-1 rounded-full">+4.1%</span>
+              </div>
+              <div>
+                <p class="text-sm font-semibold text-gray-500 mb-1">OEE Average</p>
+                <h3 class="text-3xl font-extrabold text-gray-900">89%</h3>
+              </div>
+            </div>
+          }
+        </div>
+
+
+
+        <!-- Main Content Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          
+          <!-- Charts Section & Job Cards (Spans 2 columns) -->
+          <div class="lg:col-span-2 space-y-6">
+            
+            @if (hasPermission('production.view') || isAdmin()) {
+              <div class="glass-panel p-6">
+                <div class="flex justify-between items-center mb-6">
+                  <div>
+                    <h3 class="font-bold text-gray-900 text-lg">Production Output vs Targets</h3>
+                    <p class="text-sm text-gray-500 mt-1">Weekly performance across all major manufacturing hubs</p>
+                  </div>
+                  <select class="erp-select !py-2 !w-auto text-sm">
+                    <option>This Week</option>
+                    <option>Last Week</option>
+                    <option>This Month</option>
+                  </select>
+                </div>
+                <div id="chart">
+                  <apx-chart
+                    [series]="chartOptions.series"
+                    [chart]="chartOptions.chart"
+                    [xaxis]="chartOptions.xaxis"
+                    [stroke]="chartOptions.stroke"
+                    [tooltip]="chartOptions.tooltip"
+                    [dataLabels]="chartOptions.dataLabels"
+                    [grid]="chartOptions.grid"
+                    [fill]="chartOptions.fill"
+                    [colors]="chartOptions.colors"
+                    [yaxis]="chartOptions.yaxis"
+                  ></apx-chart>
+                </div>
+              </div>
+            }
+
+            @if (hasPermission('jobcards.view') || isAdmin()) {
+              <!-- Active Job Cards Table Mockup -->
+              <div class="glass-panel p-0 overflow-hidden">
+                <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                  <h3 class="font-bold text-gray-900">Critical Active Jobs</h3>
+                  <button class="text-primary-600 font-semibold text-sm hover:text-primary-700 transition-colors">View All</button>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-white border-b border-gray-100">
+                      <th class="py-4 px-6 text-xs font-bold text-gray-500 uppercase tracking-wider">Job ID</th>
+                      <th class="py-4 px-6 text-xs font-bold text-gray-500 uppercase tracking-wider">Client</th>
+                      <th class="py-4 px-6 text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
+                      <th class="py-4 px-6 text-xs font-bold text-gray-500 uppercase tracking-wider">Progress</th>
+                      <th class="py-4 px-6 text-xs font-bold text-gray-500 uppercase tracking-wider text-right">Deadline</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-50">
+                    @for (job of dashboardData()?.criticalJobs; track job.job_id) {
+                    <tr class="hover:bg-gray-50/50 transition-colors group">
+                      <td class="py-4 px-6 font-semibold text-gray-900 group-hover:text-primary-600 transition-colors">#{{ job.job_id }}</td>
+                      <td class="py-4 px-6 font-medium text-gray-600">{{ job.client }}</td>
+                      <td class="py-4 px-6">
+                        <span class="px-2.5 py-1 rounded-md text-xs font-bold border"
+                          [ngClass]="{
+                            'bg-blue-50 text-blue-700 border-blue-100': job.status !== 'Ready to Dispatch' && job.status !== 'Pending',
+                            'bg-emerald-50 text-emerald-700 border-emerald-100': job.status === 'Ready to Dispatch',
+                            'bg-amber-50 text-amber-700 border-amber-100': job.status === 'Pending'
+                          }">
+                          {{ job.status }}
+                        </span>
+                      </td>
+                      <td class="py-4 px-6">
+                        <div class="flex items-center gap-3">
+                          <div class="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+                            <div class="h-full bg-primary-500" [style.width.%]="job.progress"></div>
+                          </div>
+                          <span class="text-xs font-bold text-gray-600">{{ job.progress }}%</span>
+                        </div>
+                      </td>
+                      <td class="py-4 px-6 text-right font-medium text-gray-900">{{ job.deadline | date:'MMM d, y' }}</td>
+                    </tr>
+                    }
+                    @empty {
+                      <tr>
+                        <td colspan="5" class="py-8 text-center text-gray-500 font-medium">No critical jobs found.</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            }
+          </div>
+
+          <!-- Side Panel (Spans 1 column) -->
+          <div class="space-y-6">
+            
+            <!-- Quick Actions -->
+            <div class="glass-panel p-6">
+              <h3 class="font-bold text-gray-900 mb-4">Quick Actions</h3>
+              <div class="grid grid-cols-2 gap-3">
+                @for (link of getAuthorizedQuickLinks(); track link.route) {
+                  <a [routerLink]="link.route" class="flex flex-col items-center justify-center p-4 rounded-xl border border-gray-100 bg-gray-50/50 hover:bg-primary-50 hover:border-primary-200 transition-colors group cursor-pointer text-center">
+                    <span class="material-symbols-outlined text-[28px] text-gray-400 group-hover:text-primary-600 mb-2 transition-colors">{{ link.icon }}</span>
+                    <span class="text-xs font-semibold text-gray-700 group-hover:text-primary-700">{{ link.name }}</span>
+                  </a>
+                }
+              </div>
+            </div>
+
+            @if (hasPermission('production.view') || isAdmin()) {
+              <!-- Recent Activity Timeline -->
+              <div class="glass-panel p-6">
+                <h3 class="font-bold text-gray-900 mb-6">Recent Activity</h3>
+              <div class="space-y-6 relative before:absolute before:inset-0 before:ml-[11px] before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-300 before:to-transparent">
+                
+                <!-- Activity Item -->
+                <div class="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+                  <!-- Icon -->
+                  <div class="flex items-center justify-center w-6 h-6 rounded-full border border-white bg-slate-300 group-[.is-active]:bg-emerald-500 text-slate-500 group-[.is-active]:text-emerald-50 shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2">
+                    <svg class="fill-current" xmlns="http://www.w3.org/2000/svg" width="12" height="12"><path d="M12 10v2H7V8.496a.5.5 0 0 0-.5-.5h-1a.5.5 0 0 0-.5.5V12H0V4.496a.5.5 0 0 1 .206-.4l5.5-4a.5.5 0 0 1 .588 0l5.5 4a.5.5 0 0 1 .206.4V10Z" /></svg>
+                  </div>
+                  <!-- Card -->
+                  <div class="w-[calc(100%-2rem)] md:w-[calc(50%-1.5rem)] p-4 rounded-xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex items-center justify-between space-x-2 mb-1">
+                      <div class="font-bold text-slate-900 text-sm">Job Card Dispatched</div>
+                      <time class="font-medium text-xs text-emerald-500">10m ago</time>
+                    </div>
+                    <div class="text-slate-500 text-xs">Job #JC-2026-889 dispatched to L&T by Ramesh.</div>
+                  </div>
+                </div>
+                
+                <!-- Activity Item -->
+                <div class="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group">
+                  <div class="flex items-center justify-center w-6 h-6 rounded-full border border-white bg-slate-300 text-slate-500 shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2">
+                    <span class="material-symbols-outlined text-[12px]">build</span>
+                  </div>
+                  <div class="w-[calc(100%-2rem)] md:w-[calc(50%-1.5rem)] p-4 rounded-xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex items-center justify-between space-x-2 mb-1">
+                      <div class="font-bold text-slate-900 text-sm">Maintenance Alert</div>
+                      <time class="font-medium text-xs text-slate-500">2h ago</time>
+                    </div>
+                    <div class="text-slate-500 text-xs">Laser Cutter #2 scheduled for preventative maintenance.</div>
+                  </div>
+                </div>
+
+                <!-- Activity Item -->
+                <div class="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group">
+                  <div class="flex items-center justify-center w-6 h-6 rounded-full border border-white bg-slate-300 text-slate-500 shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2">
+                    <span class="material-symbols-outlined text-[12px]">draw</span>
+                  </div>
+                  <div class="w-[calc(100%-2rem)] md:w-[calc(50%-1.5rem)] p-4 rounded-xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex items-center justify-between space-x-2 mb-1">
+                      <div class="font-bold text-slate-900 text-sm">Design Approved</div>
+                      <time class="font-medium text-xs text-slate-500">4h ago</time>
+                    </div>
+                    <div class="text-slate-500 text-xs">Customer approved drawing for JC-2026-892.</div>
+                  </div>
+                </div>
+                
+              </div>
+            </div>
+
+            }
+
           </div>
         </div>
 
       </div>
-
-    </div>
+    }
   `
 })
 export class DashboardComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
-  stats = signal<DashboardStats | null>(null);
-  machines = signal<any[]>([]);
+  public chartOptions: Partial<ChartOptions> | any;
+  public dashboardData = signal<any>(null);
+
+  constructor() {
+    this.chartOptions = {
+      series: [
+        {
+          name: "Target Output (Tons)",
+          type: 'line',
+          data: [45, 52, 38, 24, 33, 46, 50]
+        },
+        {
+          name: "Actual Output (Tons)",
+          type: 'area',
+          data: [42, 48, 35, 29, 39, 45, 55]
+        }
+      ],
+      chart: {
+        height: 350,
+        type: "line",
+        fontFamily: 'Inter, sans-serif',
+        toolbar: {
+          show: false
+        }
+      },
+      colors: ['#94A3B8', '#059669'],
+      stroke: {
+        curve: "smooth",
+        width: [3, 3],
+        dashArray: [5, 0]
+      },
+      fill: {
+        type: "gradient",
+        gradient: {
+          shadeIntensity: 1,
+          inverseColors: false,
+          opacityFrom: 0.45,
+          opacityTo: 0.05,
+          stops: [20, 100]
+        }
+      },
+      dataLabels: {
+        enabled: false
+      },
+      xaxis: {
+        categories: [
+          "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"
+        ],
+        axisBorder: { show: false },
+        axisTicks: { show: false }
+      },
+      yaxis: {
+        labels: {
+          style: {
+            colors: '#64748b'
+          }
+        }
+      },
+      grid: {
+        borderColor: '#f1f5f9',
+        strokeDashArray: 4,
+        yaxis: {
+          lines: { show: true }
+        }
+      },
+      tooltip: {
+        theme: 'light',
+        y: {
+          formatter: function (val: number) {
+            return val + " Tons";
+          }
+        }
+      }
+    };
+  }
+
+  get currentUser() {
+    return this.auth.currentUser;
+  }
+
+  hasPermission(code: string): boolean {
+    return this.auth.hasPermission(code);
+  }
+
+  hasAnyPermission(...codes: string[]): boolean {
+    return this.auth.hasAnyPermission(...codes);
+  }
+
+  isDesigner() {
+    return isDesignerRole(this.auth);
+  }
+
+  isOperator(): boolean {
+    return hasOperationalPermissions(this.auth);
+  }
+
+  isAdmin(): boolean {
+    const user = this.currentUser();
+    return user?.role?.toLowerCase() === 'admin' || user?.role_code?.toLowerCase() === 'admin';
+  }
+
+  getAuthorizedQuickLinks() {
+    const links = [];
+    if (this.auth.hasPermission('inquiries.view')) {
+      links.push({ name: 'Inquiries', icon: 'assignment', route: '/inquiries' });
+    }
+    if (this.auth.hasPermission('customers.view')) {
+      links.push({ name: 'Customers', icon: 'people', route: '/customers' });
+    }
+    if (this.canAccessJobCards()) {
+      links.push({ name: 'Job Cards', icon: 'receipt_long', route: '/job-cards' });
+    }
+    if (this.auth.hasPermission('machines.view')) {
+      links.push({ name: 'Machines', icon: 'precision_manufacturing', route: '/machines' });
+    }
+    if (this.canManageVendors()) {
+      links.push({ name: 'Vendors', icon: 'store', route: '/vendors' });
+    }
+    if (this.canAccessProcurement()) {
+      links.push({ name: 'Purchase Orders', icon: 'shopping_cart', route: '/purchase-orders' });
+    }
+    return links;
+  }
 
   canAccessProcurement(): boolean {
     return this.auth.hasAnyPermission(...PROCUREMENT_PERMISSIONS);
@@ -189,24 +452,17 @@ export class DashboardComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.loadStats();
-    this.loadMachines();
+    if (!this.isDesigner() && !this.isOperator() && (this.hasPermission('production.view') || this.isAdmin())) {
+      this.fetchAdminDashboard();
+    }
   }
 
-  loadStats() {
-    this.api.get<DashboardStats>('production-reports/analytics/summary').subscribe({
-      next: res => this.stats.set(res),
-      error: err => console.error(err)
-    });
-  }
-
-  loadMachines() {
-    this.api.get<{ machines?: unknown[] } | unknown[]>('machines').subscribe({
-      next: res => this.machines.set(extractListItems(res)),
-      error: err => {
-        console.error(err);
-        this.machines.set([]);
-      }
+  fetchAdminDashboard() {
+    this.api.get<any>('api/dashboard/admin').subscribe({
+      next: (data) => {
+        this.dashboardData.set(data);
+      },
+      error: (err) => console.error('Failed to load admin dashboard:', err)
     });
   }
 }

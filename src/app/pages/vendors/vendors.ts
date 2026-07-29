@@ -16,7 +16,7 @@ import { NotificationService } from '../../core/services/notification.service';
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold">Vendor Master</h2>
-          <p class="text-xs text-slate-400">Manage supplier accounts, contact information, tax codes, and addresses.</p>
+          <p class="text-xs text-gray-500">Manage supplier accounts, contact information, tax codes, and addresses.</p>
         </div>
         <button *ngIf="canCreate()" (click)="openCreateModal()" 
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center gap-2 self-start sm:self-auto transition-all">
@@ -25,12 +25,12 @@ import { NotificationService } from '../../core/services/notification.service';
       </div>
 
       <!-- Search & Filters -->
-      <div class="p-6 rounded-2xl glass-panel shadow-sm space-y-4">
+      <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm space-y-4">
         <div class="max-w-md">
           <input type="text" 
                  [(ngModel)]="searchQuery" 
                  (ngModelChange)="loadVendors()"
-                 class="w-full px-4 py-3 rounded-xl bg-zinc-900/80 border border-white/10 text-sm outline-none focus:border-emerald-500 transition-colors"
+                 class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-sm outline-none focus:border-emerald-500 transition-colors"
                  placeholder="🔍 Search vendors by name, code, contact or mobile...">
         </div>
 
@@ -38,7 +38,7 @@ import { NotificationService } from '../../core/services/notification.service';
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
             <thead>
-              <tr class="text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr class="text-gray-500 border-b border-gray-200 dark:border-gray-200 ">
                 <th class="py-3 px-3">Vendor Code</th>
                 <th class="py-3 px-3">Vendor Name</th>
                 <th class="py-3 px-3">Contact Person</th>
@@ -50,21 +50,21 @@ import { NotificationService } from '../../core/services/notification.service';
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let v of vendors()" class="border-b border-slate-200/50 dark:border-slate-800/30 hover:bg-slate-200/20 dark:hover:bg-slate-800/20 transition-all">
+              <tr *ngFor="let v of vendors()" class="border-b border-gray-200 dark:border-gray-200 hover:bg-gray-50/50 dark:hover:bg-gray-100/50 transition-all">
                 <td class="py-4 px-3 font-mono font-semibold text-emerald-400">{{ v.vendor_code }}</td>
                 <td class="py-4 px-3">
-                  <div class="font-semibold text-slate-200">{{ v.vendor_name }}</div>
-                  <div class="text-[10px] text-slate-400 truncate max-w-[150px]">{{ v.address }}</div>
+                  <div class="font-semibold text-gray-900">{{ v.vendor_name }}</div>
+                  <div class="text-[10px] text-gray-500 truncate max-w-[150px]">{{ v.address }}</div>
                 </td>
-                <td class="py-4 px-3 text-slate-300">{{ v.contact_person || 'N/A' }}</td>
+                <td class="py-4 px-3 text-gray-900">{{ v.contact_person || 'N/A' }}</td>
                 <td class="py-4 px-3">
-                  <div class="text-slate-200 font-semibold">{{ v.mobile || 'N/A' }}</div>
-                  <div class="text-[10px] text-slate-400">{{ v.email || 'N/A' }}</div>
+                  <div class="text-gray-900 font-semibold">{{ v.mobile || 'N/A' }}</div>
+                  <div class="text-[10px] text-gray-500">{{ v.email || 'N/A' }}</div>
                 </td>
                 <td class="py-4 px-3 font-mono">{{ v.gst_number || 'N/A' }}</td>
                 <td class="py-4 px-3">
-                  <div class="text-slate-300">{{ v.city }}</div>
-                  <div class="text-[10px] text-slate-400">{{ v.state }}</div>
+                  <div class="text-gray-900">{{ v.city }}</div>
+                  <div class="text-[10px] text-gray-500">{{ v.state }}</div>
                 </td>
                 <td class="py-4 px-3">
                   <span class="px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase tracking-wider"
@@ -82,7 +82,7 @@ import { NotificationService } from '../../core/services/notification.service';
                 </td>
               </tr>
               <tr *ngIf="!vendors().length">
-                <td colspan="8" class="text-center py-6 text-slate-400">No vendors found.</td>
+                <td colspan="8" class="text-center py-6 text-gray-500">No vendors found.</td>
               </tr>
             </tbody>
           </table>
@@ -91,42 +91,42 @@ import { NotificationService } from '../../core/services/notification.service';
 
       <!-- Add/Edit Vendor Modal -->
       <div *ngIf="showModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-lg p-6 rounded-2xl glass-panel border border-white/10 bg-slate-950/90 space-y-4 max-h-[90vh] overflow-y-auto">
-          <h3 class="font-bold text-lg border-b border-slate-800 pb-3">
+        <div class="w-full max-w-lg p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 bg-white space-y-4 max-h-[90vh] overflow-y-auto">
+          <h3 class="font-bold text-lg border-b border-gray-200 pb-3">
             {{ isEditMode() ? 'Modify Vendor details' : 'Register New Vendor' }}
           </h3>
           
           <form (ngSubmit)="onSubmit()" class="space-y-4 text-xs">
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1">Vendor Name</label>
-                <input type="text" [(ngModel)]="vendorName" name="vendorName" required class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
+                <label class="block text-gray-500 mb-1">Vendor Name</label>
+                <input type="text" [(ngModel)]="vendorName" name="vendorName" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Contact Person</label>
-                <input type="text" [(ngModel)]="contactPerson" name="contactPerson" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <label class="block text-slate-400 mb-1">Mobile</label>
-                <input type="text" [(ngModel)]="mobile" name="mobile" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
-              </div>
-              <div>
-                <label class="block text-slate-400 mb-1">Email</label>
-                <input type="email" [(ngModel)]="email" name="email" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
+                <label class="block text-gray-500 mb-1">Contact Person</label>
+                <input type="text" [(ngModel)]="contactPerson" name="contactPerson" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1">GST Number</label>
-                <input type="text" [(ngModel)]="gstNumber" name="gstNumber" placeholder="e.g. 27AAAAA1111A1Z1" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
+                <label class="block text-gray-500 mb-1">Mobile</label>
+                <input type="text" [(ngModel)]="mobile" name="mobile" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Status</label>
-                <select [(ngModel)]="status" name="status" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
+                <label class="block text-gray-500 mb-1">Email</label>
+                <input type="email" [(ngModel)]="email" name="email" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-gray-500 mb-1">GST Number</label>
+                <input type="text" [(ngModel)]="gstNumber" name="gstNumber" placeholder="e.g. 27AAAAA1111A1Z1" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
+              </div>
+              <div>
+                <label class="block text-gray-500 mb-1">Status</label>
+                <select [(ngModel)]="status" name="status" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
                 </select>
@@ -134,23 +134,23 @@ import { NotificationService } from '../../core/services/notification.service';
             </div>
 
             <div>
-              <label class="block text-slate-400 mb-1">Street Address</label>
-              <textarea [(ngModel)]="address" name="address" rows="2" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500"></textarea>
+              <label class="block text-gray-500 mb-1">Street Address</label>
+              <textarea [(ngModel)]="address" name="address" rows="2" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500"></textarea>
             </div>
 
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-slate-400 mb-1">City</label>
-                <input type="text" [(ngModel)]="city" name="city" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
+                <label class="block text-gray-500 mb-1">City</label>
+                <input type="text" [(ngModel)]="city" name="city" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">State</label>
-                <input type="text" [(ngModel)]="state" name="state" class="w-full p-2.5 rounded-lg bg-zinc-900 border border-white/10 outline-none text-slate-200 focus:border-emerald-500">
+                <label class="block text-gray-500 mb-1">State</label>
+                <input type="text" [(ngModel)]="state" name="state" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
               </div>
             </div>
 
             <div class="flex justify-end gap-3 pt-3 border-t border-slate-850">
-              <button type="button" (click)="closeModal()" class="px-4 py-2 border border-slate-800 rounded-lg hover:bg-slate-900 font-semibold transition-colors">Cancel</button>
+              <button type="button" (click)="closeModal()" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold transition-colors">Cancel</button>
               <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white transition-colors">Save</button>
             </div>
           </form>

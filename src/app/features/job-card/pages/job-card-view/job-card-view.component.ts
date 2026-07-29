@@ -20,15 +20,15 @@ import { environment } from '../../../../../environments/environment';
   `],
   template: `
     <div class="space-y-6">
-      <div class="flex items-center justify-between no-print border-b border-slate-800 pb-4">
+      <div class="flex items-center justify-between no-print border-b border-gray-200 pb-4">
         <div>
-          <button type="button" (click)="goBack()" class="text-xs text-slate-400 hover:text-white flex items-center gap-1 mb-2">
+          <button type="button" (click)="goBack()" class="text-xs text-gray-500 hover:text-white flex items-center gap-1 mb-2">
             ← Back
           </button>
           <h2 class="text-xl font-bold flex items-center gap-3">
             <span>Job Card:</span>
             <span class="text-emerald-500 font-semibold">{{ jobCard()?.job_number }}</span>
-            <span *ngIf="jobCard()?.id" class="text-xs text-slate-500 font-mono">#{{ jobCard()?.id }}</span>
+            <span *ngIf="jobCard()?.id" class="text-xs text-gray-500 font-mono">#{{ jobCard()?.id }}</span>
           </h2>
         </div>
         <button type="button" (click)="printDocument()"
@@ -38,36 +38,36 @@ import { environment } from '../../../../../environments/environment';
         </button>
       </div>
 
-      <div *ngIf="loading()" class="py-16 text-center text-slate-400 text-sm no-print">
+      <div *ngIf="loading()" class="py-16 text-center text-gray-500 text-sm no-print">
         Loading job card...
       </div>
 
-      <div *ngIf="!loading() && loadFailed()" class="py-16 text-center text-slate-400 text-sm no-print rounded-2xl glass-panel">
+      <div *ngIf="!loading() && loadFailed()" class="py-16 text-center text-gray-500 text-sm no-print rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl">
         Unable to load this job card. You may not have access, or the job was removed.
       </div>
 
       <div *ngIf="!loading() && jobCard() as card" class="grid grid-cols-1 lg:grid-cols-3 gap-6 no-print">
         <div class="lg:col-span-2">
-          <div class="p-4 md:p-6 rounded-2xl glass-panel shadow-sm border border-white/5 overflow-x-auto">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3 mb-4">Job Card</h3>
+          <div class="p-4 md:p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 overflow-x-auto">
+            <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3 mb-4">Job Card</h3>
             <app-job-card-print [jobCard]="card"></app-job-card-print>
           </div>
         </div>
 
         <div class="space-y-6">
-          <div class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-4">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Uploaded Files</h3>
+          <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 space-y-4">
+            <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3">Uploaded Files</h3>
 
-            <div *ngIf="!hasUploadedFiles(card)" class="text-xs text-slate-500">
+            <div *ngIf="!hasUploadedFiles(card)" class="text-xs text-gray-500">
               No files uploaded for this job card yet.
             </div>
 
             <div *ngIf="card.drawing?.filename"
-                 class="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-zinc-900/50 px-3 py-2.5 text-xs">
+                 class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white/50 px-3 py-2.5 text-xs">
               <div class="min-w-0">
                 <span class="text-emerald-400 font-semibold">Drawing</span>
-                <span class="text-slate-400 mx-2">·</span>
-                <span class="text-slate-200 break-all">{{ card.drawing.filename }}</span>
+                <span class="text-gray-500 mx-2">·</span>
+                <span class="text-gray-900 break-all">{{ card.drawing.filename }}</span>
               </div>
               <a *ngIf="card.drawing.file_path"
                  [href]="fileUrl(card.drawing.file_path)"
@@ -79,12 +79,12 @@ import { environment } from '../../../../../environments/environment';
             </div>
 
             <div *ngFor="let file of card.attachments"
-                 class="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-zinc-900/50 px-3 py-2.5 text-xs">
+                 class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white/50 px-3 py-2.5 text-xs">
               <div class="min-w-0">
                 <span class="text-emerald-400 font-semibold">{{ attachmentTypeLabel(file) }}</span>
-                <span class="text-slate-400 mx-2">·</span>
-                <span class="text-slate-200 break-all">{{ file.filename }}</span>
-                <span *ngIf="file.file_size" class="text-slate-500 ml-2">({{ formatFileSize(file.file_size) }})</span>
+                <span class="text-gray-500 mx-2">·</span>
+                <span class="text-gray-900 break-all">{{ file.filename }}</span>
+                <span *ngIf="file.file_size" class="text-gray-500 ml-2">({{ formatFileSize(file.file_size) }})</span>
               </div>
               <a [href]="fileUrl(file.file_path)"
                  target="_blank"
@@ -95,29 +95,29 @@ import { environment } from '../../../../../environments/environment';
             </div>
           </div>
 
-          <div class="p-6 rounded-2xl glass-panel shadow-sm border border-white/5 space-y-3 text-xs">
-            <h3 class="font-bold text-sm text-slate-200 border-b border-slate-800 pb-3">Job Summary</h3>
+          <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl shadow-sm border border-gray-200 space-y-3 text-xs">
+            <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3">Job Summary</h3>
             <div class="flex justify-between gap-3">
-              <span class="text-slate-400">Customer</span>
-              <span class="font-semibold text-slate-200 text-right">{{ card.customer?.company_name || card.customer?.name || 'N/A' }}</span>
+              <span class="text-gray-500">Customer</span>
+              <span class="font-semibold text-gray-900 text-right">{{ card.customer?.company_name || card.customer?.name || 'N/A' }}</span>
             </div>
             <div class="flex justify-between gap-3">
-              <span class="text-slate-400">Material</span>
-              <span class="font-semibold text-slate-200">{{ card.material_name }} / {{ card.thickness_mm }}mm</span>
+              <span class="text-gray-500">Material</span>
+              <span class="font-semibold text-gray-900">{{ card.material_name }} / {{ card.thickness_mm }}mm</span>
             </div>
             <div class="flex justify-between gap-3">
-              <span class="text-slate-400">Assist Gas</span>
-              <span class="font-semibold text-slate-200">{{ card.gas_type }}</span>
+              <span class="text-gray-500">Assist Gas</span>
+              <span class="font-semibold text-gray-900">{{ card.gas_type }}</span>
             </div>
             <div class="flex justify-between gap-3">
-              <span class="text-slate-400">Machine / Op</span>
-              <span class="font-semibold text-slate-200 text-right">
+              <span class="text-gray-500">Machine / Op</span>
+              <span class="font-semibold text-gray-900 text-right">
                 M/C No. {{ card.machine_no || 'N/A' }}
                 ({{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }})
               </span>
             </div>
             <div class="flex justify-between gap-3">
-              <span class="text-slate-400">Status</span>
+              <span class="text-gray-500">Status</span>
               <span class="font-semibold text-emerald-400">{{ card.status }}</span>
             </div>
           </div>

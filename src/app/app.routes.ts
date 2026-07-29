@@ -3,7 +3,7 @@ import { authGuard } from './core/guards/auth.guard';
 import { homeRedirectGuard } from './core/guards/role.guard';
 import { anyPermissionGuard, permissionGuard } from './core/guards/permission.guard';
 import { rolePermissionsUnsavedGuard } from './core/guards/unsaved-changes.guard';
-import { JOB_CARD_REGISTER_PERMISSION } from './core/constants/role.constants';
+import { JOB_CARD_REGISTER_PERMISSION, JOB_CARD_VIEW_PERMISSIONS } from './core/constants/role.constants';
 
 export const routes: Routes = [
   {
@@ -27,9 +27,18 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/dashboard/dashboard').then(m => m.DashboardComponent)
       },
       {
+        path: 'profile',
+        loadComponent: () => import('./pages/profile/profile').then(m => m.ProfileComponent)
+      },
+      {
         path: 'customers',
         canActivate: [permissionGuard('customers.view')],
         loadComponent: () => import('./pages/customers/customers').then(m => m.CustomersComponent)
+      },
+      {
+        path: 'customers/:id',
+        canActivate: [permissionGuard('customers.view')],
+        loadComponent: () => import('./pages/customers/customer-detail').then(m => m.CustomerDetailComponent)
       },
       {
         path: 'inquiries',
@@ -55,7 +64,7 @@ export const routes: Routes = [
       },
       {
         path: 'job-cards/:id',
-        canActivate: [permissionGuard(JOB_CARD_REGISTER_PERMISSION)],
+        canActivate: [permissionGuard(JOB_CARD_VIEW_PERMISSIONS)],
         loadComponent: () => import('./pages/job-cards/job-card-detail/job-card-detail').then(m => m.JobCardDetailComponent)
       },
       {
@@ -135,6 +144,16 @@ export const routes: Routes = [
         data: { qcTab: 'rejected' },
       },
       {
+        path: 'production/job-cards/:id/cutting-qc',
+        canActivate: [permissionGuard(['production.cutting_qc.manage', 'jobcards.view'])],
+        loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-qc-inspection/cutting-qc-inspection.component').then(m => m.CuttingQcInspectionComponent),
+      },
+      {
+        path: 'production/qc-reports/:qcId',
+        canActivate: [permissionGuard(['jobcards.view', 'production.cutting_qc.view', 'production.bending_qc.view'])],
+        loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-qc-report/cutting-qc-report.component').then(m => m.CuttingQcReportComponent),
+      },
+      {
         path: 'production/bending',
         redirectTo: 'production/bending/pending',
         pathMatch: 'full',
@@ -158,6 +177,12 @@ export const routes: Routes = [
         data: { bendingTab: 'stopped' },
       },
       {
+        path: 'production/bending/completed',
+        canActivate: [permissionGuard('production.bending.view')],
+        loadComponent: () => import('./features/bending-workflow/pages/bending-workflow/bending-workflow.component').then(m => m.BendingWorkflowComponent),
+        data: { bendingTab: 'completed' },
+      },
+      {
         path: 'production/bending-qc',
         redirectTo: 'production/bending-qc/pending',
         pathMatch: 'full',
@@ -179,6 +204,16 @@ export const routes: Routes = [
         canActivate: [permissionGuard('production.bending_qc.view')],
         loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-workflow/bending-qc-workflow.component').then(m => m.BendingQcWorkflowComponent),
         data: { qcTab: 'rejected' },
+      },
+      {
+        path: 'production/job-cards/:id/bending-qc',
+        canActivate: [permissionGuard(['production.bending_qc.manage', 'jobcards.view'])],
+        loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-inspection/bending-qc-inspection.component').then(m => m.BendingQcInspectionComponent),
+      },
+      {
+        path: 'production/bending-qc-reports/:qcId',
+        canActivate: [permissionGuard(['jobcards.view', 'production.bending_qc.view'])],
+        loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-report/bending-qc-report.component').then(m => m.BendingQcReportComponent),
       },
       {
         path: 'production/invoicing',
