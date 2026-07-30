@@ -48,6 +48,7 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
                     'bg-orange-50 text-orange-600 border-orange-200': jobCard()?.status === 'Pending',
                     'bg-blue-50 text-blue-600 border-blue-200': jobCard()?.status === 'Cutting' || jobCard()?.status === 'Bending',
                     'bg-purple-50 text-purple-600 border-purple-200': jobCard()?.status === 'Cutting QC' || jobCard()?.status === 'Bending QC',
+                    'bg-amber-50 text-amber-700 border-amber-200': jobCard()?.status === 'Charges',
                     'bg-cyan-50 text-cyan-600 border-cyan-200': jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Invoicing',
                     'bg-emerald-50 text-emerald-600 border-emerald-200': jobCard()?.status === 'Completed',
                     'bg-red-50 text-red-600 border-red-200': jobCard()?.status === 'Cancelled'
@@ -89,6 +90,44 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
 
         <!-- Right: Assignments -->
         <div class="space-y-4">
+          <!-- Add Charges (when job is in Charges stage) -->
+          <div *ngIf="canManageCharges() && card.status === 'Charges'"
+               class="p-4 rounded-xl bg-white border-2 border-amber-200 shadow-sm space-y-3">
+            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-amber-100 pb-2 flex items-center gap-2">
+              <span class="material-symbols-outlined text-amber-600 text-[16px]">payments</span>
+              Add Charges
+            </h3>
+            <p class="text-[10px] text-gray-500">Enter parts quantity and price per part. Total = Qty × Price.</p>
+            <div>
+              <label class="block text-gray-500 mb-1 text-[11px]">Quantity (parts) <span class="text-rose-500">*</span></label>
+              <input type="number" min="1" step="1" [(ngModel)]="chargeQty" name="chargeQty"
+                     class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 focus:border-amber-500 font-semibold text-sm" />
+            </div>
+            <div>
+              <label class="block text-gray-500 mb-1 text-[11px]">Unit Price (₹) <span class="text-rose-500">*</span></label>
+              <input type="number" min="0.01" step="0.01" [(ngModel)]="chargeUnitPrice" name="chargeUnitPrice"
+                     class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 focus:border-amber-500 font-semibold text-sm"
+                     placeholder="Price per part" />
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+              <div class="text-[10px] font-bold text-amber-800 uppercase tracking-wider">Total Amount</div>
+              <div class="text-2xl font-black text-amber-700 mt-0.5">₹{{ chargesTotal() | number:'1.2-2' }}</div>
+              <div class="text-[10px] text-amber-700/80 mt-1">{{ chargeQty || 0 }} parts × ₹{{ (chargeUnitPrice || 0) | number:'1.2-2' }}</div>
+            </div>
+            <button type="button" (click)="submitCharges()" [disabled]="savingCharges"
+                    class="w-full py-2.5 bg-amber-600 hover:bg-amber-500 font-bold text-white rounded-lg transition-colors disabled:opacity-50 text-sm">
+              {{ savingCharges ? 'Saving...' : 'Save & Send to Invoicing' }}
+            </button>
+          </div>
+
+          <div *ngIf="card.charges_amount != null && card.status !== 'Charges'"
+               class="p-4 rounded-xl bg-white border border-amber-100 shadow-sm space-y-2 text-[11px]">
+            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Marked Charges</h3>
+            <div class="flex justify-between"><span class="text-gray-500">Qty</span><span class="font-semibold">{{ card.charge_qty }}</span></div>
+            <div class="flex justify-between"><span class="text-gray-500">Unit Price</span><span class="font-semibold">₹{{ card.unit_price | number:'1.2-2' }}</span></div>
+            <div class="flex justify-between"><span class="text-gray-500">Total</span><span class="font-bold text-amber-700">₹{{ card.charges_amount | number:'1.2-2' }}</span></div>
+          </div>
+
           <!-- Production Status -->
           <div *ngIf="!isOperator()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Production Status</h3>
@@ -476,6 +515,10 @@ export class JobCardDetailComponent implements OnInit {
   invoiceSubtotal: number = 0;
   invoiceType: string = 'Tax Invoice';
 
+  chargeQty: number | null = null;
+  chargeUnitPrice: number | null = null;
+  savingCharges = false;
+
   isOperator(): boolean {
     return hasOperationalPermissions(this.auth);
   }
@@ -491,7 +534,7 @@ export class JobCardDetailComponent implements OnInit {
     const card = this.jobCard();
     if (!card) return 'Pending';
     
-    const statuses = ['Pending', 'Cutting', 'Cutting QC', 'Bending', 'Bending QC', 'Dispatch', 'Invoicing', 'Completed'];
+    const statuses = ['Pending', 'Cutting', 'Cutting QC', 'Bending', 'Bending QC', 'Charges', 'Invoicing', 'Dispatch', 'Completed'];
     const currentIndex = statuses.indexOf(card.status) >= 0 ? statuses.indexOf(card.status) : 0;
     
     if (stage === 'Design') {
@@ -503,7 +546,10 @@ export class JobCardDetailComponent implements OnInit {
       return 'Pending';
     }
     if (stage === 'Cutting QC') {
-      if (currentIndex >= statuses.indexOf('Bending') && (card.bending_required || card.status === 'Dispatch' || card.status === 'Completed' || card.status === 'Invoicing')) return 'Completed';
+      const pastQc = !card.bending_required
+        ? currentIndex >= statuses.indexOf('Charges')
+        : currentIndex >= statuses.indexOf('Bending');
+      if (pastQc) return 'Completed';
       if (currentIndex === statuses.indexOf('Cutting QC')) return 'In Progress';
       return 'Pending';
     }
@@ -515,12 +561,12 @@ export class JobCardDetailComponent implements OnInit {
     }
     if (stage === 'Bending QC') {
       if (!card.bending_required) return 'Not Required';
-      if (currentIndex >= statuses.indexOf('Dispatch')) return 'Completed';
+      if (currentIndex >= statuses.indexOf('Charges')) return 'Completed';
       if (currentIndex === statuses.indexOf('Bending QC')) return 'In Progress';
       return 'Pending';
     }
     if (stage === 'Dispatch') {
-      if (currentIndex >= statuses.indexOf('Completed') || currentIndex === statuses.indexOf('Invoicing')) return 'Completed';
+      if (currentIndex >= statuses.indexOf('Completed') || currentIndex >= statuses.indexOf('Invoicing')) return 'Completed';
       if (currentIndex === statuses.indexOf('Dispatch')) return 'In Progress';
       return 'Pending';
     }
@@ -559,6 +605,57 @@ export class JobCardDetailComponent implements OnInit {
 
   canManageInvoicing(): boolean {
     return this.auth.hasPermission('production.invoicing.manage');
+  }
+
+  canManageCharges(): boolean {
+    return this.auth.hasPermission('production.charges.manage')
+      || this.auth.hasPermission('production.invoicing.manage');
+  }
+
+  chargesTotal(): number {
+    const qty = this.chargeQty;
+    const price = this.chargeUnitPrice;
+    if (qty == null || price == null || Number.isNaN(qty) || Number.isNaN(price)) return 0;
+    return Math.round(qty * price * 100) / 100;
+  }
+
+  submitCharges(): void {
+    const job = this.jobCard();
+    if (!job?.id) return;
+
+    if (this.chargeQty == null || Number.isNaN(this.chargeQty) || this.chargeQty <= 0) {
+      this.notification.error('Please enter a valid quantity.');
+      return;
+    }
+    if (this.chargeUnitPrice == null || Number.isNaN(this.chargeUnitPrice) || this.chargeUnitPrice <= 0) {
+      this.notification.error('Please enter a valid unit price.');
+      return;
+    }
+    if (job.status !== 'Charges') {
+      this.notification.error('This job is no longer awaiting charge marking.');
+      return;
+    }
+
+    this.savingCharges = true;
+    this.api.post<any>(`job-cards/${job.id}/mark-charges`, {
+      charge_qty: this.chargeQty,
+      unit_price: this.chargeUnitPrice,
+    }).subscribe({
+      next: () => {
+        this.savingCharges = false;
+        this.notification.success('Charges marked. Job sent to invoicing.');
+        const returnTo = this.route.snapshot.queryParamMap.get('returnTo');
+        if (returnTo) {
+          this.router.navigateByUrl(returnTo);
+        } else {
+          this.loadJobCard();
+        }
+      },
+      error: (err) => {
+        this.savingCharges = false;
+        this.notification.error(err?.error?.error || 'Failed to mark charges.');
+      },
+    });
   }
 
   canEditJobCard(): boolean {
@@ -731,7 +828,11 @@ export class JobCardDetailComponent implements OnInit {
     this.api.get<any>(`job-cards/${id}`).subscribe({
       next: res => {
         this.jobCard.set(res);
-        this.invoiceSubtotal = res.thickness_mm * 1200;
+        this.chargeQty = res.charge_qty ?? res.job_qty ?? null;
+        this.chargeUnitPrice = res.unit_price != null ? Number(res.unit_price) : null;
+        this.invoiceSubtotal = res.charges_amount != null
+          ? Number(res.charges_amount)
+          : res.thickness_mm * 1200;
         this.assignMachineOperatorId = res.machine_operator_id || '';
         this.assignBendingOperatorId = res.bending_operator_id || '';
         this.assignDesignerId = res.programmer_user_id || '';

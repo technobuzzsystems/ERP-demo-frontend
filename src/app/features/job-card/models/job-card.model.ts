@@ -43,7 +43,7 @@ export interface JobCardDetail {
   customer_mobile?: string;
   customer_address?: string;
   drawing_id?: number | null;
-  drawing?: { id: number; filename: string; drawing_code?: string } | null;
+  drawing?: { id: number; filename: string; drawing_code?: string; file_path?: string; file_type?: string } | null;
   programmer_name?: string;
   auto_card_drawing: boolean;
   with_material: boolean;
@@ -53,10 +53,12 @@ export interface JobCardDetail {
   machine_no?: number | null;
   machine_operator?: string;
   machine_operator_id?: number | null;
+  machineOperatorUser?: { id: number; full_name?: string; username?: string } | null;
   bending_required: boolean;
   bending_drawing_attached: boolean;
   bending_operator?: string;
   bending_operator_id?: number | null;
+  bendingOperatorUser?: { id: number; full_name?: string; username?: string } | null;
   job_qty?: number | null;
   bending_strokes?: number | null;
   actual_parts_bent?: number | null;
@@ -67,6 +69,12 @@ export interface JobCardDetail {
   bending_qc_quality_check_at?: string | null;
   bending_qc_quality_check_by?: number | null;
   bendingQualityCheckInspector?: { id: number; full_name?: string; username?: string } | null;
+  charge_qty?: number | null;
+  unit_price?: number | null;
+  charges_amount?: number | null;
+  charges_marked_at?: string | null;
+  charges_marked_by?: number | null;
+  chargesMarkedByUser?: { id: number; full_name?: string; username?: string } | null;
   cutting_qc_actual_qty?: number | null;
   cutting_qc_qty_deviation_reason?: string | null;
   cutting_qc_quality_check_at?: string | null;

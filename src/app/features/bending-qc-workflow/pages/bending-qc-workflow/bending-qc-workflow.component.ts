@@ -214,7 +214,7 @@ export class BendingQcWorkflowComponent implements OnInit, OnDestroy {
 
   confirmPass(job: any): void {
     if (!confirm('Are you sure you want to approve this job?')) return;
-    this.runWorkflow(job, 'pass_bending_qc', 'Job passed QC and sent to Invoicing.');
+    this.runWorkflow(job, 'pass_bending_qc', 'Job passed QC and sent for charge marking.');
   }
 
   openRejectDialog(job: any): void {

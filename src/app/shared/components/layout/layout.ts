@@ -13,6 +13,7 @@ import { BENDING_PRODUCTION_MENU } from '../../../features/bending-workflow/cons
 import { BENDING_QC_PRODUCTION_MENU } from '../../../features/bending-qc-workflow/constants/bending-qc-workflow.config';
 import { DISPATCH_PRODUCTION_MENU } from '../../../features/dispatch-workflow/constants/dispatch-workflow.config';
 import { INVOICING_PRODUCTION_MENU } from '../../../features/invoicing-workflow/constants/invoicing-workflow.config';
+import { CHARGES_PRODUCTION_MENU } from '../../../features/charges-workflow/constants/charges-workflow.config';
 import { JOB_CARD_REGISTER_PERMISSION, isDesignerRole, isAdminRole } from '../../../core/constants/role.constants';
 import { DesignerDashboardService, DesignerNotification } from '../../../core/services/designer-dashboard.service';
 
@@ -504,7 +505,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
   private productionWorkflowGroup(): MenuItem | null {
     const children: MenuItem[] = [];
 
-    for (const stage of PRODUCTION_STAGES.filter(s => !['completed', 'cutting', 'cutting-qc', 'bending', 'bending-qc', 'dispatch', 'invoicing'].includes(s.key))) {
+    for (const stage of PRODUCTION_STAGES.filter(s => !['completed', 'cutting', 'cutting-qc', 'bending', 'bending-qc', 'dispatch', 'invoicing', 'charges'].includes(s.key))) {
       const menuItem = {
         label: stage.title,
         path: stage.routePath,
@@ -541,6 +542,17 @@ export class LayoutComponent implements OnInit, OnDestroy {
         );
       }
     }
+
+    children.push(
+      ...CHARGES_PRODUCTION_MENU.map(item => ({
+        label: item.label,
+        path: item.path,
+        icon: item.icon,
+        iconClass: '',
+        exact: false,
+        permission: item.permission,
+      })).filter(item => this.canShowMenuItem(item))
+    );
 
     children.push(
       ...INVOICING_PRODUCTION_MENU.map(item => ({

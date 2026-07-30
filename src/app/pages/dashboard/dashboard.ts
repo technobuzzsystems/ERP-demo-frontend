@@ -57,7 +57,17 @@ export type ChartOptions = {
                   <p class="text-gray-500 font-medium mt-2 max-w-xl">Here is the summary of your activities and pending tasks today.</p>
                 }
               </div>
-              <div class="flex items-center gap-3">
+              <div class="flex items-center gap-3 flex-wrap">
+                @if (canViewCharges()) {
+                  <a routerLink="/production/charges"
+                     class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold shadow-sm shadow-amber-500/25 transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">payments</span>
+                    Add Charges
+                    @if (pendingChargesCount() > 0) {
+                      <span class="ml-1 px-2 py-0.5 rounded-full bg-white/20 text-xs font-bold">{{ pendingChargesCount() }}</span>
+                    }
+                  </a>
+                }
                 @if (hasPermission('reports.view') || isAdmin()) {
                   <button class="erp-btn-secondary">
                     <span class="material-symbols-outlined text-[18px]">download</span>
@@ -74,9 +84,55 @@ export type ChartOptions = {
           </div>
         </div>
 
+        @if (canViewCharges()) {
+          <a routerLink="/production/charges"
+             class="glass-panel block p-6 border-2 border-amber-200 bg-gradient-to-r from-amber-50 via-white to-amber-50 hover:border-amber-400 hover:shadow-md transition-all group">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="flex items-start gap-4">
+                <div class="w-14 h-14 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-amber-500/30">
+                  <span class="material-symbols-outlined text-[32px]">payments</span>
+                </div>
+                <div>
+                  <h3 class="text-xl font-extrabold text-gray-900 group-hover:text-amber-700 transition-colors">Add Charges</h3>
+                  <p class="text-sm text-gray-600 mt-1 max-w-xl">
+                    Mark quantity and unit price for completed jobs (Qty × Price) before sending them to invoicing.
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-4 shrink-0">
+                <div class="text-center px-5 py-3 rounded-xl bg-white border border-amber-200">
+                  <div class="text-3xl font-black text-amber-600">{{ pendingChargesCount() }}</div>
+                  <div class="text-[11px] font-bold text-gray-500 uppercase tracking-wider mt-0.5">Jobs Waiting</div>
+                </div>
+                <span class="hidden md:inline-flex items-center gap-1 text-amber-700 font-bold text-sm group-hover:gap-2 transition-all">
+                  Open
+                  <span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+                </span>
+              </div>
+            </div>
+          </a>
+        }
+
         <!-- KPI Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
           
+          @if (canViewCharges()) {
+            <a routerLink="/production/charges" class="glass-panel p-6 flex flex-col gap-4 hover:border-amber-300 hover:shadow-md transition-all cursor-pointer border-2 border-amber-100">
+              <div class="flex items-center justify-between">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                  <span class="material-symbols-outlined">payments</span>
+                </div>
+                @if (pendingChargesCount() > 0) {
+                  <span class="text-xs font-bold text-amber-700 flex items-center gap-1 bg-amber-100 px-2 py-1 rounded-full">Action needed</span>
+                }
+              </div>
+              <div>
+                <p class="text-sm font-semibold text-gray-500 mb-1">Pending Charges</p>
+                <h3 class="text-3xl font-extrabold text-amber-600">{{ pendingChargesCount() }}</h3>
+              </div>
+            </a>
+          }
+
           @if (hasPermission('invoices.view') || isAdmin()) {
             <div class="glass-panel p-6 flex flex-col gap-4">
               <div class="flex items-center justify-between">
@@ -240,9 +296,15 @@ export type ChartOptions = {
               <h3 class="font-bold text-gray-900 mb-4">Quick Actions</h3>
               <div class="grid grid-cols-2 gap-3">
                 @for (link of getAuthorizedQuickLinks(); track link.route) {
-                  <a [routerLink]="link.route" class="flex flex-col items-center justify-center p-4 rounded-xl border border-gray-100 bg-gray-50/50 hover:bg-primary-50 hover:border-primary-200 transition-colors group cursor-pointer text-center">
-                    <span class="material-symbols-outlined text-[28px] text-gray-400 group-hover:text-primary-600 mb-2 transition-colors">{{ link.icon }}</span>
-                    <span class="text-xs font-semibold text-gray-700 group-hover:text-primary-700">{{ link.name }}</span>
+                  <a [routerLink]="link.route"
+                     class="flex flex-col items-center justify-center p-4 rounded-xl border transition-colors group cursor-pointer text-center"
+                     [ngClass]="link.highlight
+                       ? 'border-amber-200 bg-amber-50 hover:bg-amber-100 hover:border-amber-400'
+                       : 'border-gray-100 bg-gray-50/50 hover:bg-primary-50 hover:border-primary-200'">
+                    <span class="material-symbols-outlined text-[28px] mb-2 transition-colors"
+                          [ngClass]="link.highlight ? 'text-amber-600 group-hover:text-amber-700' : 'text-gray-400 group-hover:text-primary-600'">{{ link.icon }}</span>
+                    <span class="text-xs font-semibold transition-colors"
+                          [ngClass]="link.highlight ? 'text-amber-800 group-hover:text-amber-900' : 'text-gray-700 group-hover:text-primary-700'">{{ link.name }}</span>
                   </a>
                 }
               </div>
@@ -317,6 +379,7 @@ export class DashboardComponent implements OnInit {
 
   public chartOptions: Partial<ChartOptions> | any;
   public dashboardData = signal<any>(null);
+  public pendingChargesCount = signal(0);
 
   constructor() {
     this.chartOptions = {
@@ -418,6 +481,9 @@ export class DashboardComponent implements OnInit {
 
   getAuthorizedQuickLinks() {
     const links = [];
+    if (this.canViewCharges()) {
+      links.push({ name: 'Add Charges', icon: 'payments', route: '/production/charges', highlight: true });
+    }
     if (this.auth.hasPermission('inquiries.view')) {
       links.push({ name: 'Inquiries', icon: 'assignment', route: '/inquiries' });
     }
@@ -451,10 +517,33 @@ export class DashboardComponent implements OnInit {
     return this.auth.hasPermission('vendors.view');
   }
 
+  canViewCharges(): boolean {
+    return this.isAdmin()
+      || this.auth.hasPermission('production.charges.view')
+      || this.auth.hasPermission('production.charges.manage')
+      || this.auth.hasPermission('production.invoicing.manage');
+  }
+
   ngOnInit() {
-    if (!this.isDesigner() && !this.isOperator() && (this.hasPermission('production.view') || this.isAdmin())) {
-      this.fetchAdminDashboard();
+    if (!this.isDesigner() && !this.isOperator()) {
+      if (this.canViewCharges()) {
+        this.fetchPendingChargesCount();
+      }
+      if (this.hasPermission('production.view') || this.isAdmin()) {
+        this.fetchAdminDashboard();
+      }
     }
+  }
+
+  fetchPendingChargesCount() {
+    this.api.get<{ total?: number }>('job-cards', {
+      workflow_stage: 'charges',
+      page: 1,
+      limit: 1,
+    }).subscribe({
+      next: (res) => this.pendingChargesCount.set(res.total ?? 0),
+      error: () => this.pendingChargesCount.set(0),
+    });
   }
 
   fetchAdminDashboard() {

@@ -241,6 +241,19 @@ export const routes: Routes = [
         pathMatch: 'full',
       },
       {
+        path: 'production/charges',
+        canActivate: [permissionGuard('production.charges.view')],
+        loadComponent: () =>
+          import('./features/charges-workflow/pages/charges-workflow/charges-workflow.component').then(
+            (m) => m.ChargesWorkflowComponent
+          ),
+      },
+      {
+        path: 'production/job-cards/:id/mark-charges',
+        redirectTo: 'job-cards/:id',
+        pathMatch: 'full',
+      },
+      {
         path: 'production/invoicing/pending',
         canActivate: [permissionGuard('production.invoicing.view')],
         loadComponent: () =>

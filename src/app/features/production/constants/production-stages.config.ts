@@ -101,6 +101,20 @@ export const PRODUCTION_STAGES: ProductionStageConfig[] = [
     ],
   },
   {
+    key: 'charges',
+    routePath: '/production/charges',
+    title: 'Mark Charges',
+    subtitle: 'Set quantity and unit price before invoicing.',
+    icon: '💰',
+    status: 'Charges',
+    viewPermission: 'production.charges.view',
+    managePermission: 'production.charges.manage',
+    actions: [
+      { id: 'mark', label: 'Add Price', type: 'navigate', navigatePath: '/job-cards', queryParams: { returnTo: '/production/charges' }, variant: 'primary', permission: 'production.charges.manage' },
+      { id: 'view', label: 'View Job', type: 'navigate', navigatePath: '/job-cards', variant: 'secondary' },
+    ],
+  },
+  {
     key: 'invoicing',
     routePath: '/production/invoicing/pending',
     title: 'Invoicing',
