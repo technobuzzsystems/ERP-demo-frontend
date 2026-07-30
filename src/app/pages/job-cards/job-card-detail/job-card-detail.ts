@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../../core/services/api.service';
@@ -7,6 +7,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { JobCardPrintComponent } from '../../../features/job-card/components/job-card-print/job-card-print.component';
 import { InvoicePrintComponent } from '../../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
+import { ChallanPrintComponent } from '../../../features/dispatch-workflow/components/challan-print/challan-print.component';
 import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment } from '../../../features/job-card/models/job-card.model';
 import { environment } from '../../../../environments/environment';
 import { hasOperationalPermissions } from '../../../core/constants/role.constants';
@@ -14,7 +15,7 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
 @Component({
   selector: 'app-job-card-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, JobCardPrintComponent, InvoicePrintComponent],
+  imports: [CommonModule, FormsModule, RouterLink, JobCardPrintComponent, InvoicePrintComponent, ChallanPrintComponent],
   styles: [`
     .print-only { display: none; }
     @media print {
@@ -240,18 +241,20 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
               </div>
             </div>
 
-            <div *ngIf="invoices().length > 0 && canViewInvoices()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+            <div *ngIf="sortedInvoices().length > 0 && canViewInvoices()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
               <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Generated Invoices</h3>
               <div class="space-y-2 text-[11px]">
-                <div *ngFor="let invoice of invoices()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
-                  <div class="flex flex-col">
+                <div *ngFor="let invoice of sortedInvoices()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50 gap-2">
+                  <div class="flex flex-col min-w-0">
                     <span class="font-bold text-gray-900">{{ invoice.invoice_number }}</span>
                     <span class="text-gray-500">{{ invoice.invoice_type }} • ₹{{ invoice.total_amount | number:'1.2-2' }}</span>
                   </div>
-                  <!-- We will show the invoice preview in a new window or just direct them to invoices -->
-                  <button (click)="viewInvoice(invoice)" class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors">
-                    View Invoice
-                  </button>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" (click)="viewInvoice(invoice)"
+                            class="text-emerald-600 hover:text-emerald-700 font-semibold px-2.5 py-1 bg-emerald-50 rounded-md transition-colors whitespace-nowrap">
+                      View {{ documentLabel(invoice) }}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -284,45 +287,66 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
         </div>
       </div>
 
-      <div *ngIf="jobCard() as card" class="print-only">
-        <app-job-card-print [jobCard]="card"></app-job-card-print>
+      <div *ngIf="jobCard() as card" [class.print-only]="printTarget() === 'job-card'">
+        <app-job-card-print *ngIf="printTarget() === 'job-card'" [jobCard]="card"></app-job-card-print>
       </div>
       
       @if (showInvoiceView() && selectedInvoice(); as invoice) {
-        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm no-print">
-          <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
+        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm no-print"
+             (click)="closeInvoiceView()">
+          <div class="w-full rounded-2xl bg-white border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4"
+               [class.max-w-md]="isChallan(invoice)"
+               [class.max-w-4xl]="!isChallan(invoice)"
+               [class.max-h-[90vh]]="!isChallan(invoice)"
+               [class.overflow-y-auto]="!isChallan(invoice)"
+               (click)="$event.stopPropagation()">
+            <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+              <div class="flex-1 min-w-0">
                 <h3 class="text-lg font-bold text-gray-900">
-                  Invoice — {{ invoice.invoice_number }}
+                  @if (isChallan(invoice)) {
+                    Delivery Challan
+                  } @else {
+                    {{ documentLabel(invoice) }} — {{ invoice.invoice_number }}
+                  }
                 </h3>
                 <p class="text-xs text-gray-500 mt-1">
-                  Job Card {{ invoice.jobCard?.job_number }} | {{ invoice.customer?.company_name }}
+                  @if (isChallan(invoice)) {
+                    Job {{ jobCard()?.job_number }}
+                  } @else {
+                    Job Card {{ invoice.jobCard?.job_number }} | {{ invoice.customer?.company_name }}
+                  }
                 </p>
               </div>
-              <div class="flex gap-2">
-                <button type="button"
-                        (click)="printInvoice()"
-                        class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
-                  Print Invoice
-                </button>
-                <button type="button"
-                        (click)="closeInvoiceView()"
-                        class="px-4 py-2 rounded-xl text-xs font-semibold border border-gray-200 hover:bg-gray-100 text-gray-900">
-                  Close
-                </button>
-              </div>
+              <button type="button"
+                      (click)="printSelectedDocument()"
+                      class="shrink-0 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+                Print
+              </button>
             </div>
-            <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-              <app-invoice-print [invoice]="invoice" [isDraft]="false" />
+            <div class="rounded-xl border border-gray-200 bg-white"
+                 [class.overflow-x-auto]="!isChallan(invoice)"
+                 [class.p-1]="!isChallan(invoice)">
+              @if (isChallan(invoice) && jobCard(); as card) {
+                <app-challan-print [job]="card" [challanInvoiceNumber]="invoice.invoice_number" />
+              } @else {
+                <app-invoice-print [invoice]="invoice" [isDraft]="false" />
+              }
             </div>
           </div>
         </div>
       }
       
-      <div class="print-only">
-        @if (selectedInvoice(); as invoice) {
+      <div [class.print-only]="printTarget() === 'invoice'">
+        @if (printTarget() === 'invoice' && selectedInvoice(); as invoice) {
           <app-invoice-print [invoice]="invoice" [isDraft]="false" />
+        }
+      </div>
+
+      <div [class.print-only]="printTarget() === 'challan'">
+        @if (printTarget() === 'challan' && jobCard(); as card) {
+          <app-challan-print
+            [job]="card"
+            [challanInvoiceNumber]="selectedInvoice()?.invoice_number || card.deliveryChallanInvoice?.invoice_number" />
         }
       </div>
 
@@ -343,6 +367,14 @@ export class JobCardDetailComponent implements OnInit {
   designers = signal<any[]>([]);
   qcInspections = signal<any[]>([]);
   invoices = signal<any[]>([]);
+  printTarget = signal<'job-card' | 'invoice' | 'challan' | null>(null);
+
+  sortedInvoices = computed(() =>
+    [...this.invoices()].sort((a, b) => {
+      const rank = (inv: { invoice_type?: string }) => (inv.invoice_type === 'Delivery Challan' ? 0 : 1);
+      return rank(a) - rank(b);
+    }),
+  );
 
   showInvoiceView = signal(false);
   selectedInvoice = signal<any | null>(null);
@@ -525,8 +557,30 @@ export class JobCardDetailComponent implements OnInit {
     this.selectedInvoice.set(null);
   }
 
-  printInvoice() {
-    window.print();
+  printSelectedDocument(): void {
+    const invoice = this.selectedInvoice();
+    this.printTarget.set(this.isChallan(invoice) ? 'challan' : 'invoice');
+    setTimeout(() => window.print(), 150);
+  }
+
+  printDocument(invoice?: any): void {
+    if (invoice) {
+      this.selectedInvoice.set(invoice);
+      this.printTarget.set(this.isChallan(invoice) ? 'challan' : 'invoice');
+      setTimeout(() => window.print(), 150);
+      return;
+    }
+
+    this.printTarget.set('job-card');
+    setTimeout(() => window.print(), 150);
+  }
+
+  isChallan(invoice: { invoice_type?: string } | null | undefined): boolean {
+    return invoice?.invoice_type === 'Delivery Challan';
+  }
+
+  documentLabel(invoice: { invoice_type?: string } | null | undefined): string {
+    return this.isChallan(invoice) ? 'Challan' : 'Invoice';
   }
 
   generateInvoice() {
@@ -549,10 +603,6 @@ export class JobCardDetailComponent implements OnInit {
       },
       error: () => this.notification.error('Invoice generation failed.')
     });
-  }
-
-  printDocument() {
-    window.print();
   }
 
   saveDesignerAssignment() {

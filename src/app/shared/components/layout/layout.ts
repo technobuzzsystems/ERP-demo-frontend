@@ -126,7 +126,7 @@ export class SidebarIconComponent {
       
       <!-- Floating Premium Sidebar -->
       <aside [class.translate-x-0]="sidebarOpen()" [class.-translate-x-[110%]]="!sidebarOpen()"
-             class="fixed inset-y-0 left-0 z-50 w-[280px] bg-sidebar border-r border-sidebar-hover transition-transform duration-300 md:translate-x-0 flex flex-col overflow-hidden shadow-xl">
+             class="no-print fixed inset-y-0 left-0 z-50 w-[280px] bg-sidebar border-r border-sidebar-hover transition-transform duration-300 md:translate-x-0 flex flex-col overflow-hidden shadow-xl">
         
         <!-- Sidebar Logo -->
         <div class="h-[72px] px-6 flex items-center gap-3 border-b border-sidebar-hover">
@@ -231,7 +231,7 @@ export class SidebarIconComponent {
       <div class="flex-1 flex flex-col min-w-0 md:pl-[280px] h-screen">
         
         <!-- Sticky Header Wrapper -->
-        <div class="shrink-0 relative z-40 bg-white border-b border-gray-200 shadow-sm h-[72px]">
+        <div class="app-header no-print shrink-0 relative z-40 bg-white border-b border-gray-200 shadow-sm h-[72px]">
           <!-- Premium Header -->
           <header class="w-full h-full flex items-center justify-between px-6">
           
@@ -323,7 +323,7 @@ export class SidebarIconComponent {
 
       <!-- Backdrop for mobile sidebar -->
       <div *ngIf="sidebarOpen()" (click)="sidebarOpen.set(false)" 
-           class="fixed inset-0 z-40 bg-gray-900/40 md:hidden backdrop-blur-sm transition-opacity">
+           class="sidebar-backdrop no-print fixed inset-0 z-40 bg-gray-900/40 md:hidden backdrop-blur-sm transition-opacity">
       </div>
       
       <style>

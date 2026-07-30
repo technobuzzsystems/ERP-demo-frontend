@@ -1,0 +1,49 @@
+<div class="challan-container bg-white text-black font-sans">
+  <div class="challan-header mb-4">
+    <h1 class="text-lg font-bold text-gray-900">Delivery Challan</h1>
+    <p class="text-xs text-gray-500 mt-1">Job {{ job.job_number || 'N/A' }}</p>
+  </div>
+
+  <div class="challan-fields space-y-3 text-sm">
+    <div class="flex justify-between gap-3">
+      <span class="text-gray-500">Challan Number</span>
+      <span class="font-semibold text-gray-900 font-mono">{{ displayChallanNumber() }}</span>
+    </div>
+    <div class="flex justify-between gap-3">
+      <span class="text-gray-500">Challan Date</span>
+      <span class="font-semibold text-gray-900">{{ job.challan_date || 'N/A' }}</span>
+    </div>
+    <div class="flex justify-between gap-3">
+      <span class="text-gray-500">Invoice Number</span>
+      <span class="font-semibold text-gray-900 font-mono">{{ displayInvoiceNumber() }}</span>
+    </div>
+    <div class="flex justify-between gap-3">
+      <span class="text-gray-500">Customer</span>
+      <span class="font-semibold text-gray-900 text-right">{{ displayCustomer() }}</span>
+    </div>
+    <div class="flex justify-between gap-3">
+      <span class="text-gray-500">Vehicle Number</span>
+      <span class="font-semibold text-gray-900">{{ job.vehicle_number || 'N/A' }}</span>
+    </div>
+    <div class="flex justify-between gap-3">
+      <span class="text-gray-500">Driver Name</span>
+      <span class="font-semibold text-gray-900">{{ job.driver_name || 'N/A' }}</span>
+    </div>
+    <div class="flex justify-between gap-3">
+      <span class="text-gray-500">Transporter</span>
+      <span class="font-semibold text-gray-900">{{ job.transporter_name || 'N/A' }}</span>
+    </div>
+    @if (job.lr_number) {
+      <div class="flex justify-between gap-3">
+        <span class="text-gray-500">LR Number</span>
+        <span class="font-semibold text-gray-900">{{ job.lr_number }}</span>
+      </div>
+    }
+    @if (job.challan_remarks) {
+      <div class="flex justify-between gap-3">
+        <span class="text-gray-500">Remarks</span>
+        <span class="font-semibold text-gray-900 text-right">{{ job.challan_remarks }}</span>
+      </div>
+    }
+  </div>
+</div>

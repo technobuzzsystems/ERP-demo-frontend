@@ -6,6 +6,7 @@ import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { InvoicePrintComponent } from '../../../invoicing-workflow/components/invoice-print/invoice-print.component';
+import { ChallanPrintComponent } from '../../components/challan-print/challan-print.component';
 import { InvoiceDetail } from '../../../invoicing-workflow/models/invoice.model';
 import { DispatchWorkflowService } from '../../services/dispatch-workflow.service';
 import {
@@ -23,7 +24,7 @@ import {
 @Component({
   selector: 'app-dispatch-workflow',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, InvoicePrintComponent],
+  imports: [CommonModule, FormsModule, RouterLink, InvoicePrintComponent, ChallanPrintComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .print-only { display: none; }

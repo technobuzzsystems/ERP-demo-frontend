@@ -387,46 +387,9 @@
         <button type="button" (click)="closeChallanPrintDialog()" class="text-gray-500 hover:text-gray-900 text-xl leading-none">&times;</button>
       </div>
 
-      <div id="challan-print-area" class="space-y-3 text-sm">
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Challan Number</span>
-          <span class="font-semibold text-gray-900 font-mono">{{ challanNumber(challanPrintTargetJob()) }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Challan Date</span>
-          <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.challan_date || 'N/A' }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Invoice Number</span>
-          <span class="font-semibold text-gray-900 font-mono">{{ invoiceNumber(challanPrintTargetJob()) }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Customer</span>
-          <span class="font-semibold text-gray-900 text-right">{{ customerLabel(challanPrintTargetJob()) }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Vehicle Number</span>
-          <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.vehicle_number || 'N/A' }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Driver Name</span>
-          <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.driver_name || 'N/A' }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Transporter</span>
-          <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.transporter_name || 'N/A' }}</span>
-        </div>
-        @if (challanPrintTargetJob()?.lr_number) {
-          <div class="flex justify-between gap-3">
-            <span class="text-gray-500">LR Number</span>
-            <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.lr_number }}</span>
-          </div>
-        }
-        @if (challanPrintTargetJob()?.challan_remarks) {
-          <div class="flex justify-between gap-3">
-            <span class="text-gray-500">Remarks</span>
-            <span class="font-semibold text-gray-900 text-right">{{ challanPrintTargetJob()?.challan_remarks }}</span>
-          </div>
+      <div id="challan-print-area">
+        @if (challanPrintTargetJob(); as job) {
+          <app-challan-print [job]="job" />
         }
       </div>
 
