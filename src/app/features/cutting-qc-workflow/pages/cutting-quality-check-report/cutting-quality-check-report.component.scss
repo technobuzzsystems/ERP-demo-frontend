@@ -1,0 +1,27 @@
+@use '../cutting-quality-check/cutting-quality-check.component.scss' as *;
+
+:host {
+  display: block;
+  background: #f8fafc;
+  min-height: 100%;
+}
+
+.qc-report-wrap {
+  padding-top: 1.5rem;
+  padding-bottom: 2rem;
+}
+
+@media print {
+  :host {
+    background: #fff;
+  }
+
+  .print\:hidden {
+    display: none !important;
+  }
+
+  .qc-report-wrap {
+    max-width: none;
+    padding: 0;
+  }
+}

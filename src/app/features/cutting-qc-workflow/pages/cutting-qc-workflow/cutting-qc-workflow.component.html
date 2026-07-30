@@ -77,10 +77,10 @@
               <td class="px-6 py-4 align-middle text-right">
                 <div class="flex items-center justify-end gap-2">
                   @if (activeTab() === 'pending' && canManage()) {
-                    <a [routerLink]="['/production/job-cards', job.id, 'cutting-qc']"
+                    <button type="button" (click)="openInspectionMenu(job)"
                             class="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-all shadow-sm">
                       Start Inspection
-                    </a>
+                    </button>
                   }
                 </div>
               </td>
@@ -102,3 +102,53 @@
     </div>
   }
 </div>
+
+@if (showInspectionMenu()) {
+  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" (click)="closeInspectionMenu()">
+    <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl p-6 space-y-5" (click)="$event.stopPropagation()">
+      <div>
+        <h3 class="text-lg font-bold text-gray-900">Start Inspection</h3>
+        <p class="text-xs text-gray-500 mt-1">
+          Job {{ selectedJob()?.job_number }} — choose one or both reports (both are optional).
+        </p>
+      </div>
+
+      @if (menuLoading()) {
+        <div class="py-6 text-center text-sm text-gray-500">Loading...</div>
+      } @else {
+        <div class="space-y-3">
+          <button type="button" (click)="startQualityCheck()"
+                  class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-gray-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition-all text-left group">
+            <div>
+              <div class="font-bold text-gray-900 group-hover:text-emerald-700">Cutting Quality Report</div>
+              <div class="text-xs text-gray-500 mt-0.5">Verify job qty, material, thickness & actual qty</div>
+            </div>
+            @if (qualityCheckDone()) {
+              <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-emerald-100 text-emerald-700">Done</span>
+            } @else {
+              <span class="shrink-0 text-emerald-600 font-bold text-lg">&rarr;</span>
+            }
+          </button>
+
+          <button type="button" (click)="startCuttingInspection()"
+                  class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-gray-200 hover:border-sky-500 hover:bg-sky-50/50 transition-all text-left group">
+            <div>
+              <div class="font-bold text-gray-900 group-hover:text-sky-700">Cutting Inspection Report</div>
+              <div class="text-xs text-gray-500 mt-0.5">Dimensional & visual inspection form</div>
+            </div>
+            @if (cuttingInspectionDone()) {
+              <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-sky-100 text-sky-700">Done</span>
+            } @else {
+              <span class="shrink-0 text-sky-600 font-bold text-lg">&rarr;</span>
+            }
+          </button>
+        </div>
+      }
+
+      <button type="button" (click)="closeInspectionMenu()"
+              class="w-full py-2.5 rounded-xl border border-gray-200 hover:bg-gray-100 text-sm font-semibold text-gray-700">
+        Cancel
+      </button>
+    </div>
+  </div>
+}

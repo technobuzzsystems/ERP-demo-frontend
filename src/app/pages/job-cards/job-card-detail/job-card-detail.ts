@@ -289,13 +289,33 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
             </div>
           </div>
 
-            <div *ngIf="qcInspections().length > 0" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+            <div *ngIf="hasQcReports()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
               <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">QC Inspections</h3>
               <div class="space-y-2 text-[11px]">
+                <div *ngIf="hasCuttingQualityCheckReport()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
+                  <div class="flex flex-col">
+                    <span class="font-bold text-gray-900">Cutting Quality Report</span>
+                    <span class="text-gray-500">Completed • {{ displayDate(jobCard()?.cutting_qc_quality_check_at) }}</span>
+                  </div>
+                  <a *ngIf="canViewCuttingQualityCheckReport()" [routerLink]="['/production/quality-check-reports', jobCard()?.id]"
+                     class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors">
+                    View
+                  </a>
+                </div>
+                <div *ngIf="hasBendingQualityCheckReport()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
+                  <div class="flex flex-col">
+                    <span class="font-bold text-gray-900">Bending Quality Report</span>
+                    <span class="text-gray-500">Completed • {{ displayDate(jobCard()?.bending_qc_quality_check_at) }}</span>
+                  </div>
+                  <a *ngIf="canViewBendingQualityCheckReport()" [routerLink]="['/production/bending-quality-check-reports', jobCard()?.id]"
+                     class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors">
+                    View
+                  </a>
+                </div>
                 <div *ngFor="let qc of qcInspections()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
                   <div class="flex flex-col">
-                    <span class="font-bold text-gray-900">{{ qc.inspection_type || qc.type }} QC</span>
-                    <span class="text-gray-500">{{ qc.status }} • {{ displayDate(qc.createdAt) }}</span>
+                    <span class="font-bold text-gray-900">{{ qcInspectionLabel(qc) }}</span>
+                    <span class="text-gray-500">{{ qc.status }} • {{ displayDate(qc.inspected_at || qc.createdAt) }}</span>
                   </div>
                   <a *ngIf="qc.status !== 'Draft' && canViewQcReport(qc)" [routerLink]="qc.inspection_type === 'Bending' ? ['/production/bending-qc-reports', qc.id] : ['/production/qc-reports', qc.id]" class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors">
                     View
@@ -642,6 +662,39 @@ export class JobCardDetailComponent implements OnInit {
       return this.auth.hasPermission('production.bending_qc.view') || this.auth.hasPermission('jobcards.view_all');
     }
     return this.auth.hasPermission('production.cutting_qc.view') || this.auth.hasPermission('jobcards.view_all');
+  }
+
+  hasCuttingQualityCheckReport(): boolean {
+    return Boolean(this.jobCard()?.cutting_qc_quality_check_at);
+  }
+
+  hasBendingQualityCheckReport(): boolean {
+    return Boolean(this.jobCard()?.bending_qc_quality_check_at);
+  }
+
+  hasQcReports(): boolean {
+    return this.hasCuttingQualityCheckReport()
+      || this.hasBendingQualityCheckReport()
+      || this.qcInspections().length > 0;
+  }
+
+  canViewCuttingQualityCheckReport(): boolean {
+    return this.auth.hasPermission('production.cutting_qc.view')
+      || this.auth.hasPermission('production.cutting_qc.manage')
+      || this.auth.hasPermission('jobcards.view_all');
+  }
+
+  canViewBendingQualityCheckReport(): boolean {
+    return this.auth.hasPermission('production.bending_qc.view')
+      || this.auth.hasPermission('production.bending_qc.manage')
+      || this.auth.hasPermission('jobcards.view_all');
+  }
+
+  qcInspectionLabel(qc: { inspection_type?: string; type?: string }): string {
+    const type = qc.inspection_type || qc.type;
+    if (type === 'Bending') return 'Bending Inspection Report';
+    if (type === 'Cutting') return 'Cutting Inspection Report';
+    return `${type || 'QC'} Report`;
   }
 
   loadDesigners(): void {

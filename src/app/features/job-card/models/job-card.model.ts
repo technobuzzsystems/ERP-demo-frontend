@@ -62,6 +62,18 @@ export interface JobCardDetail {
   actual_parts_bent?: number | null;
   actual_bends_per_part?: number | null;
   bending_qc_deviation_reason?: string | null;
+  bending_qc_actual_strokes?: number | null;
+  bending_qc_stroke_deviation_reason?: string | null;
+  bending_qc_quality_check_at?: string | null;
+  bending_qc_quality_check_by?: number | null;
+  bendingQualityCheckInspector?: { id: number; full_name?: string; username?: string } | null;
+  cutting_qc_actual_qty?: number | null;
+  cutting_qc_qty_deviation_reason?: string | null;
+  cutting_qc_quality_check_at?: string | null;
+  cutting_qc_quality_check_by?: number | null;
+  cutting_qc_material_name?: string | null;
+  cutting_qc_thickness_mm?: number | null;
+  qualityCheckInspector?: { id: number; full_name?: string; username?: string } | null;
   fabrication_required: boolean;
   fabrication_qty?: number | null;
   powder_coating_required: boolean;

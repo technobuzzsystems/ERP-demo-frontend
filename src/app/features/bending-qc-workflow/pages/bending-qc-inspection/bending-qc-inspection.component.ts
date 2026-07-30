@@ -76,6 +76,7 @@ export class BendingQcInspectionComponent implements OnInit {
   rejectReasons = BENDING_QC_REJECT_REASONS;
 
   showRejectDialog = signal(false);
+  showSkipDialog = signal(false);
 
   ngOnInit() {
     this.route.paramMap.subscribe(params => {
@@ -197,9 +198,14 @@ export class BendingQcInspectionComponent implements OnInit {
       });
   }
 
-  submitAction(action: 'pass' | 'rework' | 'reject') {
+  submitAction(action: 'pass' | 'rework' | 'reject' | 'skip') {
     if (action === 'reject') {
       this.showRejectDialog.set(true);
+      return;
+    }
+
+    if (action === 'skip') {
+      this.showSkipDialog.set(true);
       return;
     }
 
@@ -238,7 +244,12 @@ export class BendingQcInspectionComponent implements OnInit {
     this.saveAndSubmit('reject');
   }
 
-  saveAndSubmit(action: 'pass' | 'rework' | 'reject') {
+  confirmSkip(): void {
+    this.saveAndSubmit('skip');
+    this.showSkipDialog.set(false);
+  }
+
+  saveAndSubmit(action: 'pass' | 'rework' | 'reject' | 'skip') {
     if (!this.inspectionId()) return;
     this.saving.set(true);
 
@@ -259,11 +270,18 @@ export class BendingQcInspectionComponent implements OnInit {
        payload.reject_reason_note = this.rejectReasonNote();
     }
 
+    if (action === 'skip') {
+      payload.remarks = 'Bending inspection report skipped';
+    }
+
     this.api.post(`qc-inspections/${this.inspectionId()}/submit`, payload)
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: () => {
-          this.notification.success(`QC Inspection ${action === 'pass' ? 'Passed' : (action === 'rework' ? 'Sent to Rework' : 'Rejected')} successfully`);
+          const message = action === 'skip'
+            ? 'Bending inspection skipped. Job moved to next stage.'
+            : `QC Inspection ${action === 'pass' ? 'Passed' : (action === 'rework' ? 'Sent to Rework' : 'Rejected')} successfully`;
+          this.notification.success(message);
           this.router.navigate(['/production/bending-qc']);
         },
         error: (err: any) => {

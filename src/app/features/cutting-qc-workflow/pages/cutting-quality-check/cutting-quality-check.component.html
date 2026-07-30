@@ -1,0 +1,178 @@
+<div class="qc-page print:hidden">
+  <header class="qc-page-header">
+    <button type="button" (click)="backToList()" class="qc-back-btn" aria-label="Back">
+      <lucide-angular [img]="ArrowLeftIcon" size="20"></lucide-angular>
+    </button>
+    <div>
+      <p class="qc-eyebrow">Production QC</p>
+      <h1 class="qc-page-title">Cutting Quality Report</h1>
+      <p class="qc-page-subtitle">Job Card #{{ jobCard()?.job_number || '...' }}</p>
+    </div>
+  </header>
+</div>
+
+@if (loading()) {
+  <div class="flex items-center justify-center py-20 print:hidden">
+    <div class="animate-spin rounded-full h-9 w-9 border-2 border-emerald-600 border-t-transparent"></div>
+  </div>
+} @else {
+  <div class="qc-report-wrap">
+    <article id="quality-check-report" class="qc-report">
+      <!-- Report header -->
+      <header class="qc-report-header">
+        <div class="qc-report-brand">
+          <span class="qc-report-brand-name">HINDUSTAN LASER</span>
+          <span class="qc-report-brand-sub">Production Quality Control</span>
+        </div>
+        <div class="qc-report-title-block">
+          <h2 class="qc-report-title">Cutting Quality Report</h2>
+          <span class="qc-report-badge">{{ jobCard()?.job_number }}</span>
+        </div>
+      </header>
+
+      <!-- Job identification -->
+      <section class="qc-section">
+        <div class="qc-section-head">
+          <lucide-angular [img]="ClipboardCheckIcon" size="16"></lucide-angular>
+          <span>Job Identification</span>
+        </div>
+        <div class="qc-info-grid qc-info-grid--3">
+          <div class="qc-info-cell">
+            <span class="qc-label">Job Card No.</span>
+            <span class="qc-value">{{ jobCard()?.job_number }}</span>
+          </div>
+          <div class="qc-info-cell">
+            <span class="qc-label">Customer</span>
+            <span class="qc-value">{{ jobCard()?.customer?.company_name || jobCard()?.customer?.name || 'N/A' }}</span>
+          </div>
+          <div class="qc-info-cell">
+            <span class="qc-label">Gas Type</span>
+            <span class="qc-value">{{ jobCard()?.gas_type || 'N/A' }}</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Material specification (editable) -->
+      <section class="qc-section">
+        <div class="qc-section-head">
+          <lucide-angular [img]="LayersIcon" size="16"></lucide-angular>
+          <span>Material Specification</span>
+          @if (!completed()) {
+            <span class="qc-section-hint">Report only — does not change job card</span>
+          }
+        </div>
+        <div class="qc-form-grid">
+          <div class="qc-field">
+            <label class="qc-field-label">
+              Material
+              @if (!completed()) { <span class="qc-required">*</span> }
+            </label>
+            @if (completed()) {
+              <div class="qc-field-readout">{{ materialName() }}</div>
+            } @else {
+              <input type="text" [ngModel]="materialName()" (ngModelChange)="materialName.set($event)"
+                     class="qc-input" placeholder="e.g. MS, SS304, Aluminium">
+            }
+          </div>
+          <div class="qc-field">
+            <label class="qc-field-label">
+              Thickness (mm)
+              @if (!completed()) { <span class="qc-required">*</span> }
+            </label>
+            @if (completed()) {
+              <div class="qc-field-readout">{{ thicknessMm() }} mm</div>
+            } @else {
+              <div class="qc-input-group">
+                <input type="number" step="0.01" min="0.01" [ngModel]="thicknessMm()"
+                       (ngModelChange)="thicknessMm.set($event === '' || $event === null ? null : +$event)"
+                       class="qc-input" placeholder="1.50">
+                <span class="qc-input-suffix">mm</span>
+              </div>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- Quantity verification -->
+      <section class="qc-section">
+        <div class="qc-section-head">
+          <lucide-angular [img]="PackageIcon" size="16"></lucide-angular>
+          <span>Quantity Verification</span>
+        </div>
+
+        <div class="qc-qty-panel" [class.qc-qty-panel--mismatch]="qtyMismatch() && !completed()">
+          <div class="qc-qty-box">
+            <span class="qc-qty-label">Job Quantity</span>
+            <span class="qc-qty-number">{{ jobQty() }}</span>
+            <span class="qc-qty-note">From job card</span>
+          </div>
+          <div class="qc-qty-arrow" aria-hidden="true">→</div>
+          <div class="qc-qty-box qc-qty-box--actual">
+            <span class="qc-qty-label">
+              Actual Quantity
+              @if (!completed()) { <span class="qc-required">*</span> }
+            </span>
+            @if (completed()) {
+              <span class="qc-qty-number qc-qty-number--actual">{{ actualQty() }}</span>
+            } @else {
+              <input type="number" min="0" [ngModel]="actualQty()"
+                     (ngModelChange)="actualQty.set($event === '' || $event === null ? null : +$event)"
+                     class="qc-qty-input" placeholder="0">
+            }
+            <span class="qc-qty-note">As inspected</span>
+          </div>
+        </div>
+
+        @if (qtyMismatch() || (completed() && jobCard()?.cutting_qc_qty_deviation_reason)) {
+          <div class="qc-deviation-box">
+            <label class="qc-field-label">
+              Reason for quantity difference
+              @if (qtyMismatch() && !completed()) { <span class="qc-required">*</span> }
+            </label>
+            @if (completed()) {
+              <p class="qc-deviation-text">{{ deviationReason() || '—' }}</p>
+            } @else {
+              <textarea [ngModel]="deviationReason()" (ngModelChange)="deviationReason.set($event)" rows="3"
+                        class="qc-textarea"
+                        placeholder="Explain why actual quantity differs from job quantity (shortage, extra pieces, rework, etc.)"></textarea>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- Footer / signature -->
+      <footer class="qc-report-footer">
+        <div class="qc-sign-block">
+          <span class="qc-label">Inspected By</span>
+          <span class="qc-sign-line">{{ inspectedByName() }}</span>
+        </div>
+        <div class="qc-sign-block">
+          <span class="qc-label">Date</span>
+          <span class="qc-sign-line">{{ reportDate() | date:'dd MMM yyyy, h:mm a' }}</span>
+        </div>
+        <div class="qc-status-pill" [class.qc-status-pill--done]="completed()">
+          {{ completed() ? 'Completed' : 'Draft' }}
+        </div>
+      </footer>
+    </article>
+  </div>
+}
+
+<!-- Action bar -->
+<div class="qc-action-bar print:hidden">
+  <div class="qc-action-inner">
+    <button type="button" (click)="backToList()" class="qc-btn qc-btn--ghost">Back to List</button>
+    <div class="qc-action-group">
+      @if (completed()) {
+        <button type="button" (click)="printReport()" class="qc-btn qc-btn--ghost">Print Report</button>
+        <button type="button" (click)="openCuttingInspection()" class="qc-btn qc-btn--secondary">
+          Cutting Inspection Report
+        </button>
+      } @else {
+        <button type="button" (click)="submitQualityCheck()" [disabled]="saving()" class="qc-btn qc-btn--primary">
+          {{ saving() ? 'Saving...' : 'Complete Quality Check' }}
+        </button>
+      }
+    </div>
+  </div>
+</div>
