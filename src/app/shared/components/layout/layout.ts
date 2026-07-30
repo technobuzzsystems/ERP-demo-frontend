@@ -130,8 +130,8 @@ export class SidebarIconComponent {
         
         <!-- Sidebar Logo -->
         <div class="h-[72px] px-6 flex items-center gap-3 border-b border-sidebar-hover">
-          <div class="w-9 h-9 rounded-lg bg-primary-600 text-white flex items-center justify-center font-black text-lg shadow-sm shrink-0">
-            HL
+          <div class="w-9 h-9 bg-white rounded-lg flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
+            <img src="/assets/images/logo.png" alt="Hindustan Laser Logo" class="w-full h-full object-contain p-0.5">
           </div>
           <div class="flex flex-col justify-center mt-0.5">
             <h1 class="font-bold tracking-tight text-[15px] text-white leading-none mb-1">Hindustan ERP</h1>

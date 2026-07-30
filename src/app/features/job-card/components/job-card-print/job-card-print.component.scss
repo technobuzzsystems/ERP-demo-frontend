@@ -3,6 +3,11 @@
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  
   .print-container {
     box-shadow: none !important;
     border: none !important;
@@ -10,5 +15,8 @@
     max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
+    transform: scale(0.96);
+    transform-origin: top left;
+    page-break-inside: avoid;
   }
 }
