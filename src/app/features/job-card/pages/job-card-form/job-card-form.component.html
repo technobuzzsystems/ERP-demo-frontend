@@ -96,13 +96,18 @@
           <form class="step-form space-y-4 pt-4" [formGroup]="form">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="field-label">Designer / Programmer</label>
-                <select formControlName="programmer_name" class="erp-input">
-                  <option value="">Select designer...</option>
-                  <option *ngFor="let d of designers()" [value]="d.full_name || d.username">
-                    {{ d.full_name || d.username }}
-                  </option>
-                </select>
+                <label class="field-label">Designer / Programmer *</label>
+                @if (isAdminCreator()) {
+                  <select formControlName="programmer_user_id" class="erp-input">
+                    <option value="">Select designer...</option>
+                    <option *ngFor="let d of designers()" [ngValue]="d.id">
+                      {{ d.full_name || d.username }}
+                    </option>
+                  </select>
+                  <p *ngIf="isInvalid('programmer_user_id')" class="field-error">Designer is required.</p>
+                } @else {
+                  <input type="text" formControlName="programmer_name" class="erp-input" readonly />
+                }
               </div>
               <div class="flex flex-col gap-3 pt-6">
                 <div class="flex items-center gap-6">
@@ -239,7 +244,9 @@
         <!-- Section 5 -->
         <mat-step label="Machine Assignment">
           <form class="step-form space-y-4 pt-4" [formGroup]="form">
-            <p class="text-xs text-gray-500">Machine and operator assignment can also be done later by Production Manager.</p>
+            <p class="text-xs text-gray-500">
+              Select machine and operators. The cutting operator will only see this job after the designer uploads NC/NCEX and releases it.
+            </p>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="field-label">Machine</label>

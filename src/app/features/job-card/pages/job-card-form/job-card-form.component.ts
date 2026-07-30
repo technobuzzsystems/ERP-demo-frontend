@@ -26,6 +26,7 @@ import {
   JobCardAttachment,
   JobCardAttachmentType,
   JobCardDetail,
+  JobCardFormPayload,
   createEmptyJobCardPayload,
   formPayloadToApi,
   jobCardToFormPayload,
@@ -40,6 +41,7 @@ type FormControlName =
   | 'customer_address'
   | 'job_date'
   | 'programmer_name'
+  | 'programmer_user_id'
   | 'auto_card_drawing'
   | 'with_material'
   | 'material_name'
@@ -69,6 +71,7 @@ const REQUIRED_FIELD_LABELS: Record<FormControlName, string> = {
   customer_mobile: 'Customer Mobile',
   customer_address: 'Customer Address',
   programmer_name: 'Programmer Name',
+  programmer_user_id: 'Designer',
   auto_card_drawing: 'AutoCAD Drawing',
   with_material: 'Material Provided',
   gas_type: 'Gas Type',
@@ -93,6 +96,7 @@ const FIELD_STEP_INDEX: Partial<Record<FormControlName, number>> = {
   customer_mobile: 0,
   customer_address: 0,
   programmer_name: 1,
+  programmer_user_id: 1,
   auto_card_drawing: 1,
   with_material: 1,
   material_name: 1,
@@ -188,6 +192,7 @@ export class JobCardFormComponent implements OnInit {
       validators: [Validators.required],
     }),
     programmer_name: new FormControl('', { nonNullable: true }),
+    programmer_user_id: new FormControl<number | ''>('', { validators: [Validators.required] }),
     auto_card_drawing: new FormControl(false, { nonNullable: true }),
     with_material: new FormControl(false, { nonNullable: true }),
     material_name: new FormControl('MS', { nonNullable: true, validators: [Validators.required] }),
@@ -218,6 +223,13 @@ export class JobCardFormComponent implements OnInit {
       this.loadJobCard(Number(idParam));
     } else {
       this.loading.set(false);
+      const currentUser = this.auth.currentUser();
+      if (!this.isAdminCreator() && currentUser?.id) {
+        this.form.patchValue({
+          programmer_user_id: currentUser.id,
+          programmer_name: currentUser.full_name || currentUser.username || '',
+        });
+      }
     }
 
     this.form.controls.bending_required.valueChanges
@@ -283,6 +295,10 @@ export class JobCardFormComponent implements OnInit {
 
   canCreateOrEdit(): boolean {
     return this.auth.hasPermission('jobcards.create') || this.auth.hasPermission('jobcards.edit');
+  }
+
+  isAdminCreator(): boolean {
+    return this.auth.hasPermission('jobcards.view_all');
   }
 
   canPrint(): boolean {
@@ -385,11 +401,22 @@ export class JobCardFormComponent implements OnInit {
 
   buildPayload() {
     const customerId = this.form.controls.customer_id.value;
-    return formPayloadToApi({
+    const values = this.form.getRawValue();
+    const raw: JobCardFormPayload = {
       ...createEmptyJobCardPayload(),
-      ...this.form.getRawValue(),
+      ...values,
       customer_id: customerId === null ? '' : customerId,
-    });
+      programmer_user_id: values.programmer_user_id ?? '',
+    };
+
+    const selectedDesigner = this.designers().find(
+      (d) => d.id === Number(this.form.controls.programmer_user_id.value),
+    );
+    if (selectedDesigner) {
+      raw.programmer_name = selectedDesigner.full_name || selectedDesigner.username || raw.programmer_name;
+    }
+
+    return formPayloadToApi(raw);
   }
 
   submitJobCard(): void {

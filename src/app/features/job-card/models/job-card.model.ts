@@ -76,6 +76,9 @@ export interface JobCardDetail {
   bill_date?: string;
   date_of_dispatch?: string;
   status: string;
+  programmer_user_id?: number | null;
+  ready_for_cutting?: boolean;
+  designer_released_at?: string | null;
   processes?: JobCardProcess[];
   attachments?: JobCardAttachment[];
 }
@@ -88,6 +91,7 @@ export interface JobCardFormPayload {
   drawing_id?: number | null;
   job_date: string;
   programmer_name: string;
+  programmer_user_id: number | '';
   auto_card_drawing: boolean;
   with_material: boolean;
   material_name: string;
@@ -110,6 +114,16 @@ export interface JobCardFormPayload {
 
 export const GAS_TYPES: GasType[] = ['Oxygen', 'Nitrogen', 'Air'];
 
+export const CUTTING_RELEASE_ATTACHMENT_TYPES: JobCardAttachmentType[] = ['NC', 'NCEX'];
+
+export function hasCuttingProgramFiles(
+  attachments: Array<{ attachment_type?: string }> = [],
+): boolean {
+  return attachments.some((attachment) =>
+    CUTTING_RELEASE_ATTACHMENT_TYPES.includes(attachment.attachment_type as JobCardAttachmentType),
+  );
+}
+
 export const ATTACHMENT_TYPE_OPTIONS: { value: JobCardAttachmentType; label: string; accept: string }[] = [
   { value: 'DXF', label: 'DXF File', accept: '.dxf' },
   { value: 'DWG', label: 'DWG File', accept: '.dwg' },
@@ -128,6 +142,7 @@ export function createEmptyJobCardPayload(): JobCardFormPayload {
     drawing_id: null,
     job_date: new Date().toISOString().slice(0, 10),
     programmer_name: '',
+    programmer_user_id: '',
     auto_card_drawing: false,
     with_material: false,
     material_name: 'MS',
@@ -162,6 +177,7 @@ export function jobCardToFormPayload(job: JobCardDetail): JobCardFormPayload {
     drawing_id: job.drawing_id ?? null,
     job_date: job.job_date || new Date().toISOString().slice(0, 10),
     programmer_name: job.programmer_name || '',
+    programmer_user_id: job.programmer_user_id ?? '',
     auto_card_drawing: job.auto_card_drawing,
     with_material: job.with_material,
     material_name: job.material_name,
@@ -196,6 +212,7 @@ export function formPayloadToApi(payload: JobCardFormPayload) {
     drawing_id: payload.drawing_id,
     job_date: payload.job_date,
     programmer_name: payload.programmer_name,
+    programmer_user_id: payload.programmer_user_id === '' ? null : Number(payload.programmer_user_id),
     auto_card_drawing: payload.auto_card_drawing,
     with_material: payload.with_material,
     material_name: payload.material_name,

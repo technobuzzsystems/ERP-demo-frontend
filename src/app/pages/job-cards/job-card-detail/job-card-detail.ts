@@ -8,7 +8,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { JobCardPrintComponent } from '../../../features/job-card/components/job-card-print/job-card-print.component';
 import { InvoicePrintComponent } from '../../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
 import { ChallanPrintComponent } from '../../../features/dispatch-workflow/components/challan-print/challan-print.component';
-import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType } from '../../../features/job-card/models/job-card.model';
+import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles } from '../../../features/job-card/models/job-card.model';
 import { JobCardService } from '../../../features/job-card/services/job-card.service';
 import { environment } from '../../../../environments/environment';
 import { hasOperationalPermissions } from '../../../core/constants/role.constants';
@@ -169,6 +169,9 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
 
           <div *ngIf="canAssignOperators()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Assign Operators</h3>
+            @if (isAdminUser()) {
+              <p class="text-[10px] text-gray-500">Pre-select operators here. Designer must still upload NC/NCEX and release before the cutting operator sees this job.</p>
+            }
             <div class="space-y-2 text-[11px]">
               <div>
                 <label class="block text-gray-500 mb-1">Cutting Operator</label>
@@ -190,12 +193,37 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
             </div>
           </div>
 
+          <div *ngIf="isAssignedDesigner() || jobCard()?.ready_for_cutting" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Release to Cutting</h3>
+            @if (jobCard()?.ready_for_cutting) {
+              <p class="text-[11px] text-emerald-600 font-medium">Released to cutting. Cutting operator can now see this job.</p>
+            } @else if (isAssignedDesigner()) {
+              <ul class="text-[11px] space-y-1.5">
+                <li [class.text-emerald-600]="jobCard()?.machine_operator_id" [class.text-amber-600]="!jobCard()?.machine_operator_id">
+                  {{ jobCard()?.machine_operator_id ? '✓' : '○' }} Cutting operator assigned
+                </li>
+                @if (jobCard()?.bending_required) {
+                  <li [class.text-emerald-600]="jobCard()?.bending_operator_id" [class.text-amber-600]="!jobCard()?.bending_operator_id">
+                    {{ jobCard()?.bending_operator_id ? '✓' : '○' }} Bending operator assigned
+                  </li>
+                }
+                <li [class.text-emerald-600]="hasCuttingProgramFiles(jobCard()?.attachments)" [class.text-amber-600]="!hasCuttingProgramFiles(jobCard()?.attachments)">
+                  {{ hasCuttingProgramFiles(jobCard()?.attachments) ? '✓' : '○' }} NC or NCEX file uploaded (required)
+                </li>
+              </ul>
+              <button type="button" (click)="releaseToCutting()" [disabled]="releasingToCutting || !canReleaseToCutting()"
+                      class="w-full py-2 bg-teal-600 hover:bg-teal-500 disabled:opacity-50 font-semibold text-white rounded-lg transition-colors">
+                Release to Cutting
+              </button>
+            }
+          </div>
+
           <div class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Uploaded Files</h3>
 
             @if (canUploadFiles()) {
               <div class="space-y-2 pb-2 border-b border-gray-100">
-                <p class="text-[10px] text-gray-500">Upload DXF, DWG, NC, NCEX, Nesting Report, or Customer Drawing files.</p>
+                <p class="text-[10px] text-gray-500">Upload files for this job. <span class="font-semibold text-amber-700">NC or NCEX is required</span> before releasing to the cutting operator.</p>
                 <div class="grid grid-cols-1 gap-2">
                   <select [(ngModel)]="pendingUploadType"
                           class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 text-[11px] focus:border-emerald-500">
@@ -228,19 +256,28 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
               </div>
             </div>
 
-            <div *ngFor="let file of card.attachments" class="flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px]">
-              <div class="flex items-center justify-between">
-                <div class="min-w-0">
-                  <span class="text-emerald-500 font-semibold">{{ attachmentTypeLabel(file) }}</span>
-                  <span class="text-gray-400 mx-1">·</span>
-                  <a [href]="fileUrl(file.file_path)" target="_blank" class="text-gray-900 truncate hover:text-emerald-600 hover:underline transition-colors cursor-pointer">{{ file.filename }}</a>
-                  <span *ngIf="file.file_size" class="text-gray-400 ml-1">({{ formatFileSize(file.file_size) }})</span>
+            <div *ngFor="let file of card.attachments" class="rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px]">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-emerald-600 font-semibold">{{ attachmentTypeLabel(file) }}</span>
+                    @if (isCuttingProgramFile(file)) {
+                      <span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 text-[9px] font-bold uppercase tracking-wide">For Cutting</span>
+                    }
+                  </div>
+                  <a [href]="fileUrl(file.file_path)" target="_blank"
+                     class="block mt-1 text-gray-900 hover:text-emerald-600 break-all leading-snug">
+                    {{ file.filename }}
+                  </a>
+                  @if (file.file_size) {
+                    <span class="text-gray-400 text-[10px]">({{ formatFileSize(file.file_size) }})</span>
+                  }
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                  <a [href]="fileUrl(file.file_path)" target="_blank" class="text-emerald-500 hover:text-emerald-600 font-semibold">Open</a>
+                  <a [href]="fileUrl(file.file_path)" target="_blank" class="text-emerald-600 hover:text-emerald-700 font-semibold whitespace-nowrap">Open</a>
                   @if (canUploadFiles()) {
                     <button type="button" (click)="removeAttachment(file)"
-                            class="text-red-500 hover:text-red-600 font-semibold">
+                            class="text-red-500 hover:text-red-600 font-semibold whitespace-nowrap">
                       Remove
                     </button>
                   }
@@ -389,8 +426,9 @@ export class JobCardDetailComponent implements OnInit {
   private readonly jobCardService = inject(JobCardService);
 
   readonly attachmentOptions = ATTACHMENT_TYPE_OPTIONS;
-  pendingUploadType: JobCardAttachmentType = 'DXF';
+  pendingUploadType: JobCardAttachmentType = 'NC';
   uploadingAttachment = false;
+  releasingToCutting = false;
 
   jobCard = signal<any | null>(null);
   machineOperators = signal<any[]>([]);
@@ -469,11 +507,27 @@ export class JobCardDetailComponent implements OnInit {
     return 'Pending';
   }
 
-  /** Assigned designer assigns cutting/bending operators; admin assigns designer only. */
+  /** Admin or assigned designer can assign cutting/bending operators. */
   canAssignOperators(): boolean {
-    if (!this.auth.hasPermission('jobcards.assign') || this.auth.hasPermission('jobcards.view_all')) {
+    if (!this.auth.hasPermission('jobcards.assign')) {
       return false;
     }
+    const job = this.jobCard();
+    if (!job || job.is_locked || job.status !== 'Pending') {
+      return false;
+    }
+    if (this.auth.hasPermission('jobcards.view_all')) {
+      return true;
+    }
+    const userId = this.auth.currentUser()?.id;
+    return !!userId && job.programmer_user_id === userId;
+  }
+
+  isAdminUser(): boolean {
+    return this.auth.hasPermission('jobcards.view_all');
+  }
+
+  isAssignedDesigner(): boolean {
     const job = this.jobCard();
     const userId = this.auth.currentUser()?.id;
     return !!job && !!userId && job.programmer_user_id === userId;
@@ -497,7 +551,45 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   canUploadFiles(): boolean {
-    return this.canEditJobCard();
+    const job = this.jobCard();
+    if (!job) return false;
+    const userId = this.auth.currentUser()?.id;
+    const isAssignedDesigner = !!userId && job.programmer_user_id === userId;
+    const canEdit = this.auth.hasPermission('jobcards.create') || this.auth.hasPermission('jobcards.edit');
+    return canEdit && isAssignedDesigner && !job.is_locked && job.status === 'Pending';
+  }
+
+  canReleaseToCutting(): boolean {
+    const job = this.jobCard();
+    if (!job || job.ready_for_cutting || job.status !== 'Pending') return false;
+    if (!this.isAssignedDesigner()) return false;
+    if (!job.machine_operator_id) return false;
+    if (job.bending_required && !job.bending_operator_id) return false;
+    return hasCuttingProgramFiles(job.attachments);
+  }
+
+  isCuttingProgramFile(file: JobCardAttachment): boolean {
+    return hasCuttingProgramFiles([file]);
+  }
+
+  hasCuttingProgramFiles = hasCuttingProgramFiles;
+
+  releaseToCutting(): void {
+    const job = this.jobCard();
+    if (!job?.id || this.releasingToCutting) return;
+
+    this.releasingToCutting = true;
+    this.api.put<any>(`job-cards/${job.id}/workflow`, { action: 'release_to_cutting' }).subscribe({
+      next: (updated) => {
+        this.jobCard.set(updated);
+        this.releasingToCutting = false;
+        this.notification.success('Job released to cutting operator.');
+      },
+      error: (err) => {
+        this.releasingToCutting = false;
+        this.notification.error(err?.error?.error || 'Failed to release job to cutting.');
+      },
+    });
   }
 
   onAttachmentSelected(event: Event): void {
@@ -530,11 +622,7 @@ export class JobCardDetailComponent implements OnInit {
 
     this.jobCardService.deleteAttachment(job.id, attachment.id).subscribe({
       next: () => {
-        this.jobCard.update((current) =>
-          current
-            ? { ...current, attachments: (current.attachments || []).filter((a: JobCardAttachment) => a.id !== attachment.id) }
-            : current,
-        );
+        this.loadJobCard();
         this.notification.success('Attachment removed.');
       },
       error: () => this.notification.error('Failed to remove attachment.'),
