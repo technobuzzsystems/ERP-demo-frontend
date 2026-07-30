@@ -37,8 +37,11 @@ export interface JobCardDetail {
     company_name: string;
     mobile: string;
     email?: string;
+    address?: string;
   };
   customer_email?: string;
+  customer_mobile?: string;
+  customer_address?: string;
   drawing_id?: number | null;
   drawing?: { id: number; filename: string; drawing_code?: string } | null;
   programmer_name?: string;
@@ -59,6 +62,10 @@ export interface JobCardDetail {
   actual_parts_bent?: number | null;
   actual_bends_per_part?: number | null;
   bending_qc_deviation_reason?: string | null;
+  fabrication_required: boolean;
+  fabrication_qty?: number | null;
+  powder_coating_required: boolean;
+  powder_coating_qty?: number | null;
   customer_challan_no?: string;
   customer_po_no?: string;
   our_bill_challan?: string;
@@ -76,6 +83,8 @@ export interface JobCardDetail {
 export interface JobCardFormPayload {
   customer_id: number | '';
   customer_email?: string;
+  customer_mobile?: string;
+  customer_address?: string;
   drawing_id?: number | null;
   job_date: string;
   programmer_name: string;
@@ -88,8 +97,10 @@ export interface JobCardFormPayload {
   bending_drawing_attached: boolean;
   job_qty_req: number | null;
   bending_stroke_req: number | null;
-  welding_qty_req: number | null;
-  buffing_qty_req: number | null;
+  fabrication_required: boolean;
+  fabrication_qty: number | null;
+  powder_coating_required: boolean;
+  powder_coating_qty: number | null;
   machine_no: number | null;
   machine_operator_id: number | null;
   bending_operator_id: number | null;
@@ -112,6 +123,8 @@ export function createEmptyJobCardPayload(): JobCardFormPayload {
   return {
     customer_id: '',
     customer_email: '',
+    customer_mobile: '',
+    customer_address: '',
     drawing_id: null,
     job_date: new Date().toISOString().slice(0, 10),
     programmer_name: '',
@@ -124,8 +137,10 @@ export function createEmptyJobCardPayload(): JobCardFormPayload {
     bending_drawing_attached: false,
     job_qty_req: null,
     bending_stroke_req: 0,
-    welding_qty_req: 0,
-    buffing_qty_req: 0,
+    fabrication_required: false,
+    fabrication_qty: null,
+    powder_coating_required: false,
+    powder_coating_qty: null,
     machine_no: null,
     machine_operator_id: null,
     bending_operator_id: null,
@@ -142,6 +157,8 @@ export function jobCardToFormPayload(job: JobCardDetail): JobCardFormPayload {
   return {
     customer_id: job.customer_id,
     customer_email: job.customer_email || job.customer?.email || '',
+    customer_mobile: job.customer_mobile || job.customer?.mobile || '',
+    customer_address: job.customer_address || job.customer?.address || '',
     drawing_id: job.drawing_id ?? null,
     job_date: job.job_date || new Date().toISOString().slice(0, 10),
     programmer_name: job.programmer_name || '',
@@ -157,8 +174,10 @@ export function jobCardToFormPayload(job: JobCardDetail): JobCardFormPayload {
       return qty > 0 ? qty : null;
     })(),
     bending_stroke_req: getQty('Bending Stroke'),
-    welding_qty_req: getQty('Welding Qty'),
-    buffing_qty_req: getQty('Buffing Qty'),
+    fabrication_required: job.fabrication_required ?? false,
+    fabrication_qty: job.fabrication_qty ?? null,
+    powder_coating_required: job.powder_coating_required ?? false,
+    powder_coating_qty: job.powder_coating_qty ?? null,
     machine_no: job.machine_no ?? null,
     machine_operator_id: job.machine_operator_id ?? null,
     bending_operator_id: job.bending_operator_id ?? null,
@@ -172,6 +191,8 @@ export function formPayloadToApi(payload: JobCardFormPayload) {
   return {
     customer_id: customerId,
     customer_email: payload.customer_email || null,
+    customer_mobile: payload.customer_mobile || null,
+    customer_address: payload.customer_address || null,
     drawing_id: payload.drawing_id,
     job_date: payload.job_date,
     programmer_name: payload.programmer_name,
@@ -184,8 +205,10 @@ export function formPayloadToApi(payload: JobCardFormPayload) {
     bending_drawing_attached: payload.bending_required ? payload.bending_drawing_attached : false,
     job_qty_req: payload.job_qty_req ?? 0,
     bending_stroke_req: payload.bending_required ? (payload.bending_stroke_req ?? 0) : 0,
-    welding_qty_req: payload.welding_qty_req ?? 0,
-    buffing_qty_req: payload.buffing_qty_req ?? 0,
+    fabrication_required: payload.fabrication_required,
+    fabrication_qty: payload.fabrication_required ? (payload.fabrication_qty ?? null) : null,
+    powder_coating_required: payload.powder_coating_required,
+    powder_coating_qty: payload.powder_coating_required ? (payload.powder_coating_qty ?? null) : null,
     machine_no: payload.machine_no,
     machine_operator_id: payload.machine_operator_id,
     bending_operator_id: payload.bending_required ? payload.bending_operator_id : null,

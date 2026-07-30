@@ -42,27 +42,16 @@
     </div>
     <div class="p-3 flex gap-2">
       <span class="font-bold">Mo:</span>
-      <span>{{ jobCard.customer?.mobile || 'N/A' }}</span>
+      <span>{{ jobCard.customer_mobile || jobCard.customer?.mobile || 'N/A' }}</span>
     </div>
   </div>
 
-  <div class="grid grid-cols-2 border-x border-b border-black text-xs">
-    <div class="p-3 border-r border-black flex gap-4 items-center">
-      <span class="font-bold">Machine No:</span>
-      <div class="flex gap-2">
-        <span class="px-2 border border-black font-bold min-w-[24px] text-center"
-              [class.bg-black]="jobCard.machine_no === 1"
-              [class.text-white]="jobCard.machine_no === 1">1</span>
-        <span class="px-2 border border-black font-bold min-w-[24px] text-center"
-              [class.bg-black]="jobCard.machine_no === 2"
-              [class.text-white]="jobCard.machine_no === 2">2</span>
-      </div>
-    </div>
-    <div class="p-3 flex gap-2">
-      <span class="font-bold whitespace-nowrap">Machine Operator:</span>
-      <span>{{ jobCard.machine_operator || 'N/A' }}</span>
-    </div>
+  <div class="border-x border-b border-black p-3 text-xs flex gap-2">
+    <span class="font-bold whitespace-nowrap">Address:</span>
+    <span>{{ jobCard.customer_address || jobCard.customer?.address || 'N/A' }}</span>
   </div>
+
+
 
   <div class="grid grid-cols-2 border-x border-b border-black text-xs">
     <div class="border-r border-black">
@@ -88,7 +77,7 @@
         <div class="p-2 font-bold">{{ jobCard.thickness_mm }} mm</div>
       </div>
       <div class="grid grid-cols-2">
-        <div class="p-2 border-r border-black font-bold">Gas</div>
+        <div class="p-2 border-r border-black font-bold">Cutting</div>
         <div class="p-2">{{ jobCard.gas_type }}</div>
       </div>
     </div>
@@ -112,6 +101,20 @@
         <div class="p-2">{{ displayDate(jobCard.date_of_dispatch) || 'N/A' }}</div>
       </div>
     </div>
+  </div>
+
+  <div class="flex border-x border-b border-black text-xs">
+    <div class="p-2 border-r border-black font-bold items-center flex w-1/6">Machine No</div>
+    <div class="p-2 border-r border-black flex gap-2 items-center justify-center w-1/6">
+      <span class="px-2 py-0.5 border border-black font-bold min-w-[24px] text-center"
+            [class.bg-black]="jobCard.machine_no === 1"
+            [class.text-white]="jobCard.machine_no === 1">1</span>
+      <span class="px-2 py-0.5 border border-black font-bold min-w-[24px] text-center"
+            [class.bg-black]="jobCard.machine_no === 2"
+            [class.text-white]="jobCard.machine_no === 2">2</span>
+    </div>
+    <div class="p-2 border-r border-black font-bold items-center flex w-1/6">Machine Operator</div>
+    <div class="p-2 flex-1 items-center flex truncate">{{ jobCard.machine_operator || 'N/A' }}</div>
   </div>
 
   <div class="border-x border-b border-black text-xs">
@@ -139,16 +142,20 @@
           <td class="py-2 px-3 italic">{{ getProcessRemark('Bending Stroke') }}</td>
         </tr>
         <tr class="border-b border-black">
-          <td class="py-2 px-3 border-r border-black font-bold">Welding Qty.</td>
-          <td class="py-2 px-3 border-r border-black text-center font-semibold">{{ getProcessQty('Welding Qty') }}</td>
-          <td class="py-2 px-3 border-r border-black text-center font-bold">{{ getProcessQty('Welding Qty', 'actual_qty') }}</td>
-          <td class="py-2 px-3 italic">{{ getProcessRemark('Welding Qty') }}</td>
+          <td class="py-2 px-3 border-r border-black font-bold">
+            Fabrication <span class="ml-2 font-normal">[{{ jobCard.fabrication_required ? 'Y' : 'N' }}]</span>
+          </td>
+          <td class="py-2 px-3 border-r border-black text-center font-semibold">{{ jobCard.fabrication_qty || 0 }}</td>
+          <td class="py-2 px-3 border-r border-black text-center font-bold"></td>
+          <td class="py-2 px-3 italic">---</td>
         </tr>
         <tr>
-          <td class="py-2 px-3 border-r border-black font-bold">Buffing Qty.</td>
-          <td class="py-2 px-3 border-r border-black text-center font-semibold">{{ getProcessQty('Buffing Qty') }}</td>
-          <td class="py-2 px-3 border-r border-black text-center font-bold">{{ getProcessQty('Buffing Qty', 'actual_qty') }}</td>
-          <td class="py-2 px-3 italic">{{ getProcessRemark('Buffing Qty') }}</td>
+          <td class="py-2 px-3 border-r border-black font-bold">
+            Powder Coating <span class="ml-2 font-normal">[{{ jobCard.powder_coating_required ? 'Y' : 'N' }}]</span>
+          </td>
+          <td class="py-2 px-3 border-r border-black text-center font-semibold">{{ jobCard.powder_coating_qty || 0 }}</td>
+          <td class="py-2 px-3 border-r border-black text-center font-bold"></td>
+          <td class="py-2 px-3 italic">---</td>
         </tr>
       </tbody>
     </table>
