@@ -160,6 +160,7 @@ export class JobCardFormComponent implements OnInit {
   readonly designers = signal<any[]>([]);
   readonly attachments = signal<JobCardAttachment[]>([]);
   readonly pendingUploadType = signal<JobCardAttachmentType>('DXF');
+  readonly pendingAttachments = signal<{ type: JobCardAttachmentType; file: File }[]>([]);
   readonly pendingAutoCADFile = signal<File | null>(null);
   readonly pendingBendingFile = signal<File | null>(null);
   readonly showUploadRequiredPopup = signal<{ type: 'autocad' | 'bending' } | null>(null);
@@ -439,14 +440,20 @@ export class JobCardFormComponent implements OnInit {
         if (this.form.controls.bending_required.value && this.form.controls.bending_drawing_attached.value && bendingFileToUpload) {
           uploads.push(this.jobCardService.uploadAttachment(job.id, 'CUSTOMER_DRAWING', bendingFileToUpload));
         }
+        for (const pending of this.pendingAttachments()) {
+          uploads.push(this.jobCardService.uploadAttachment(job.id, pending.type, pending.file));
+        }
 
         if (uploads.length > 0) {
           forkJoin(uploads).subscribe({
              next: (results) => {
                 const newAttachments = results.map(res => res.attachment);
                 this.attachments.update(items => [...items, ...newAttachments]);
+                this.pendingAttachments.set([]);
+                this.pendingAutoCADFile.set(null);
+                this.pendingBendingFile.set(null);
                 this.saving.set(false);
-                this.notification.success(isUpdate ? `Job Card ${job.job_number} updated with drawings.` : `Job Card ${job.job_number} created with drawings.`);
+                this.notification.success(isUpdate ? `Job Card ${job.job_number} updated with files.` : `Job Card ${job.job_number} created with files.`);
                 this.router.navigate(['/job-cards']);
              },
              error: (err) => {
@@ -545,7 +552,8 @@ export class JobCardFormComponent implements OnInit {
 
     const jobId = this.jobCardId();
     if (!jobId) {
-      this.notification.error('Create the job card first, then upload attachments.');
+      this.pendingAttachments.update((items) => [...items, { type: this.pendingUploadType(), file }]);
+      this.notification.success(`${file.name} queued for upload.`);
       input.value = '';
       return;
     }
@@ -558,6 +566,10 @@ export class JobCardFormComponent implements OnInit {
       },
       error: (err) => this.notification.error(err?.error?.error || 'Upload failed.'),
     });
+  }
+
+  removePendingAttachment(index: number): void {
+    this.pendingAttachments.update((items) => items.filter((_, i) => i !== index));
   }
 
   removeAttachment(attachment: JobCardAttachment): void {

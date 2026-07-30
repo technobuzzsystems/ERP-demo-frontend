@@ -8,7 +8,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { JobCardPrintComponent } from '../../../features/job-card/components/job-card-print/job-card-print.component';
 import { InvoicePrintComponent } from '../../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
 import { ChallanPrintComponent } from '../../../features/dispatch-workflow/components/challan-print/challan-print.component';
-import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment } from '../../../features/job-card/models/job-card.model';
+import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType } from '../../../features/job-card/models/job-card.model';
+import { JobCardService } from '../../../features/job-card/services/job-card.service';
 import { environment } from '../../../../environments/environment';
 import { hasOperationalPermissions } from '../../../core/constants/role.constants';
 
@@ -191,6 +192,23 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
 
           <div class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Uploaded Files</h3>
+
+            @if (canUploadFiles()) {
+              <div class="space-y-2 pb-2 border-b border-gray-100">
+                <p class="text-[10px] text-gray-500">Upload DXF, DWG, NC, NCEX, Nesting Report, or Customer Drawing files.</p>
+                <div class="grid grid-cols-1 gap-2">
+                  <select [(ngModel)]="pendingUploadType"
+                          class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 text-[11px] focus:border-emerald-500">
+                    <option *ngFor="let opt of attachmentOptions" [ngValue]="opt.value">{{ opt.label }}</option>
+                  </select>
+                  <label class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-white text-[11px] text-center cursor-pointer transition-colors">
+                    Upload File
+                    <input type="file" class="hidden" [accept]="getAcceptForType(pendingUploadType)" (change)="onAttachmentSelected($event)" />
+                  </label>
+                </div>
+              </div>
+            }
+
             <div *ngIf="!hasUploadedFiles(card)" class="text-[11px] text-gray-500">
               No files uploaded for this job card yet.
             </div>
@@ -218,7 +236,15 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
                   <a [href]="fileUrl(file.file_path)" target="_blank" class="text-gray-900 truncate hover:text-emerald-600 hover:underline transition-colors cursor-pointer">{{ file.filename }}</a>
                   <span *ngIf="file.file_size" class="text-gray-400 ml-1">({{ formatFileSize(file.file_size) }})</span>
                 </div>
-                <a [href]="fileUrl(file.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Open</a>
+                <div class="flex items-center gap-2 shrink-0">
+                  <a [href]="fileUrl(file.file_path)" target="_blank" class="text-emerald-500 hover:text-emerald-600 font-semibold">Open</a>
+                  @if (canUploadFiles()) {
+                    <button type="button" (click)="removeAttachment(file)"
+                            class="text-red-500 hover:text-red-600 font-semibold">
+                      Remove
+                    </button>
+                  }
+                </div>
               </div>
               <div *ngIf="isImage(file.filename) && file.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
                 <img [src]="fileUrl(file.file_path)" alt="Attachment preview" class="w-full h-auto max-h-64 object-contain bg-white">
@@ -360,6 +386,11 @@ export class JobCardDetailComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
+  private readonly jobCardService = inject(JobCardService);
+
+  readonly attachmentOptions = ATTACHMENT_TYPE_OPTIONS;
+  pendingUploadType: JobCardAttachmentType = 'DXF';
+  uploadingAttachment = false;
 
   jobCard = signal<any | null>(null);
   machineOperators = signal<any[]>([]);
@@ -463,6 +494,55 @@ export class JobCardDetailComponent implements OnInit {
       return false;
     }
     return !job.is_locked && job.status === 'Pending';
+  }
+
+  canUploadFiles(): boolean {
+    return this.canEditJobCard();
+  }
+
+  onAttachmentSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    const job = this.jobCard();
+    if (!file || !job?.id || this.uploadingAttachment) return;
+
+    this.uploadingAttachment = true;
+    this.jobCardService.uploadAttachment(job.id, this.pendingUploadType, file).subscribe({
+      next: (res) => {
+        this.jobCard.update((current) =>
+          current ? { ...current, attachments: [...(current.attachments || []), res.attachment] } : current,
+        );
+        this.notification.success(`${file.name} uploaded.`);
+        input.value = '';
+        this.uploadingAttachment = false;
+      },
+      error: (err) => {
+        this.notification.error(err?.error?.error || 'Upload failed.');
+        input.value = '';
+        this.uploadingAttachment = false;
+      },
+    });
+  }
+
+  removeAttachment(attachment: JobCardAttachment): void {
+    const job = this.jobCard();
+    if (!job?.id) return;
+
+    this.jobCardService.deleteAttachment(job.id, attachment.id).subscribe({
+      next: () => {
+        this.jobCard.update((current) =>
+          current
+            ? { ...current, attachments: (current.attachments || []).filter((a: JobCardAttachment) => a.id !== attachment.id) }
+            : current,
+        );
+        this.notification.success('Attachment removed.');
+      },
+      error: () => this.notification.error('Failed to remove attachment.'),
+    });
+  }
+
+  getAcceptForType(type: JobCardAttachmentType): string {
+    return this.attachmentOptions.find((o) => o.value === type)?.accept || '*/*';
   }
 
   canViewInvoices(): boolean {

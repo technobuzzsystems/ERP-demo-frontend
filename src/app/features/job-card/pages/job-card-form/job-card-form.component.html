@@ -296,9 +296,14 @@
         </mat-step>
 
         <!-- Section 7 -->
-        <mat-step label="Attachments">
+        <mat-step label="Attachments" *ngIf="canCreateOrEdit()">
           <div class="step-form space-y-4 pt-4">
-            <p class="text-xs text-gray-500">Upload DXF, DWG, NC, NCEX, Nesting Report, and Customer Drawing files after the job card is created.</p>
+            <p class="text-xs text-gray-500">
+              Upload DXF, DWG, NC, NCEX, Nesting Report, and Customer Drawing files.
+              @if (!jobCardId()) {
+                Select files here — they will upload when you create the job card.
+              }
+            </p>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -312,6 +317,21 @@
                   Upload File
                   <input type="file" class="hidden" [accept]="getAcceptForType(pendingUploadType())" (change)="onAttachmentSelected($event)" />
                 </label>
+              </div>
+            </div>
+
+            <div *ngIf="pendingAttachments().length" class="space-y-2">
+              <p class="text-[11px] font-semibold text-amber-600">Queued for upload</p>
+              <div *ngFor="let pending of pendingAttachments(); let i = index"
+                   class="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2 text-sm">
+                <div>
+                  <span class="text-amber-600 font-semibold">{{ pending.type }}</span>
+                  <span class="text-gray-500 mx-2">·</span>
+                  <span>{{ pending.file.name }}</span>
+                </div>
+                <button type="button" class="text-red-400 hover:text-red-300 text-xs" (click)="removePendingAttachment(i)">
+                  Remove
+                </button>
               </div>
             </div>
 
