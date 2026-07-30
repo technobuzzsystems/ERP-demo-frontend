@@ -2,7 +2,7 @@ import { Component, inject, signal, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
-import { PROCUREMENT_PERMISSIONS, canAccessJobCardRegister, isDesignerRole, hasOperationalPermissions } from '../../core/constants/role.constants';
+import { PROCUREMENT_PERMISSIONS, canAccessJobCardRegister, isDesignerRole, hasOperationalPermissions, canViewJobCharges } from '../../core/constants/role.constants';
 import { Router, RouterLink } from '@angular/router';
 import { DesignerDashboardComponent } from './designer-dashboard';
 import { OperatorDashboardComponent } from './operator-dashboard';
@@ -518,10 +518,7 @@ export class DashboardComponent implements OnInit {
   }
 
   canViewCharges(): boolean {
-    return this.isAdmin()
-      || this.auth.hasPermission('production.charges.view')
-      || this.auth.hasPermission('production.charges.manage')
-      || this.auth.hasPermission('production.invoicing.manage');
+    return canViewJobCharges(this.auth);
   }
 
   ngOnInit() {

@@ -11,7 +11,7 @@ import { ChallanPrintComponent } from '../../../features/dispatch-workflow/compo
 import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles } from '../../../features/job-card/models/job-card.model';
 import { JobCardService } from '../../../features/job-card/services/job-card.service';
 import { environment } from '../../../../environments/environment';
-import { hasOperationalPermissions } from '../../../core/constants/role.constants';
+import { hasOperationalPermissions, isAdminRole, isDispatchSupervisorRole, canViewJobCharges } from '../../../core/constants/role.constants';
 
 @Component({
   selector: 'app-job-card-detail',
@@ -69,7 +69,7 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
         </div>
 
         <div class="flex items-center gap-3 shrink-0">
-          <a *ngIf="canEditJobCard()" [routerLink]="['/job-cards', jobCard()?.id, 'edit']"
+          <a *ngIf="!showLimitedDispatchView() && canEditJobCard()" [routerLink]="['/job-cards', jobCard()?.id, 'edit']"
              class="px-5 py-2.5 rounded-xl text-sm font-semibold border border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-gray-900 shadow-sm transition-all no-underline">
             Edit
           </a>
@@ -91,7 +91,7 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
         <!-- Right: Assignments -->
         <div class="space-y-4">
           <!-- Add Charges (when job is in Charges stage) -->
-          <div *ngIf="canManageCharges() && card.status === 'Charges'"
+          <div *ngIf="canViewCharges() && !showLimitedDispatchView() && canManageCharges() && card.status === 'Charges'"
                class="p-4 rounded-xl bg-white border-2 border-amber-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-amber-100 pb-2 flex items-center gap-2">
               <span class="material-symbols-outlined text-amber-600 text-[16px]">payments</span>
@@ -120,7 +120,7 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
             </button>
           </div>
 
-          <div *ngIf="card.charges_amount != null && card.status !== 'Charges'"
+          <div *ngIf="canViewCharges() && !showLimitedDispatchView() && card.charges_amount != null && card.status !== 'Charges'"
                class="p-4 rounded-xl bg-white border border-amber-100 shadow-sm space-y-2 text-[11px]">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Marked Charges</h3>
             <div class="flex justify-between"><span class="text-gray-500">Qty</span><span class="font-semibold">{{ card.charge_qty }}</span></div>
@@ -129,7 +129,7 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
           </div>
 
           <!-- Production Status -->
-          <div *ngIf="!isOperator()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+          <div *ngIf="!showLimitedDispatchView() && !isOperator()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Production Status</h3>
             <div class="space-y-2 text-[11px] font-medium">
               <ng-container *ngFor="let stage of ['Design', 'Cutting', 'Cutting QC', 'Bending', 'Bending QC', 'Dispatch']">
@@ -149,7 +149,7 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
           </div>
 
           <!-- Production Assignment -->
-          <div *ngIf="!isOperator()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+          <div *ngIf="!showLimitedDispatchView() && !isOperator()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Production Assignment</h3>
             <div class="space-y-4">
               <!-- Cutting -->
@@ -190,7 +190,7 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
             </div>
           </div>
 
-          <div *ngIf="canAssignDesigner()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+          <div *ngIf="!showLimitedDispatchView() && canAssignDesigner()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Assign Designer</h3>
             <div class="space-y-2 text-[11px]">
               <div>
@@ -206,7 +206,7 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
             </div>
           </div>
 
-          <div *ngIf="canAssignOperators()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+          <div *ngIf="!showLimitedDispatchView() && canAssignOperators()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Assign Operators</h3>
             @if (isAdminUser()) {
               <p class="text-[10px] text-gray-500">Pre-select operators here. Designer must still upload NC/NCEX and release before the cutting operator sees this job.</p>
@@ -232,11 +232,11 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
             </div>
           </div>
 
-          <div *ngIf="isAssignedDesigner() || jobCard()?.ready_for_cutting" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+          <div *ngIf="!showLimitedDispatchView() && isAssignedDesigner()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Release to Cutting</h3>
             @if (jobCard()?.ready_for_cutting) {
               <p class="text-[11px] text-emerald-600 font-medium">Released to cutting. Cutting operator can now see this job.</p>
-            } @else if (isAssignedDesigner()) {
+            } @else {
               <ul class="text-[11px] space-y-1.5">
                 <li [class.text-emerald-600]="jobCard()?.machine_operator_id" [class.text-amber-600]="!jobCard()?.machine_operator_id">
                   {{ jobCard()?.machine_operator_id ? '✓' : '○' }} Cutting operator assigned
@@ -257,7 +257,7 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
             }
           </div>
 
-          <div class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+          <div *ngIf="!showLimitedDispatchView()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Uploaded Files</h3>
 
             @if (canUploadFiles()) {
@@ -328,7 +328,7 @@ import { hasOperationalPermissions } from '../../../core/constants/role.constant
             </div>
           </div>
 
-            <div *ngIf="hasQcReports()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+            <div *ngIf="!showLimitedDispatchView() && hasQcReports()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
               <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">QC Inspections</h3>
               <div class="space-y-2 text-[11px]">
                 <div *ngIf="hasCuttingQualityCheckReport()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
@@ -523,6 +523,32 @@ export class JobCardDetailComponent implements OnInit {
     return hasOperationalPermissions(this.auth);
   }
 
+  /** Dispatch users see only job card, invoices, and challans — not production controls. */
+  showLimitedDispatchView(): boolean {
+    if (isAdminRole(this.auth.currentUser())) {
+      return false;
+    }
+
+    if (isDispatchSupervisorRole(this.auth.currentUser())) {
+      return true;
+    }
+
+    const hasDispatch = this.auth.hasPermission('production.dispatch.view')
+      || this.auth.hasPermission('production.dispatch.manage');
+    if (!hasDispatch) {
+      return false;
+    }
+
+    const returnTo = this.route.snapshot.queryParamMap.get('returnTo') || '';
+    if (returnTo.includes('/production/dispatch')) {
+      return true;
+    }
+
+    return !this.auth.hasPermission('jobcards.assign')
+      && !this.auth.hasPermission('production.invoicing.manage')
+      && !this.auth.hasPermission('production.charges.manage');
+  }
+
   ngOnInit() {
     const idParam = this.route.snapshot.paramMap.get('id');
     this.loadJobCard();
@@ -607,9 +633,12 @@ export class JobCardDetailComponent implements OnInit {
     return this.auth.hasPermission('production.invoicing.manage');
   }
 
+  canViewCharges(): boolean {
+    return canViewJobCharges(this.auth);
+  }
+
   canManageCharges(): boolean {
-    return this.auth.hasPermission('production.charges.manage')
-      || this.auth.hasPermission('production.invoicing.manage');
+    return this.auth.hasPermission('production.charges.manage');
   }
 
   chargesTotal(): number {

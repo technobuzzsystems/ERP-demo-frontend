@@ -44,6 +44,20 @@ export function isAdminRole(user: RoleIdentity | null | undefined): boolean {
   return normalizeRoleKey(user.role) === 'admin';
 }
 
+export function isDispatchSupervisorRole(user: RoleIdentity | null | undefined): boolean {
+  if (!user) return false;
+  if (user.role_code?.trim().toUpperCase() === 'DISPATCH_SUPERVISOR') return true;
+  return normalizeRoleKey(user.role) === 'dispatch supervisor';
+}
+
+/** Admin, charges permission holders, and invoice creators can see qty/price charges. */
+export function canViewJobCharges(auth: { hasPermission: (code: string) => boolean; currentUser: () => RoleIdentity | null | undefined }): boolean {
+  if (isAdminRole(auth.currentUser())) return true;
+  return auth.hasPermission('production.charges.view')
+    || auth.hasPermission('production.charges.manage')
+    || auth.hasPermission('production.invoicing.manage');
+}
+
 export const DESIGNER_PERMISSIONS = [
   'jobcards.create',
   'inquiries.view'

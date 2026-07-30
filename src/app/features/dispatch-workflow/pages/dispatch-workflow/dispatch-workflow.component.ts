@@ -5,9 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
-import { InvoicePrintComponent } from '../../../invoicing-workflow/components/invoice-print/invoice-print.component';
 import { ChallanPrintComponent } from '../../components/challan-print/challan-print.component';
-import { InvoiceDetail } from '../../../invoicing-workflow/models/invoice.model';
 import { DispatchWorkflowService } from '../../services/dispatch-workflow.service';
 import {
   DISPATCH_TABS,
@@ -24,7 +22,7 @@ import {
 @Component({
   selector: 'app-dispatch-workflow',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, InvoicePrintComponent, ChallanPrintComponent],
+  imports: [CommonModule, FormsModule, RouterLink, ChallanPrintComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .print-only { display: none; }
@@ -75,12 +73,6 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
   transporterName = '';
   lrNumber = '';
   challanRemarks = '';
-
-  showInvoiceDialog = signal(false);
-  invoiceTargetJob = signal<any | null>(null);
-  displayedInvoice = signal<InvoiceDetail | null>(null);
-  invoiceLoading = signal(false);
-  invoiceDialogMode = signal<'view' | 'print'>('view');
 
   showChallanPrintDialog = signal(false);
   challanPrintTargetJob = signal<any | null>(null);
@@ -231,43 +223,6 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
     });
   }
 
-  openInvoiceDialog(job: any, mode: 'view' | 'print'): void {
-    const invoiceId = job?.tax_invoice_id || job?.taxInvoice?.id;
-    if (!invoiceId) {
-      this.notification.error('No invoice found for this job.');
-      return;
-    }
-
-    this.invoiceTargetJob.set(job);
-    this.invoiceDialogMode.set(mode);
-    this.invoiceLoading.set(true);
-    this.showInvoiceDialog.set(true);
-    this.displayedInvoice.set(null);
-
-    this.workflowService.getInvoice(invoiceId).subscribe({
-      next: (invoice) => {
-        this.displayedInvoice.set(invoice);
-        this.invoiceLoading.set(false);
-        if (mode === 'print') {
-          setTimeout(() => this.printInvoice(), 300);
-        }
-      },
-      error: () => {
-        this.invoiceLoading.set(false);
-        this.showInvoiceDialog.set(false);
-        this.invoiceTargetJob.set(null);
-        this.notification.error('Failed to load invoice.');
-      },
-    });
-  }
-
-  closeInvoiceDialog(): void {
-    this.showInvoiceDialog.set(false);
-    this.invoiceTargetJob.set(null);
-    this.displayedInvoice.set(null);
-    this.invoiceLoading.set(false);
-  }
-
   openChallanPrintDialog(job: any): void {
     this.challanPrintTargetJob.set(job);
     this.showChallanPrintDialog.set(true);
@@ -294,10 +249,6 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
         this.notification.error(err?.error?.error || 'Failed to mark job as dispatched.');
       },
     });
-  }
-
-  printInvoice(): void {
-    setTimeout(() => window.print(), 150);
   }
 
   printChallan(): void {
