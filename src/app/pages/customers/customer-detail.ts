@@ -51,6 +51,7 @@ interface LedgerInvoice {
   invoice_type: string;
   total_amount: number;
   status: string;
+  invoice_date?: string;
 }
 
 interface LedgerPayment {
@@ -79,217 +80,488 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
   imports: [CommonModule, FormsModule, CustomerLedgerModalComponent, InvoiceDetailsModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <button type="button" (click)="goBack()"
-                  class="text-xs text-gray-500 hover:text-gray-900 flex items-center gap-1 mb-2">
-            ← Back to Customers
-          </button>
-          <h2 class="text-xl font-bold">{{ customer()?.company_name || 'Customer Details' }}</h2>
-          <p class="text-xs text-gray-500">{{ customer()?.customer_code }} · Contact: {{ customer()?.name }}</p>
-        </div>
-        @if (customer()) {
-          <div class="flex flex-wrap items-center gap-3 self-start">
-            <div class="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs">
-              <span class="text-gray-500">Outstanding:</span>
-              <span class="font-bold text-amber-700 ml-1">₹{{ customer()?.outstanding_amount | number:'1.2-2' }}</span>
+    <div class="space-y-6 max-w-7xl mx-auto pb-10">
+      
+      <!-- Back Navigation & Top Bar -->
+      <div class="space-y-3">
+        <button type="button" (click)="goBack()"
+                class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 transition-colors group cursor-pointer">
+          <svg class="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+          <span>Back to Customers</span>
+        </button>
+
+        <!-- Customer Hero Banner -->
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs">
+          <div class="flex items-start gap-4">
+            <!-- Monogram Initial Avatar -->
+            <div class="w-12 h-12 rounded-xl bg-emerald-600 text-white font-bold text-lg flex items-center justify-center shrink-0 shadow-sm uppercase tracking-tight">
+              {{ (customer()?.company_name || 'C').charAt(0) }}
             </div>
-            <button type="button" (click)="openLedger()"
-                    class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm shadow-emerald-600/20 flex items-center gap-2 transition-colors">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
-              View Ledger
-            </button>
+            
+            <div>
+              <div class="flex items-center flex-wrap gap-2.5">
+                <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+                  {{ customer()?.company_name || 'Customer Details' }}
+                </h1>
+                @if (customer()?.customer_code) {
+                  <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
+                    {{ customer()?.customer_code }}
+                  </span>
+                }
+              </div>
+
+              <div class="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>Contact: <strong class="font-semibold text-slate-800">{{ customer()?.name || '—' }}</strong></span>
+                <span class="text-slate-300 hidden sm:inline">•</span>
+                <span>Phone: <strong class="font-semibold text-slate-800">{{ customer()?.mobile || '—' }}</strong></span>
+                @if (customer()?.email) {
+                  <span class="text-slate-300 hidden sm:inline">•</span>
+                  <span>Email: <strong class="font-semibold text-slate-800">{{ customer()?.email }}</strong></span>
+                }
+              </div>
+            </div>
           </div>
-        }
+
+          <!-- Quick Stats & Ledger Action -->
+          @if (customer()) {
+            <div class="flex flex-wrap items-center gap-3 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+              <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-2 flex flex-col items-start min-w-[130px]">
+                <span class="text-[10px] uppercase font-semibold tracking-wider text-slate-400">Outstanding</span>
+                <span class="text-base font-bold text-slate-900">
+                  ₹{{ (customer()?.outstanding_amount || 0) | number:'1.2-2' }}
+                </span>
+              </div>
+
+              <button type="button" (click)="openLedger()"
+                      class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 flex items-center gap-2 transition-all cursor-pointer">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                </svg>
+                <span>View Ledger</span>
+              </button>
+            </div>
+          }
+        </div>
       </div>
 
+      <!-- Loading / Not Found States -->
       @if (loadingCustomer()) {
-        <div class="py-16 text-center text-gray-500 text-sm">Loading customer...</div>
+        <div class="py-16 text-center text-slate-400 text-sm bg-white border border-slate-200/80 rounded-2xl">
+          <div class="inline-block animate-spin rounded-full h-6 w-6 border-2 border-slate-300 border-t-emerald-600 mb-2"></div>
+          <p>Loading customer profile...</p>
+        </div>
       } @else if (!customer()) {
-        <div class="py-16 text-center text-gray-500 text-sm rounded-2xl bg-white border border-gray-200 shadow-sm">
+        <div class="py-16 text-center text-slate-500 text-sm rounded-2xl bg-white border border-slate-200 shadow-xs">
           Customer not found.
         </div>
       } @else {
-        <div class="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
-          <div class="flex flex-wrap gap-1 p-2 border-b border-gray-200 bg-gray-50/80">
-            @for (tab of tabs; track tab.key) {
-              <button type="button" (click)="setActiveTab(tab.key)"
-                      class="px-4 py-2 rounded-lg text-xs font-semibold transition-colors"
-                      [ngClass]="activeTab() === tab.key
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-gray-600 hover:bg-white hover:text-gray-900'">
-                {{ tab.label }}
-              </button>
-            }
+        <!-- Main Content Area -->
+        <div class="space-y-5">
+          
+          <!-- Segmented Tab Navigation -->
+          <div class="border-b border-slate-200 flex items-center gap-6 text-sm font-medium">
+            <button type="button" (click)="setActiveTab('info')"
+                    class="pb-3 px-1 border-b-2 transition-colors flex items-center gap-2 text-xs font-semibold cursor-pointer"
+                    [ngClass]="activeTab() === 'info'
+                      ? 'border-emerald-600 text-emerald-700'
+                      : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              </svg>
+              <span>Customer Information</span>
+            </button>
+
+            <button type="button" (click)="setActiveTab('jobs')"
+                    class="pb-3 px-1 border-b-2 transition-colors flex items-center gap-2 text-xs font-semibold cursor-pointer"
+                    [ngClass]="activeTab() === 'jobs'
+                      ? 'border-emerald-600 text-emerald-700'
+                      : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+              </svg>
+              <span>Job Cards</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold transition-colors"
+                    [ngClass]="activeTab() === 'jobs' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'">
+                {{ jobsTotal() }}
+              </span>
+            </button>
+
+            <button type="button" (click)="setActiveTab('invoices')"
+                    class="pb-3 px-1 border-b-2 transition-colors flex items-center gap-2 text-xs font-semibold cursor-pointer"
+                    [ngClass]="activeTab() === 'invoices'
+                      ? 'border-emerald-600 text-emerald-700'
+                      : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>Invoices</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold transition-colors"
+                    [ngClass]="activeTab() === 'invoices' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'">
+                {{ invoiceTotal() }}
+              </span>
+            </button>
           </div>
 
-          <div class="p-6">
-            @if (activeTab() === 'info') {
-              <div class="max-w-2xl space-y-4">
-                <h3 class="font-bold text-sm border-b border-gray-200 pb-3">Customer Information</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  <div><span class="text-gray-500 block mb-0.5">Company</span><span class="font-semibold text-gray-900">{{ customer()?.company_name }}</span></div>
-                  <div><span class="text-gray-500 block mb-0.5">Contact Person</span><span class="font-semibold text-gray-900">{{ customer()?.name }}</span></div>
-                  <div><span class="text-gray-500 block mb-0.5">Mobile</span><span class="font-semibold text-gray-900">{{ customer()?.mobile }}</span></div>
-                  <div><span class="text-gray-500 block mb-0.5">Email</span><span class="font-semibold text-gray-900">{{ customer()?.email || 'N/A' }}</span></div>
-                  <div><span class="text-gray-500 block mb-0.5">GST Number</span><span class="font-semibold text-gray-900 font-mono">{{ customer()?.gst_number || 'N/A' }}</span></div>
-                  <div class="sm:col-span-2"><span class="text-gray-500 block mb-0.5">Address</span><span class="font-semibold text-gray-900">{{ customer()?.address || 'N/A' }}</span></div>
+          <!-- Tab 1: Customer Information -->
+          @if (activeTab() === 'info') {
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              
+              <!-- Left 2 Cols: Details & Recent Payments -->
+              <div class="lg:col-span-2 space-y-6">
+                
+                <!-- Company & Contact Profile -->
+                <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs">
+                  <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+                    <div>
+                      <h3 class="font-bold text-sm text-slate-900">Company & Contact Profile</h3>
+                      <p class="text-xs text-slate-400 mt-0.5">Primary business details and registered address</p>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-5">
+                    
+                    <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <span class="text-[11px] font-medium text-slate-400 block mb-1 uppercase tracking-wider">Company Name</span>
+                      <span class="font-semibold text-slate-900 text-sm block">{{ customer()?.company_name || '—' }}</span>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <span class="text-[11px] font-medium text-slate-400 block mb-1 uppercase tracking-wider">Contact Person</span>
+                      <span class="font-semibold text-slate-900 text-sm block">{{ customer()?.name || '—' }}</span>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <span class="text-[11px] font-medium text-slate-400 block mb-1 uppercase tracking-wider">Mobile Phone</span>
+                      <span class="font-semibold text-slate-900 text-sm block">{{ customer()?.mobile || '—' }}</span>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <span class="text-[11px] font-medium text-slate-400 block mb-1 uppercase tracking-wider">Email Address</span>
+                      <span class="font-semibold text-slate-900 text-sm block truncate">{{ customer()?.email || '—' }}</span>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <span class="text-[11px] font-medium text-slate-400 block mb-1 uppercase tracking-wider">GSTIN Number</span>
+                      @if (customer()?.gst_number) {
+                        <span class="font-semibold text-slate-900 text-sm block">{{ customer()?.gst_number }}</span>
+                      } @else {
+                        <span class="text-slate-400 text-sm">Not Provided</span>
+                      }
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <span class="text-[11px] font-medium text-slate-400 block mb-1 uppercase tracking-wider">Customer Code</span>
+                      <span class="font-semibold text-slate-900 text-sm block">{{ customer()?.customer_code || '—' }}</span>
+                    </div>
+
+                    <div class="sm:col-span-2 p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <span class="text-[11px] font-medium text-slate-400 block mb-1 uppercase tracking-wider">Registered Address</span>
+                      <span class="font-medium text-slate-800 text-xs sm:text-sm block leading-relaxed">
+                        {{ customer()?.address || 'No registered address on file.' }}
+                      </span>
+                    </div>
+
+                  </div>
                 </div>
 
-                @if (canManageCustomerRate()) {
-                  <div class="pt-4 border-t border-gray-200">
-                    <span class="text-gray-500 block mb-1 text-xs">Unit Rate (₹ per part)</span>
-                    <div class="flex items-center gap-2">
-                      <input type="number" min="0.01" step="0.01" [(ngModel)]="editUnitRate"
-                             placeholder="Not set"
-                             class="flex-1 max-w-xs px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 text-sm font-semibold" />
-                      <button type="button" (click)="saveCustomerRate()" [disabled]="savingRate()"
-                              class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50">
-                        {{ savingRate() ? 'Saving...' : 'Save Rate' }}
-                      </button>
+                <!-- Recent Payments Section -->
+                <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs">
+                  <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+                    <div>
+                      <h3 class="font-bold text-sm text-slate-900">Recent Payment Transactions</h3>
+                      <p class="text-xs text-slate-400 mt-0.5">Latest receipts recorded for this account</p>
                     </div>
-                    <p class="text-[10px] text-gray-500 mt-1">When set, jobs skip manual charge entry after QC.</p>
+                    <button type="button" (click)="openLedger()"
+                            class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 transition-colors cursor-pointer">
+                      View All Receipts →
+                    </button>
                   </div>
-                }
 
-                @if (payments().length) {
-                  <div class="pt-4 border-t border-gray-200">
-                    <h4 class="font-bold text-sm mb-3">Recent Payments</h4>
-                    <div class="space-y-2">
+                  @if (payments().length) {
+                    <div class="divide-y divide-slate-100 pt-1">
                       @for (pay of payments(); track pay.id) {
-                        <div class="flex justify-between items-center p-3 rounded-xl border border-gray-100 bg-gray-50 text-xs">
-                          <div>
-                            <p class="font-semibold text-gray-900">₹{{ pay.amount | number:'1.2-2' }}</p>
-                            <p class="text-gray-500">{{ pay.payment_mode }} · {{ pay.reference_no || 'No ref' }}</p>
+                        <div class="py-3.5 flex items-center justify-between gap-4">
+                          <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+                              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                              </svg>
+                            </div>
+                            <div>
+                              <div class="flex items-center gap-2">
+                                <span class="text-xs font-semibold text-slate-800">{{ pay.payment_mode }}</span>
+                                @if (pay.reference_no) {
+                                  <span class="text-[11px] text-slate-400">Ref: {{ pay.reference_no }}</span>
+                                }
+                              </div>
+                              <span class="text-[11px] text-slate-400">{{ formatDate(pay.payment_date) }}</span>
+                            </div>
                           </div>
-                          <span class="text-gray-500">{{ formatDate(pay.payment_date) }}</span>
+
+                          <div class="text-right text-sm font-bold text-emerald-700">
+                            +₹{{ pay.amount | number:'1.2-2' }}
+                          </div>
                         </div>
                       }
                     </div>
-                  </div>
-                }
-              </div>
-            }
-
-            @if (activeTab() === 'jobs') {
-              <div class="space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div>
-                    <h3 class="font-bold text-sm">Job Cards</h3>
-                    <p class="text-xs text-gray-500 mt-1">Click a job card to view full details.</p>
-                  </div>
-                  <span class="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 text-xs font-bold border border-emerald-500/20">
-                    {{ jobsTotal() }} Jobs
-                  </span>
-                </div>
-
-                <input type="text" [(ngModel)]="jobSearchQuery" (ngModelChange)="onJobSearchChange()"
-                       placeholder="Search job number, material, status..."
-                       class="w-full px-4 py-2.5 rounded-xl bg-white border border-gray-200 text-sm outline-none focus:border-emerald-500" />
-
-                @if (loadingJobs()) {
-                  <div class="py-12 text-center text-gray-500 text-sm">Loading jobs...</div>
-                } @else if (!jobs().length) {
-                  <div class="py-12 text-center text-gray-500 text-sm">No job cards found.</div>
-                } @else {
-                  <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs border-collapse min-w-[720px]">
-                      <thead>
-                        <tr class="text-gray-500 border-b border-gray-200">
-                          <th class="py-3 px-3">Job Card No</th>
-                          <th class="py-3 px-3">Date</th>
-                          <th class="py-3 px-3">Material</th>
-                          <th class="py-3 px-3">Qty</th>
-                          <th class="py-3 px-3">Status</th>
-                          <th class="py-3 px-3">Dispatch</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        @for (job of jobs(); track job.id) {
-                          <tr class="border-b border-gray-100 hover:bg-gray-50 cursor-pointer transition-all"
-                              (click)="openJobCard(job.id)">
-                            <td class="py-3 px-3 font-bold text-emerald-600">{{ job.job_number }}</td>
-                            <td class="py-3 px-3 text-gray-700">{{ formatDate(job.job_date || job.created_at) }}</td>
-                            <td class="py-3 px-3 text-gray-700">{{ job.material_name }} / {{ job.thickness_mm }}mm</td>
-                            <td class="py-3 px-3 text-gray-700">{{ job.job_qty ?? '—' }}</td>
-                            <td class="py-3 px-3">
-                              <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded-lg border bg-gray-50 text-gray-700 border-gray-200">{{ job.status }}</span>
-                            </td>
-                            <td class="py-3 px-3 text-gray-700">{{ formatDate(job.date_of_dispatch) }}</td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
-                  </div>
-                  <div class="flex items-center justify-between pt-2 text-xs text-gray-500">
-                    <span>Showing {{ jobs().length }} of {{ jobsTotal() }} jobs</span>
-                    <div class="flex items-center gap-2">
-                      <button type="button" [disabled]="jobsPage() <= 1 || loadingJobs()" (click)="goJobsPage(jobsPage() - 1)"
-                              class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">Previous</button>
-                      <span>Page {{ jobsPage() }} / {{ jobsTotalPages() }}</span>
-                      <button type="button" [disabled]="jobsPage() >= jobsTotalPages() || loadingJobs()" (click)="goJobsPage(jobsPage() + 1)"
-                              class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">Next</button>
+                  } @else {
+                    <div class="py-8 text-center text-slate-400 text-xs">
+                      No payments recorded yet for this customer.
                     </div>
-                  </div>
-                }
-              </div>
-            }
-
-            @if (activeTab() === 'invoices') {
-              <div class="space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div>
-                    <h3 class="font-bold text-sm">Invoices</h3>
-                    <p class="text-xs text-gray-500 mt-1">All tax and proforma invoices — paid and unpaid.</p>
-                  </div>
-                  <span class="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 text-xs font-bold border border-emerald-500/20">
-                    {{ invoiceTotal() }} Invoices
-                  </span>
+                  }
                 </div>
 
-                @if (loadingInvoices()) {
-                  <div class="py-12 text-center text-gray-500 text-sm">Loading invoices...</div>
-                } @else if (!invoices().length) {
-                  <div class="py-12 text-center text-gray-500 text-sm">No invoices for this customer.</div>
-                } @else {
-                  <div class="space-y-2">
-                    @for (inv of invoices(); track inv.id) {
-                      <div (click)="openInvoice(inv.id)"
-                           class="p-4 rounded-xl border border-gray-200 bg-gray-50 flex justify-between items-center cursor-pointer hover:border-emerald-300 hover:shadow-sm transition-all group">
-                        <div>
-                          <p class="font-semibold text-gray-900 group-hover:text-emerald-700">{{ inv.invoice_number }}</p>
-                          <p class="text-[10px] text-gray-500">{{ inv.invoice_type }}</p>
-                        </div>
-                        <div class="text-right">
-                          <p class="font-semibold text-gray-900">₹{{ inv.total_amount | number:'1.2-2' }}</p>
-                          <span class="px-2 py-0.5 text-[9px] font-bold rounded mt-1 inline-block"
-                                [ngClass]="{
-                                  'bg-emerald-100 text-emerald-700': inv.status === 'Paid',
-                                  'bg-amber-100 text-amber-700': inv.status === 'Partially Paid',
-                                  'bg-rose-100 text-rose-700': inv.status === 'Unpaid'
-                                }">{{ inv.status }}</span>
+              </div>
+
+              <!-- Right 1 Col: Rate Settings & Financial Summary -->
+              <div class="space-y-6">
+                
+                <!-- Unit Rate Configuration Card -->
+                @if (canManageCustomerRate()) {
+                  <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs">
+                    <h3 class="font-bold text-sm text-slate-900">Unit Rate Configuration</h3>
+                    <p class="text-xs text-slate-400 mt-1 mb-4">Default rate per part applied automatically to completed job cards.</p>
+
+                    <div class="space-y-3">
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                          Unit Rate (₹ / Part)
+                        </label>
+                        <div class="relative">
+                          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">₹</span>
+                          <input type="number" min="0.01" step="0.01" [(ngModel)]="editUnitRate"
+                                 placeholder="0.00"
+                                 class="w-full pl-8 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm font-semibold outline-none focus:bg-white focus:border-emerald-500 transition-all" />
                         </div>
                       </div>
-                    }
-                  </div>
-                  <div class="flex items-center justify-between pt-2 text-xs text-gray-500">
-                    <span>Showing {{ invoices().length }} of {{ invoiceTotal() }}</span>
-                    <div class="flex items-center gap-2">
-                      <button type="button" [disabled]="invoicePage() <= 1 || loadingInvoices()" (click)="goInvoicePage(invoicePage() - 1)"
-                              class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">Previous</button>
-                      <span>Page {{ invoicePage() }} / {{ invoiceTotalPages() }}</span>
-                      <button type="button" [disabled]="invoicePage() >= invoiceTotalPages() || loadingInvoices()" (click)="goInvoicePage(invoicePage() + 1)"
-                              class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">Next</button>
+
+                      <button type="button" (click)="saveCustomerRate()" [disabled]="savingRate()"
+                              class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                        @if (savingRate()) {
+                          <span class="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin"></span>
+                        }
+                        <span>{{ savingRate() ? 'Saving...' : 'Save Unit Rate' }}</span>
+                      </button>
+
+                      <p class="text-[11px] text-slate-400 leading-relaxed pt-1">
+                        When configured, production jobs skip manual charge entry upon QC approval.
+                      </p>
                     </div>
                   </div>
                 }
+
+                <!-- Financial Summary Quick Card -->
+                <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs">
+                  <h3 class="font-bold text-sm text-slate-900 mb-3">Account Summary</h3>
+                  
+                  <div class="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-2">
+                    <div class="flex justify-between items-center text-xs">
+                      <span class="text-slate-500">Outstanding Balance:</span>
+                      <span class="font-bold text-slate-900 text-sm">
+                        ₹{{ (customer()?.outstanding_amount || 0) | number:'1.2-2' }}
+                      </span>
+                    </div>
+                    <div class="flex justify-between items-center text-xs pt-2 border-t border-slate-200/60">
+                      <span class="text-slate-500">Total Invoices:</span>
+                      <span class="font-semibold text-slate-800">{{ invoiceTotal() }}</span>
+                    </div>
+                    <div class="flex justify-between items-center text-xs">
+                      <span class="text-slate-500">Total Job Cards:</span>
+                      <span class="font-semibold text-slate-800">{{ jobsTotal() }}</span>
+                    </div>
+                  </div>
+
+                  <button type="button" (click)="openLedger()"
+                          class="w-full mt-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer">
+                    <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span>Open Detailed Ledger</span>
+                  </button>
+                </div>
+
               </div>
-            }
-          </div>
+
+            </div>
+          }
+
+          <!-- Tab 2: Job Cards -->
+          @if (activeTab() === 'jobs') {
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-5">
+              
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                  <h3 class="font-bold text-sm text-slate-900">Job Cards History</h3>
+                  <p class="text-xs text-slate-400 mt-0.5">Click any record to inspect full job workflow</p>
+                </div>
+
+                <div class="w-full sm:w-72 relative">
+                  <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                  <input type="text" [(ngModel)]="jobSearchQuery" (ngModelChange)="onJobSearchChange()"
+                         placeholder="Search job number, material..."
+                         class="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 outline-none focus:bg-white focus:border-emerald-500 transition-all" />
+                </div>
+              </div>
+
+              @if (loadingJobs()) {
+                <div class="py-16 text-center text-slate-400 text-xs">
+                  <div class="inline-block animate-spin rounded-full h-5 w-5 border-2 border-slate-300 border-t-emerald-600 mb-2"></div>
+                  <p>Loading jobs...</p>
+                </div>
+              } @else if (!jobs().length) {
+                <div class="py-16 text-center text-slate-400 text-xs">
+                  No job cards found for this customer.
+                </div>
+              } @else {
+                <div class="overflow-x-auto border border-slate-100 rounded-xl">
+                  <table class="w-full text-left text-xs border-collapse min-w-[680px]">
+                    <thead>
+                      <tr class="bg-slate-50/80 text-slate-500 font-semibold border-b border-slate-200/80">
+                        <th class="py-3 px-4">Job Number</th>
+                        <th class="py-3 px-4">Date</th>
+                        <th class="py-3 px-4">Material & Thickness</th>
+                        <th class="py-3 px-4 text-center">Qty</th>
+                        <th class="py-3 px-4 text-center">Status</th>
+                        <th class="py-3 px-4">Dispatch Date</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      @for (job of jobs(); track job.id) {
+                        <tr class="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                            (click)="openJobCard(job.id)">
+                          <td class="py-3 px-4 font-semibold text-emerald-700 hover:text-emerald-800">{{ job.job_number }}</td>
+                          <td class="py-3 px-4 text-slate-600">{{ formatDate(job.job_date || job.created_at) }}</td>
+                          <td class="py-3 px-4 text-slate-700 font-medium">{{ job.material_name }} / {{ job.thickness_mm }}mm</td>
+                          <td class="py-3 px-4 text-slate-800 text-center font-semibold">{{ job.job_qty ?? '—' }}</td>
+                          <td class="py-3 px-4 text-center">
+                            <span class="px-2.5 py-0.5 text-[10px] font-semibold uppercase rounded-md bg-slate-100 text-slate-700 border border-slate-200">
+                              {{ job.status }}
+                            </span>
+                          </td>
+                          <td class="py-3 px-4 text-slate-500">{{ formatDate(job.date_of_dispatch) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+
+                <!-- Pagination -->
+                <div class="flex items-center justify-between pt-2 text-xs text-slate-500">
+                  <span>Showing {{ jobs().length }} of {{ jobsTotal() }} jobs</span>
+                  <div class="flex items-center gap-2">
+                    <button type="button" [disabled]="jobsPage() <= 1 || loadingJobs()" (click)="goJobsPage(jobsPage() - 1)"
+                            class="px-3 py-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 transition-colors cursor-pointer">
+                      Previous
+                    </button>
+                    <span class="font-medium text-slate-700">Page {{ jobsPage() }} / {{ jobsTotalPages() }}</span>
+                    <button type="button" [disabled]="jobsPage() >= jobsTotalPages() || loadingJobs()" (click)="goJobsPage(jobsPage() + 1)"
+                            class="px-3 py-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 transition-colors cursor-pointer">
+                      Next
+                    </button>
+                  </div>
+                </div>
+              }
+
+            </div>
+          }
+
+          <!-- Tab 3: Invoices -->
+          @if (activeTab() === 'invoices') {
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-5">
+              
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="font-bold text-sm text-slate-900">Invoices</h3>
+                  <p class="text-xs text-slate-400 mt-0.5">Tax and proforma invoices issued for this customer</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold">
+                  {{ invoiceTotal() }} Invoices
+                </span>
+              </div>
+
+              @if (loadingInvoices()) {
+                <div class="py-16 text-center text-slate-400 text-xs">
+                  <div class="inline-block animate-spin rounded-full h-5 w-5 border-2 border-slate-300 border-t-emerald-600 mb-2"></div>
+                  <p>Loading invoices...</p>
+                </div>
+              } @else if (!invoices().length) {
+                <div class="py-16 text-center text-slate-400 text-xs">
+                  No invoices found for this customer.
+                </div>
+              } @else {
+                <div class="overflow-x-auto border border-slate-100 rounded-xl">
+                  <table class="w-full text-left text-xs border-collapse min-w-[640px]">
+                    <thead>
+                      <tr class="bg-slate-50/80 text-slate-500 font-semibold border-b border-slate-200/80">
+                        <th class="py-3 px-4">Invoice No</th>
+                        <th class="py-3 px-4">Type</th>
+                        <th class="py-3 px-4 text-right">Total Amount</th>
+                        <th class="py-3 px-4 text-center">Status</th>
+                        <th class="py-3 px-4 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      @for (inv of invoices(); track inv.id) {
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                          <td class="py-3.5 px-4 font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                              (click)="openInvoice(inv.id)">
+                            {{ inv.invoice_number }}
+                          </td>
+                          <td class="py-3.5 px-4 text-slate-600">{{ inv.invoice_type }}</td>
+                          <td class="py-3.5 px-4 text-right font-bold text-slate-900">₹{{ inv.total_amount | number:'1.2-2' }}</td>
+                          <td class="py-3.5 px-4 text-center">
+                            <span class="px-2.5 py-0.5 text-[10px] font-semibold uppercase rounded-md"
+                                  [ngClass]="{
+                                    'bg-emerald-100 text-emerald-800 border border-emerald-200': inv.status === 'Paid',
+                                    'bg-amber-100 text-amber-800 border border-amber-200': inv.status === 'Partially Paid',
+                                    'bg-slate-100 text-slate-600 border border-slate-200': inv.status === 'Unpaid'
+                                  }">
+                              {{ inv.status }}
+                            </span>
+                          </td>
+                          <td class="py-3.5 px-4 text-right">
+                            <button type="button" (click)="openInvoice(inv.id)"
+                                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-colors cursor-pointer">
+                              <span>View</span>
+                              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                              </svg>
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+
+                <!-- Pagination -->
+                <div class="flex items-center justify-between pt-2 text-xs text-slate-500">
+                  <span>Showing {{ invoices().length }} of {{ invoiceTotal() }} invoices</span>
+                  <div class="flex items-center gap-2">
+                    <button type="button" [disabled]="invoicePage() <= 1 || loadingInvoices()" (click)="goInvoicePage(invoicePage() - 1)"
+                            class="px-3 py-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 transition-colors cursor-pointer">
+                      Previous
+                    </button>
+                    <span class="font-medium text-slate-700">Page {{ invoicePage() }} / {{ invoiceTotalPages() }}</span>
+                    <button type="button" [disabled]="invoicePage() >= invoiceTotalPages() || loadingInvoices()" (click)="goInvoicePage(invoicePage() + 1)"
+                            class="px-3 py-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 transition-colors cursor-pointer">
+                      Next
+                    </button>
+                  </div>
+                </div>
+              }
+
+            </div>
+          }
+
         </div>
       }
 
+      <!-- Modals -->
       @if (showLedgerModal()) {
         <app-customer-ledger-modal
           [customerId]="customerId"
@@ -308,6 +580,7 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
           (paymentRecorded)="onInvoicePaymentRecorded()">
         </app-invoice-details-modal>
       }
+
     </div>
   `,
 })
@@ -350,7 +623,6 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   activeTab = signal<CustomerTab>('info');
 
   showLedgerModal = signal(false);
-
   selectedInvoiceId = signal<number | null>(null);
 
   canManageCustomerRate(): boolean {
@@ -558,7 +830,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   }
 
   formatDate(value?: string | null): string {
-    if (!value) return 'N/A';
+    if (!value) return '—';
     return new Date(value).toLocaleDateString('en-IN');
   }
 }
