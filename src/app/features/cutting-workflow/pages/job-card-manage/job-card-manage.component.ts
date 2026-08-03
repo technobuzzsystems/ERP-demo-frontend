@@ -6,7 +6,7 @@ import { ApiService } from '../../../../core/services/api.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { JobCardPrintComponent } from '../../../job-card/components/job-card-print/job-card-print.component';
 import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment } from '../../../job-card/models/job-card.model';
-import { environment } from '../../../../../environments/environment';
+import { resolveFileUrl } from '../../../../core/utils/file-url.util';
 
 @Component({
   selector: 'app-job-card-manage',
@@ -527,8 +527,6 @@ export class JobCardManageComponent implements OnInit {
   }
 
   fileUrl(filePath: string): string {
-    const origin = environment.apiBaseUrl.replace(/\/api\/?$/, '');
-    const normalizedPath = filePath.startsWith('/') ? filePath : `/${filePath}`;
-    return `${origin}${normalizedPath}`;
+    return resolveFileUrl(filePath);
   }
 }
