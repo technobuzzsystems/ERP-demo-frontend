@@ -433,6 +433,14 @@ interface JobCardListResponse {
               </h4>
               <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
                 <div>
+                  <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">PO Type</label>
+                  <select [(ngModel)]="formWithPO" name="formWithPO"
+                          class="w-full p-3 rounded-xl bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
+                    <option [ngValue]="false">Without PO</option>
+                    <option [ngValue]="true">With PO</option>
+                  </select>
+                </div>
+                <div>
                   <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Cust Challan No</label>
                   <input type="text" [(ngModel)]="formChallanNo" name="formChallanNo" class="w-full p-3 rounded-xl bg-white border border-gray-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
                 </div>
@@ -440,13 +448,25 @@ interface JobCardListResponse {
                   <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Our Bill / Challan</label>
                   <input type="text" [(ngModel)]="formOurBill" name="formOurBill" class="w-full p-3 rounded-xl bg-white border border-gray-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
                 </div>
+              </div>
+              <div *ngIf="formWithPO" class="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Customer PO No</label>
-                  <input type="text" [(ngModel)]="formPONo" name="formPONo" class="w-full p-3 rounded-xl bg-white border border-gray-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
+                  <input type="text" [(ngModel)]="formPONo" name="formPONo" required class="w-full p-3 rounded-xl bg-white border border-gray-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
                 </div>
                 <div>
                   <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Date of PO</label>
                   <input type="date" [(ngModel)]="formBillingDate" name="formBillingDate" class="w-full p-3 rounded-xl bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Attach PO PDF *</label>
+                  <div class="flex items-center gap-3">
+                    <label class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
+                      Choose PDF
+                      <input type="file" class="hidden" accept=".pdf,application/pdf" (change)="onPoFileSelected($event)" />
+                    </label>
+                    <span *ngIf="formPoFile" class="text-xs text-emerald-600 font-semibold truncate">{{ formPoFile.name }}</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -561,7 +581,9 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   // Billing refs
   formChallanNo = '';
   formOurBill = '';
+  formWithPO = false;
   formPONo = '';
+  formPoFile: File | null = null;
   formBillingDate = '';
 
   // New customer fields
@@ -906,6 +928,21 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     });
   }
 
+  onPoFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      this.notification.error('PO attachment must be a PDF file.');
+      input.value = '';
+      return;
+    }
+
+    this.formPoFile = file;
+    input.value = '';
+  }
+
   onCreateJobCard() {
     if (!this.formCustomerId) {
       this.notification.error('Please select a customer.');
@@ -914,6 +951,16 @@ export class JobCardsComponent implements OnInit, OnDestroy {
 
     if (!this.formMachineOperatorId) {
       this.notification.error('Please assign a machine operator.');
+      return;
+    }
+
+    if (this.formWithPO && !this.formPONo.trim()) {
+      this.notification.error('Please enter the customer PO number.');
+      return;
+    }
+
+    if (this.formWithPO && !this.formPoFile) {
+      this.notification.error('Please attach the customer PO PDF.');
       return;
     }
 
@@ -937,15 +984,38 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       buffing_qty_req: this.formQtyBuffing,
       customer_challan_no: this.formChallanNo,
       our_bill_challan: this.formOurBill,
-      customer_po_no: this.formPONo,
-      billing_date: this.formBillingDate || null
+      with_po: this.formWithPO,
+      customer_po_no: this.formWithPO ? this.formPONo : null,
+      billing_date: this.formWithPO ? (this.formBillingDate || null) : null,
     };
 
     this.api.post<any>('job-cards', payload).subscribe({
-      next: () => {
-        this.notification.success('Job Card generated successfully!');
-        this.showCreateModal.set(false);
-        this.loadJobCards();
+      next: (job) => {
+        const jobId = job?.id;
+        const poFile = this.formPoFile;
+
+        const finish = () => {
+          this.notification.success('Job Card generated successfully!');
+          this.showCreateModal.set(false);
+          this.formPoFile = null;
+          this.loadJobCards();
+        };
+
+        if (this.formWithPO && poFile && jobId) {
+          const formData = new FormData();
+          formData.append('file', poFile);
+          formData.append('attachment_type', 'CUSTOMER_PO');
+          this.api.uploadFile(`job-cards/${jobId}/attachments`, formData).subscribe({
+            next: () => finish(),
+            error: () => {
+              this.notification.error('Job card created, but PO PDF upload failed.');
+              finish();
+            },
+          });
+          return;
+        }
+
+        finish();
       },
       error: () => this.notification.error('Failed to generate Job Card.')
     });

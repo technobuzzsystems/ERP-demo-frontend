@@ -6,7 +6,8 @@ export type JobCardAttachmentType =
   | 'NC'
   | 'NCEX'
   | 'NESTING_REPORT'
-  | 'CUSTOMER_DRAWING';
+  | 'CUSTOMER_DRAWING'
+  | 'CUSTOMER_PO';
 
 export interface JobCardProcess {
   id?: number;
@@ -47,6 +48,7 @@ export interface JobCardDetail {
   programmer_name?: string;
   auto_card_drawing: boolean;
   with_material: boolean;
+  with_po: boolean;
   material_name: string;
   thickness_mm: number;
   gas_type: GasType;
@@ -114,6 +116,7 @@ export interface JobCardFormPayload {
   programmer_user_id: number | '';
   auto_card_drawing: boolean;
   with_material: boolean;
+  with_po: boolean;
   material_name: string;
   thickness_mm: number | null;
   gas_type: GasType;
@@ -130,6 +133,7 @@ export interface JobCardFormPayload {
   bending_operator_id: number | null;
   customer_challan_no: string;
   customer_po_no: string;
+  billing_date: string;
 }
 
 export const GAS_TYPES: GasType[] = ['Oxygen', 'Nitrogen', 'Air'];
@@ -151,6 +155,7 @@ export const ATTACHMENT_TYPE_OPTIONS: { value: JobCardAttachmentType; label: str
   { value: 'NCEX', label: 'NCEX File', accept: '.ncex' },
   { value: 'NESTING_REPORT', label: 'Nesting Report', accept: '.pdf,.xlsx,.xls,.csv' },
   { value: 'CUSTOMER_DRAWING', label: 'Customer Drawing', accept: '.pdf,.dxf,.dwg,.png,.jpg,.jpeg' },
+  { value: 'CUSTOMER_PO', label: 'Customer PO (PDF)', accept: '.pdf' },
 ];
 
 export function createEmptyJobCardPayload(): JobCardFormPayload {
@@ -165,6 +170,7 @@ export function createEmptyJobCardPayload(): JobCardFormPayload {
     programmer_user_id: '',
     auto_card_drawing: false,
     with_material: false,
+    with_po: false,
     material_name: '',
     thickness_mm: 1.5,
     gas_type: 'Nitrogen',
@@ -181,6 +187,7 @@ export function createEmptyJobCardPayload(): JobCardFormPayload {
     bending_operator_id: null,
     customer_challan_no: '',
     customer_po_no: '',
+    billing_date: '',
   };
 }
 
@@ -200,6 +207,7 @@ export function jobCardToFormPayload(job: JobCardDetail): JobCardFormPayload {
     programmer_user_id: job.programmer_user_id ?? '',
     auto_card_drawing: job.auto_card_drawing,
     with_material: job.with_material,
+    with_po: job.with_po ?? Boolean(job.customer_po_no || job.billing_date),
     material_name: job.material_name,
     thickness_mm: Number(job.thickness_mm),
     gas_type: job.gas_type,
@@ -219,6 +227,7 @@ export function jobCardToFormPayload(job: JobCardDetail): JobCardFormPayload {
     bending_operator_id: job.bending_operator_id ?? null,
     customer_challan_no: job.customer_challan_no || '',
     customer_po_no: job.customer_po_no || '',
+    billing_date: job.billing_date || '',
   };
 }
 
@@ -250,6 +259,8 @@ export function formPayloadToApi(payload: JobCardFormPayload) {
     machine_operator_id: payload.machine_operator_id,
     bending_operator_id: payload.bending_required ? payload.bending_operator_id : null,
     customer_challan_no: payload.customer_challan_no,
-    customer_po_no: payload.customer_po_no,
+    with_po: payload.with_po,
+    customer_po_no: payload.with_po ? payload.customer_po_no : null,
+    billing_date: payload.with_po ? (payload.billing_date || null) : null,
   };
 }

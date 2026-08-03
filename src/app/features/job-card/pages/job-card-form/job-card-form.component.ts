@@ -59,7 +59,9 @@ type FormControlName =
   | 'machine_operator_id'
   | 'bending_operator_id'
   | 'customer_challan_no'
-  | 'customer_po_no';
+  | 'with_po'
+  | 'customer_po_no'
+  | 'billing_date';
 
 const REQUIRED_FIELD_LABELS: Record<FormControlName, string> = {
   customer_id: 'Customer',
@@ -86,7 +88,9 @@ const REQUIRED_FIELD_LABELS: Record<FormControlName, string> = {
   machine_operator_id: 'Cutting Operator',
   bending_operator_id: 'Bending Operator',
   customer_challan_no: 'Customer Challan',
+  with_po: 'PO Type',
   customer_po_no: 'Customer PO',
+  billing_date: 'PO Date',
 };
 
 const FIELD_STEP_INDEX: Partial<Record<FormControlName, number>> = {
@@ -114,7 +118,9 @@ const FIELD_STEP_INDEX: Partial<Record<FormControlName, number>> = {
   machine_operator_id: 4,
   bending_operator_id: 4,
   customer_challan_no: 5,
+  with_po: 5,
   customer_po_no: 5,
+  billing_date: 5,
 };
 
 @Component({
@@ -168,6 +174,7 @@ export class JobCardFormComponent implements OnInit {
   readonly pendingAttachments = signal<{ type: JobCardAttachmentType; file: File }[]>([]);
   readonly pendingAutoCADFile = signal<File | null>(null);
   readonly pendingBendingFile = signal<File | null>(null);
+  readonly pendingPoFile = signal<File | null>(null);
   readonly showUploadRequiredPopup = signal<{ type: 'autocad' | 'bending' } | null>(null);
 
   readonly customerSearchCtrl = new FormControl<string | any>('');
@@ -211,7 +218,9 @@ export class JobCardFormComponent implements OnInit {
     machine_operator_id: new FormControl<number | null>(null),
     bending_operator_id: new FormControl<number | null>(null),
     customer_challan_no: new FormControl('', { nonNullable: true }),
+    with_po: new FormControl(false, { nonNullable: true }),
     customer_po_no: new FormControl('', { nonNullable: true }),
+    billing_date: new FormControl('', { nonNullable: true }),
   });
 
   ngOnInit(): void {
@@ -258,6 +267,17 @@ export class JobCardFormComponent implements OnInit {
         if (!required) {
           this.form.controls.powder_coating_qty.setValue(null);
         }
+      });
+
+    this.form.controls.with_po.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((withPo) => {
+        if (!withPo) {
+          this.form.controls.customer_po_no.setValue('');
+          this.form.controls.billing_date.setValue('');
+          this.pendingPoFile.set(null);
+        }
+        this.updatePoValidators(withPo);
       });
 
     this.form.controls.customer_id.valueChanges
@@ -310,6 +330,16 @@ export class JobCardFormComponent implements OnInit {
   isInvalid(controlName: FormControlName): boolean {
     const control = this.form.controls[controlName];
     return control.invalid && (control.dirty || control.touched);
+  }
+
+  private updatePoValidators(withPo: boolean): void {
+    const poControl = this.form.controls.customer_po_no;
+    if (withPo) {
+      poControl.setValidators([Validators.required]);
+    } else {
+      poControl.clearValidators();
+    }
+    poControl.updateValueAndValidity({ emitEvent: false });
   }
 
   loadMaterials(): void {
@@ -404,6 +434,7 @@ export class JobCardFormComponent implements OnInit {
         if (job.is_locked) {
           this.form.disable();
         }
+        this.updatePoValidators(this.form.controls.with_po.value);
         this.loading.set(false);
       },
       error: () => {
@@ -481,6 +512,11 @@ export class JobCardFormComponent implements OnInit {
       }
     }
 
+    if (this.form.controls.with_po.value && !this.hasPoAttachment()) {
+      this.notification.error('Please attach the customer PO PDF.');
+      return;
+    }
+
     this.saving.set(true);
     const payload = this.buildPayload();
     const request = isUpdate
@@ -497,6 +533,10 @@ export class JobCardFormComponent implements OnInit {
         
         const fileToUpload = this.pendingAutoCADFile();
         const bendingFileToUpload = this.pendingBendingFile();
+        const poFileToUpload = this.pendingPoFile();
+        const poAttachmentToRemove = !this.form.controls.with_po.value
+          ? this.attachments().find((a) => a.attachment_type === 'CUSTOMER_PO')
+          : undefined;
         
         const uploads: Observable<any>[] = [];
         if (this.form.controls.auto_card_drawing.value && fileToUpload) {
@@ -505,36 +545,60 @@ export class JobCardFormComponent implements OnInit {
         if (this.form.controls.bending_required.value && this.form.controls.bending_drawing_attached.value && bendingFileToUpload) {
           uploads.push(this.jobCardService.uploadAttachment(job.id, 'CUSTOMER_DRAWING', bendingFileToUpload));
         }
+        if (this.form.controls.with_po.value && poFileToUpload) {
+          uploads.push(this.jobCardService.uploadAttachment(job.id, 'CUSTOMER_PO', poFileToUpload));
+        }
         for (const pending of this.pendingAttachments()) {
           uploads.push(this.jobCardService.uploadAttachment(job.id, pending.type, pending.file));
         }
 
-        if (uploads.length > 0) {
-          forkJoin(uploads).subscribe({
-             next: (results) => {
-                const newAttachments = results.map(res => res.attachment);
-                this.attachments.update(items => [...items, ...newAttachments]);
+        const finalizeUploads = () => {
+          if (uploads.length > 0) {
+            forkJoin(uploads).subscribe({
+              next: (results) => {
+                const newAttachments = results.map((res) => res.attachment);
+                this.attachments.update((items) => [...items, ...newAttachments]);
                 this.pendingAttachments.set([]);
                 this.pendingAutoCADFile.set(null);
                 this.pendingBendingFile.set(null);
+                this.pendingPoFile.set(null);
                 this.saving.set(false);
                 this.notification.success(isUpdate ? `Job Card ${job.job_number} updated with files.` : `Job Card ${job.job_number} created with files.`);
                 this.router.navigate(['/job-cards']);
-             },
-             error: (err) => {
+              },
+              error: (err) => {
                 this.saving.set(false);
-                this.notification.error(err?.error?.error || 'Job card saved, but failed to upload some drawings.');
+                this.notification.error(err?.error?.error || 'Job card saved, but failed to upload some files.');
                 this.router.navigate(['/job-cards']);
-             }
+              },
+            });
+            return;
+          }
+
+          this.saving.set(false);
+          this.notification.success(
+            isUpdate ? `Job Card ${job.job_number} updated.` : `Job Card ${job.job_number} created.`
+          );
+          this.router.navigate(['/job-cards']);
+        };
+
+        if (poAttachmentToRemove) {
+          this.jobCardService.deleteAttachment(job.id, poAttachmentToRemove.id).subscribe({
+            next: () => {
+              this.attachments.update((items) => items.filter((a) => a.id !== poAttachmentToRemove.id));
+              finalizeUploads();
+            },
+            error: () => {
+              this.saving.set(false);
+              this.notification.error('Job card saved, but failed to remove PO attachment.');
+              this.router.navigate(['/job-cards']);
+            },
           });
           return;
         }
 
-        this.saving.set(false);
-        this.notification.success(
-          isUpdate ? `Job Card ${job.job_number} updated.` : `Job Card ${job.job_number} created.`
-        );
-        this.router.navigate(['/job-cards']);
+        finalizeUploads();
+        return;
       },
       error: (err) => {
         this.saving.set(false);
@@ -561,6 +625,65 @@ export class JobCardFormComponent implements OnInit {
     } else {
       this.pendingBendingFile.set(null);
     }
+  }
+
+  onPoFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      this.notification.error('PO attachment must be a PDF file.');
+      input.value = '';
+      return;
+    }
+
+    const jobId = this.jobCardId();
+    if (!jobId) {
+      this.pendingPoFile.set(file);
+      input.value = '';
+      return;
+    }
+
+    const existing = this.attachments().find((a) => a.attachment_type === 'CUSTOMER_PO');
+    const upload = () => {
+      this.jobCardService.uploadAttachment(jobId, 'CUSTOMER_PO', file).subscribe({
+        next: (res) => {
+          this.attachments.update((items) => [
+            ...items.filter((a) => a.attachment_type !== 'CUSTOMER_PO'),
+            res.attachment,
+          ]);
+          this.pendingPoFile.set(null);
+          this.notification.success('PO PDF uploaded.');
+          input.value = '';
+        },
+        error: (err) => this.notification.error(err?.error?.error || 'Failed to upload PO PDF.'),
+      });
+    };
+
+    if (existing) {
+      this.jobCardService.deleteAttachment(jobId, existing.id).subscribe({
+        next: () => upload(),
+        error: () => this.notification.error('Failed to replace PO attachment.'),
+      });
+      return;
+    }
+
+    upload();
+  }
+
+  hasPoAttachment(): boolean {
+    return this.attachments().some((a) => a.attachment_type === 'CUSTOMER_PO') || !!this.pendingPoFile();
+  }
+
+  poAttachmentName(): string {
+    const uploaded = this.attachments().find((a) => a.attachment_type === 'CUSTOMER_PO');
+    if (uploaded) return uploaded.filename;
+    return this.pendingPoFile()?.name || '';
+  }
+
+  clearPendingPoFile(): void {
+    this.pendingPoFile.set(null);
   }
 
   onStep2Next(): void {
@@ -703,7 +826,9 @@ export class JobCardFormComponent implements OnInit {
       powder_coating_required: values.powder_coating_required ?? false,
       powder_coating_qty: values.powder_coating_qty ?? null,
       customer_challan_no: values.customer_challan_no,
+      with_po: values.with_po ?? false,
       customer_po_no: values.customer_po_no,
+      billing_date: values.billing_date,
       status: current?.status || 'Pending',
       processes,
       attachments: this.attachments(),

@@ -295,12 +295,44 @@
           <form class="step-form space-y-4 pt-4" [formGroup]="form">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
+                <label class="field-label">Purchase Order</label>
+                <select formControlName="with_po" class="erp-input">
+                  <option [ngValue]="false">Without PO</option>
+                  <option [ngValue]="true">With PO</option>
+                </select>
+              </div>
+              <div>
                 <label class="field-label">Customer Challan Number</label>
                 <input type="text" formControlName="customer_challan_no" class="erp-input" />
               </div>
+            </div>
+
+            <div *ngIf="form.controls.with_po.value" class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="field-label">Customer PO Number</label>
+                <label class="field-label">Customer PO Number *</label>
                 <input type="text" formControlName="customer_po_no" class="erp-input" />
+                <p *ngIf="isInvalid('customer_po_no')" class="field-error">Customer PO number is required.</p>
+              </div>
+              <div>
+                <label class="field-label">Date of PO</label>
+                <input type="date" formControlName="billing_date" class="erp-input" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="field-label">Attach PO PDF *</label>
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <label class="erp-btn-secondary cursor-pointer inline-flex items-center justify-center px-4 py-2.5">
+                    Choose PDF
+                    <input type="file" class="hidden" accept=".pdf,application/pdf" (change)="onPoFileSelected($event)" />
+                  </label>
+                  <span *ngIf="poAttachmentName()" class="text-xs text-emerald-600 font-semibold truncate">
+                    {{ poAttachmentName() }}
+                  </span>
+                  <button *ngIf="pendingPoFile()" type="button" class="text-xs text-red-500 hover:text-red-400"
+                          (click)="clearPendingPoFile()">
+                    Remove
+                  </button>
+                </div>
+                <p *ngIf="!hasPoAttachment()" class="text-[11px] text-amber-600 mt-1">Upload the customer purchase order PDF.</p>
               </div>
             </div>
             <div class="step-actions">
@@ -384,6 +416,7 @@
           <div class="flex justify-between"><span>Thickness</span><span class="text-gray-900">{{ form.controls.thickness_mm.value || '—' }} mm</span></div>
           <div class="flex justify-between"><span>Job Qty</span><span class="text-gray-900">{{ form.controls.job_qty_req.value || '—' }}</span></div>
           <div class="flex justify-between"><span>Bending</span><span class="text-gray-900">{{ form.controls.bending_required.value ? 'Yes' : 'No' }}</span></div>
+          <div class="flex justify-between"><span>PO</span><span class="text-gray-900">{{ form.controls.with_po.value ? 'With PO' : 'Without PO' }}</span></div>
           <div class="flex justify-between"><span>Status</span><span class="text-emerald-400">{{ jobCard()?.status || 'New' }}</span></div>
         </div>
       </div>
