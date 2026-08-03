@@ -6,9 +6,8 @@ import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { InvoicePrintComponent } from '../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
-import { InvoiceDetail } from '../../features/invoicing-workflow/models/invoice.model';
 import { CustomerLedgerModalComponent } from '../../shared/components/customer-ledger-modal/customer-ledger-modal.component';
+import { InvoiceDetailsModalComponent } from '../../shared/components/invoice-details-modal/invoice-details-modal.component';
 
 interface CustomerDetail {
   id: number;
@@ -77,7 +76,7 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
 @Component({
   selector: 'app-customer-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, InvoicePrintComponent, CustomerLedgerModalComponent],
+  imports: [CommonModule, FormsModule, CustomerLedgerModalComponent, InvoiceDetailsModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -301,73 +300,13 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
         </app-customer-ledger-modal>
       }
 
-      @if (showInvoiceModal()) {
-        <div class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div class="w-full max-w-5xl bg-gray-100 border border-gray-300 shadow-2xl rounded-2xl flex flex-col max-h-[95vh] overflow-hidden">
-            <div class="bg-white px-5 py-4 border-b border-gray-200 flex items-center justify-between shrink-0">
-              <h3 class="font-bold text-lg text-gray-900">Invoice Details</h3>
-              <button type="button" (click)="closeInvoice()" class="text-gray-400 hover:text-gray-800 p-2 rounded-lg hover:bg-gray-100">✕</button>
-            </div>
-            <div class="flex flex-col lg:flex-row flex-1 overflow-hidden">
-              <div class="flex-1 overflow-y-auto bg-gray-100 p-4 relative flex justify-center">
-                @if (invoiceLoading()) {
-                  <div class="absolute inset-0 flex items-center justify-center bg-gray-100/80 z-10">
-                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
-                  </div>
-                }
-                @if (selectedInvoice(); as inv) {
-                  <div class="w-full origin-top transform scale-[0.85] sm:scale-90 md:scale-95 pb-20">
-                    <app-invoice-print [invoice]="inv"></app-invoice-print>
-                  </div>
-                }
-              </div>
-              <div class="w-full lg:w-[350px] bg-white border-l border-gray-200 flex flex-col shrink-0">
-                <div class="p-5 border-b border-gray-200 bg-gray-50/50 text-sm">
-                  <p class="flex justify-between py-1 text-gray-600">
-                    <span>Total:</span>
-                    <span class="font-semibold">₹{{ selectedInvoice()?.total_amount | number:'1.2-2' }}</span>
-                  </p>
-                  <p class="flex justify-between py-1 text-gray-600">
-                    <span>Status:</span>
-                    <span class="font-semibold">{{ selectedInvoice()?.status }}</span>
-                  </p>
-                </div>
-                @if (selectedInvoice()?.status !== 'Paid') {
-                  <div class="p-5 flex-1 overflow-y-auto">
-                    <h4 class="font-bold text-gray-900 mb-4">Record Payment</h4>
-                    <form (ngSubmit)="submitPayment()" class="space-y-4 text-sm">
-                      <div>
-                        <label class="block text-gray-600 mb-1">Amount (₹)</label>
-                        <input type="number" [(ngModel)]="paymentAmount" name="paymentAmount" required min="0.01" step="0.01"
-                               class="w-full p-2.5 rounded-xl border border-gray-300 outline-none focus:border-emerald-500" />
-                      </div>
-                      <div>
-                        <label class="block text-gray-600 mb-1">Payment Mode</label>
-                        <select [(ngModel)]="paymentMode" name="paymentMode" class="w-full p-2.5 rounded-xl border border-gray-300 outline-none">
-                          <option value="Cash">Cash</option>
-                          <option value="Bank Transfer">Bank Transfer</option>
-                          <option value="UPI">UPI</option>
-                          <option value="Cheque">Cheque</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label class="block text-gray-600 mb-1">Reference (optional)</label>
-                        <input type="text" [(ngModel)]="paymentReference" name="paymentReference"
-                               class="w-full p-2.5 rounded-xl border border-gray-300 outline-none" />
-                      </div>
-                      <button type="submit" [disabled]="paymentSubmitting() || !paymentAmount"
-                              class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl font-bold">
-                        {{ paymentSubmitting() ? 'Saving...' : 'Confirm Payment' }}
-                      </button>
-                    </form>
-                  </div>
-                } @else {
-                  <div class="p-5 text-center text-emerald-600 font-semibold text-sm">Fully paid</div>
-                }
-              </div>
-            </div>
-          </div>
-        </div>
+      @if (selectedInvoiceId()) {
+        <app-invoice-details-modal
+          [invoiceId]="selectedInvoiceId()"
+          [customerId]="customerId"
+          (close)="closeInvoice()"
+          (paymentRecorded)="onInvoicePaymentRecorded()">
+        </app-invoice-details-modal>
       }
     </div>
   `,
@@ -412,13 +351,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
 
   showLedgerModal = signal(false);
 
-  selectedInvoice = signal<InvoiceDetail | null>(null);
-  showInvoiceModal = signal(false);
-  invoiceLoading = signal(false);
-  paymentSubmitting = signal(false);
-  paymentAmount: number | '' = '';
-  paymentMode = 'Cash';
-  paymentReference = '';
+  selectedInvoiceId = signal<number | null>(null);
 
   canManageCustomerRate(): boolean {
     return this.auth.hasPermission('customers.rate.manage');
@@ -609,61 +542,19 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   }
 
   openInvoice(invoiceId: number): void {
-    this.showInvoiceModal.set(true);
-    this.invoiceLoading.set(true);
-    this.selectedInvoice.set(null);
-    this.paymentAmount = '';
-    this.paymentReference = '';
-
-    this.api.get<InvoiceDetail>(`invoices/${invoiceId}`).subscribe({
-      next: (inv) => {
-        this.selectedInvoice.set(inv);
-        this.paymentAmount = inv.status === 'Paid' ? '' : Number(inv.total_amount);
-        this.invoiceLoading.set(false);
-      },
-      error: () => {
-        this.notification.error('Failed to load invoice.');
-        this.invoiceLoading.set(false);
-        this.showInvoiceModal.set(false);
-      },
-    });
+    this.selectedInvoiceId.set(invoiceId);
   }
 
   closeInvoice(): void {
-    this.showInvoiceModal.set(false);
-    this.selectedInvoice.set(null);
-    this.paymentAmount = '';
-    this.paymentReference = '';
+    this.selectedInvoiceId.set(null);
   }
 
-  submitPayment(): void {
-    const inv = this.selectedInvoice();
-    if (!inv || !this.paymentAmount) return;
-
-    this.paymentSubmitting.set(true);
-    this.api.post('payments', {
-      invoice_id: inv.id,
-      customer_id: this.customerId,
-      amount: Number(this.paymentAmount),
-      payment_mode: this.paymentMode,
-      reference_no: this.paymentReference,
-      payment_date: new Date().toISOString().split('T')[0],
-    }).subscribe({
-      next: () => {
-        this.notification.success('Payment recorded successfully.');
-        this.paymentSubmitting.set(false);
-        this.closeInvoice();
-        this.loadCustomer();
-        this.loadRecentPayments();
-        if (this.activeTab() === 'invoices') {
-          this.invoicesReload$.next();
-        }
-      },
-      error: (err) => {
-        this.notification.error(err?.error?.error || 'Failed to record payment.');
-        this.paymentSubmitting.set(false);
-      },
-    });
+  onInvoicePaymentRecorded(): void {
+    this.loadCustomer();
+    this.loadRecentPayments();
+    if (this.activeTab() === 'invoices') {
+      this.invoicesReload$.next();
+    }
   }
 
   formatDate(value?: string | null): string {
