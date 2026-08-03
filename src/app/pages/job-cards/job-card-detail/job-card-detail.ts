@@ -10,8 +10,8 @@ import { InvoicePrintComponent } from '../../../features/invoicing-workflow/comp
 import { ChallanPrintComponent } from '../../../features/dispatch-workflow/components/challan-print/challan-print.component';
 import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles } from '../../../features/job-card/models/job-card.model';
 import { JobCardService } from '../../../features/job-card/services/job-card.service';
-import { environment } from '../../../../environments/environment';
 import { hasOperationalPermissions, isAdminRole, isDispatchSupervisorRole, canViewJobCharges } from '../../../core/constants/role.constants';
+import { resolveFileUrl } from '../../../core/utils/file-url.util';
 
 @Component({
   selector: 'app-job-card-detail',
@@ -1038,8 +1038,6 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   fileUrl(filePath: string): string {
-    const origin = environment.apiBaseUrl.replace(/\/api\/?$/, '');
-    const normalizedPath = filePath.startsWith('/') ? filePath : `/${filePath}`;
-    return `${origin}${normalizedPath}`;
+    return resolveFileUrl(filePath);
   }
 }
