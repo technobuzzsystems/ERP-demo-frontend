@@ -82,7 +82,7 @@ interface CustomerListResponse {
             <!-- Invoices column -->
             <div class="space-y-3">
               <h4 class="font-bold text-gray-900 border-b border-gray-200 pb-1.5 flex justify-between sticky top-0 bg-white z-10 pt-1">
-                <span>🧾 Invoices Issued</span>
+                <span>🧾 Unpaid Invoices</span>
                 <span class="text-[10px] text-emerald-500 font-medium">Outstanding Debit</span>
               </h4>
               <div class="space-y-2">
@@ -104,7 +104,7 @@ interface CustomerListResponse {
                   </div>
                 </div>
                 <p *ngIf="ledgerLoading()" class="text-gray-500 text-center py-4">Loading invoices...</p>
-                <p *ngIf="!ledgerLoading() && !selectedCustomerLedger()?.invoices?.length" class="text-gray-500 text-center py-4">No invoices created.</p>
+                <p *ngIf="!ledgerLoading() && !selectedCustomerLedger()?.invoices?.length" class="text-gray-500 text-center py-4">No unpaid invoices.</p>
               </div>
               <div *ngIf="ledgerInvoiceTotal() > 0" class="flex items-center justify-between pt-1 text-[10px] text-gray-500 sticky bottom-0 bg-white pb-1">
                 <span>{{ ledgerInvoiceTotal() }} invoices</span>
@@ -147,7 +147,7 @@ interface CustomerListResponse {
       </div>
 
       <!-- Invoice Details & Record Payment Modal -->
-      <div *ngIf="selectedInvoice()" class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+      <div *ngIf="showInvoiceModal()" class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
         <div class="w-full max-w-5xl bg-gray-100 border border-gray-300 shadow-2xl rounded-2xl flex flex-col max-h-[95vh] overflow-hidden">
           
           <div class="bg-white px-5 py-4 border-b border-gray-200 flex items-center justify-between shrink-0">
@@ -473,6 +473,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
 
   // Invoice & Payment State
   selectedInvoice = signal<InvoiceDetail | null>(null);
+  showInvoiceModal = signal(false);
   invoiceLoading = signal(false);
   paymentSubmitting = signal(false);
   paymentAmount: number | '' = '';
@@ -595,6 +596,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
       invoice_page: this.ledgerInvoicePage(),
       payment_page: this.ledgerPaymentPage(),
       limit: this.ledgerLimit,
+      unpaid_only: true,
     }).subscribe({
       next: res => {
         this.selectedCustomerLedger.set(res);
@@ -725,24 +727,28 @@ export class CustomersComponent implements OnInit, OnDestroy {
   // --- Invoice Viewing and Payment Logic ---
   
   openInvoice(invoiceId: number) {
+    this.showInvoiceModal.set(true);
     this.invoiceLoading.set(true);
     this.selectedInvoice.set(null);
     this.paymentAmount = '';
     this.paymentReference = '';
     
-    this.api.get<InvoiceDetail>(`billing/invoices/${invoiceId}`).subscribe({
+    this.api.get<InvoiceDetail>(`invoices/${invoiceId}`).subscribe({
       next: (inv) => {
         this.selectedInvoice.set(inv);
+        this.paymentAmount = inv.status === 'Paid' ? '' : Number(inv.total_amount);
         this.invoiceLoading.set(false);
       },
-      error: (err) => {
+      error: () => {
         this.notification.error('Error fetching invoice details.');
         this.invoiceLoading.set(false);
+        this.showInvoiceModal.set(false);
       }
     });
   }
 
   closeInvoice() {
+    this.showInvoiceModal.set(false);
     this.selectedInvoice.set(null);
     this.paymentAmount = '';
     this.paymentReference = '';
@@ -765,7 +771,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
       payment_date: new Date().toISOString().split('T')[0]
     };
 
-    this.api.post('billing/payments', payload).subscribe({
+    this.api.post('payments', payload).subscribe({
       next: () => {
         this.notification.success('Payment recorded successfully');
         this.paymentSubmitting.set(false);
