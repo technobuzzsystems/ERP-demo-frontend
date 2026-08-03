@@ -26,6 +26,7 @@ import {
   JobCardAttachment,
   JobCardAttachmentType,
   JobCardDetail,
+  JobCardFormPayload,
   createEmptyJobCardPayload,
   formPayloadToApi,
   jobCardToFormPayload,
@@ -36,8 +37,11 @@ import { PageBackNavComponent } from '../../../../shared/components/page-back-na
 type FormControlName =
   | 'customer_id'
   | 'customer_email'
+  | 'customer_mobile'
+  | 'customer_address'
   | 'job_date'
   | 'programmer_name'
+  | 'programmer_user_id'
   | 'auto_card_drawing'
   | 'with_material'
   | 'material_name'
@@ -47,13 +51,17 @@ type FormControlName =
   | 'bending_drawing_attached'
   | 'job_qty_req'
   | 'bending_stroke_req'
-  | 'welding_qty_req'
-  | 'buffing_qty_req'
+  | 'fabrication_required'
+  | 'fabrication_qty'
+  | 'powder_coating_required'
+  | 'powder_coating_qty'
   | 'machine_no'
   | 'machine_operator_id'
   | 'bending_operator_id'
   | 'customer_challan_no'
-  | 'customer_po_no';
+  | 'with_po'
+  | 'customer_po_no'
+  | 'billing_date';
 
 const REQUIRED_FIELD_LABELS: Record<FormControlName, string> = {
   customer_id: 'Customer',
@@ -62,27 +70,37 @@ const REQUIRED_FIELD_LABELS: Record<FormControlName, string> = {
   thickness_mm: 'Thickness (mm)',
   job_qty_req: 'Required Job Quantity',
   customer_email: 'Customer Email',
+  customer_mobile: 'Customer Mobile',
+  customer_address: 'Customer Address',
   programmer_name: 'Programmer Name',
+  programmer_user_id: 'Designer',
   auto_card_drawing: 'AutoCAD Drawing',
   with_material: 'Material Provided',
   gas_type: 'Gas Type',
   bending_required: 'Bending Required',
   bending_drawing_attached: 'Bending Drawing',
   bending_stroke_req: 'Bending Strokes',
-  welding_qty_req: 'Welding Quantity',
-  buffing_qty_req: 'Buffing Quantity',
+  fabrication_required: 'Fabrication',
+  fabrication_qty: 'Fabrication Quantity',
+  powder_coating_required: 'Powder Coating',
+  powder_coating_qty: 'Powder Coating Quantity',
   machine_no: 'Machine',
   machine_operator_id: 'Cutting Operator',
   bending_operator_id: 'Bending Operator',
   customer_challan_no: 'Customer Challan',
+  with_po: 'PO Type',
   customer_po_no: 'Customer PO',
+  billing_date: 'PO Date',
 };
 
 const FIELD_STEP_INDEX: Partial<Record<FormControlName, number>> = {
   customer_id: 0,
   job_date: 0,
   customer_email: 0,
+  customer_mobile: 0,
+  customer_address: 0,
   programmer_name: 1,
+  programmer_user_id: 1,
   auto_card_drawing: 1,
   with_material: 1,
   material_name: 1,
@@ -92,13 +110,17 @@ const FIELD_STEP_INDEX: Partial<Record<FormControlName, number>> = {
   bending_drawing_attached: 2,
   job_qty_req: 3,
   bending_stroke_req: 3,
-  welding_qty_req: 3,
-  buffing_qty_req: 3,
+  fabrication_required: 3,
+  fabrication_qty: 3,
+  powder_coating_required: 3,
+  powder_coating_qty: 3,
   machine_no: 4,
   machine_operator_id: 4,
   bending_operator_id: 4,
   customer_challan_no: 5,
+  with_po: 5,
   customer_po_no: 5,
+  billing_date: 5,
 };
 
 @Component({
@@ -146,10 +168,13 @@ export class JobCardFormComponent implements OnInit {
   readonly machineOperators = signal<any[]>([]);
   readonly bendingOperators = signal<any[]>([]);
   readonly designers = signal<any[]>([]);
+  readonly materials = signal<{ id: number; material_name: string; material_rate?: number; density?: number }[]>([]);
   readonly attachments = signal<JobCardAttachment[]>([]);
   readonly pendingUploadType = signal<JobCardAttachmentType>('DXF');
+  readonly pendingAttachments = signal<{ type: JobCardAttachmentType; file: File }[]>([]);
   readonly pendingAutoCADFile = signal<File | null>(null);
   readonly pendingBendingFile = signal<File | null>(null);
+  readonly pendingPoFile = signal<File | null>(null);
   readonly showUploadRequiredPopup = signal<{ type: 'autocad' | 'bending' } | null>(null);
 
   readonly customerSearchCtrl = new FormControl<string | any>('');
@@ -168,31 +193,39 @@ export class JobCardFormComponent implements OnInit {
   readonly form = new FormGroup({
     customer_id: new FormControl<number | ''>('', { validators: [Validators.required] }),
     customer_email: new FormControl('', { nonNullable: true }),
+    customer_mobile: new FormControl('', { nonNullable: true }),
+    customer_address: new FormControl('', { nonNullable: true }),
     job_date: new FormControl(new Date().toISOString().slice(0, 10), {
       nonNullable: true,
       validators: [Validators.required],
     }),
     programmer_name: new FormControl('', { nonNullable: true }),
+    programmer_user_id: new FormControl<number | ''>('', { validators: [Validators.required] }),
     auto_card_drawing: new FormControl(false, { nonNullable: true }),
     with_material: new FormControl(false, { nonNullable: true }),
-    material_name: new FormControl('MS', { nonNullable: true, validators: [Validators.required] }),
+    material_name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     thickness_mm: new FormControl<number | null>(1.5, { validators: [Validators.required, Validators.min(0.01)] }),
     gas_type: new FormControl<'Oxygen' | 'Nitrogen' | 'Air'>('Nitrogen', { nonNullable: true }),
     bending_required: new FormControl(false, { nonNullable: true }),
     bending_drawing_attached: new FormControl(false, { nonNullable: true }),
     job_qty_req: new FormControl<number | null>(null),
     bending_stroke_req: new FormControl<number | null>(0),
-    welding_qty_req: new FormControl<number | null>(0),
-    buffing_qty_req: new FormControl<number | null>(0),
+    fabrication_required: new FormControl(false, { nonNullable: true }),
+    fabrication_qty: new FormControl<number | null>(null),
+    powder_coating_required: new FormControl(false, { nonNullable: true }),
+    powder_coating_qty: new FormControl<number | null>(null),
     machine_no: new FormControl<number | null>(null),
     machine_operator_id: new FormControl<number | null>(null),
     bending_operator_id: new FormControl<number | null>(null),
     customer_challan_no: new FormControl('', { nonNullable: true }),
+    with_po: new FormControl(false, { nonNullable: true }),
     customer_po_no: new FormControl('', { nonNullable: true }),
+    billing_date: new FormControl('', { nonNullable: true }),
   });
 
   ngOnInit(): void {
     this.loadCustomers();
+    this.loadMaterials();
     this.loadOperators();
 
     const idParam = this.route.snapshot.paramMap.get('id');
@@ -201,6 +234,13 @@ export class JobCardFormComponent implements OnInit {
       this.loadJobCard(Number(idParam));
     } else {
       this.loading.set(false);
+      const currentUser = this.auth.currentUser();
+      if (!this.isAdminCreator() && currentUser?.id) {
+        this.form.patchValue({
+          programmer_user_id: currentUser.id,
+          programmer_name: currentUser.full_name || currentUser.username || '',
+        });
+      }
     }
 
     this.form.controls.bending_required.valueChanges
@@ -211,6 +251,33 @@ export class JobCardFormComponent implements OnInit {
           this.form.controls.bending_operator_id.setValue(null);
           this.form.controls.bending_stroke_req.setValue(0);
         }
+      });
+
+    this.form.controls.fabrication_required.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((required) => {
+        if (!required) {
+          this.form.controls.fabrication_qty.setValue(null);
+        }
+      });
+
+    this.form.controls.powder_coating_required.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((required) => {
+        if (!required) {
+          this.form.controls.powder_coating_qty.setValue(null);
+        }
+      });
+
+    this.form.controls.with_po.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((withPo) => {
+        if (!withPo) {
+          this.form.controls.customer_po_no.setValue('');
+          this.form.controls.billing_date.setValue('');
+          this.pendingPoFile.set(null);
+        }
+        this.updatePoValidators(withPo);
       });
 
     this.form.controls.customer_id.valueChanges
@@ -252,6 +319,10 @@ export class JobCardFormComponent implements OnInit {
     return this.auth.hasPermission('jobcards.create') || this.auth.hasPermission('jobcards.edit');
   }
 
+  isAdminCreator(): boolean {
+    return this.auth.hasPermission('jobcards.view_all');
+  }
+
   canPrint(): boolean {
     return this.auth.hasPermission('jobcards.print');
   }
@@ -259,6 +330,46 @@ export class JobCardFormComponent implements OnInit {
   isInvalid(controlName: FormControlName): boolean {
     const control = this.form.controls[controlName];
     return control.invalid && (control.dirty || control.touched);
+  }
+
+  private updatePoValidators(withPo: boolean): void {
+    const poControl = this.form.controls.customer_po_no;
+    if (withPo) {
+      poControl.setValidators([Validators.required]);
+    } else {
+      poControl.clearValidators();
+    }
+    poControl.updateValueAndValidity({ emitEvent: false });
+  }
+
+  loadMaterials(): void {
+    this.api.get<{ materials: { id: number; material_name: string; material_rate?: number; density?: number }[] }>(
+      'materials',
+      { page: 1, limit: 500 },
+    ).subscribe({
+      next: (res) => {
+        this.materials.set(res.materials ?? []);
+        this.applyDefaultMaterial();
+      },
+      error: () => this.notification.error('Failed to load materials.'),
+    });
+  }
+
+  materialOptionExists(name: string): boolean {
+    return this.materials().some((m) => m.material_name === name);
+  }
+
+  private applyDefaultMaterial(): void {
+    if (this.isEditMode()) return;
+
+    const list = this.materials();
+    if (!list.length) return;
+
+    const current = this.form.controls.material_name.value?.trim();
+    if (current && this.materialOptionExists(current)) return;
+
+    const ms = list.find((m) => m.material_name.toUpperCase() === 'MS');
+    this.form.controls.material_name.setValue(ms?.material_name ?? list[0].material_name);
   }
 
   loadCustomers(): void {
@@ -279,16 +390,21 @@ export class JobCardFormComponent implements OnInit {
   }
 
   loadOperators(): void {
+    const isOperator = (o: any) => {
+      const roleCode = o.roleRecord?.role_code || '';
+      return !['ADMIN', 'DESIGNER', 'SUPERVISOR', 'PO_MANAGER', 'ACCOUNTANT'].includes(roleCode);
+    };
+
     this.jobCardService.getAssignableOperators('machine').subscribe({
-      next: (res) => this.machineOperators.set(res.operators || []),
+      next: (res) => this.machineOperators.set((res.operators || []).filter(isOperator)),
     });
     this.jobCardService.getAssignableOperators('bending').subscribe({
-      next: (res) => this.bendingOperators.set(res.operators || []),
+      next: (res) => this.bendingOperators.set((res.operators || []).filter(isOperator)),
     });
     this.jobCardService.getAssignableOperators('designer').subscribe({
       next: (res) => {
         const designers = (res.operators || []).filter(
-          (d: any) => d.username?.toLowerCase() !== 'admin' && d.roleRecord?.role_code !== 'admin'
+          (d: any) => d.username?.toLowerCase() !== 'admin' && d.roleRecord?.role_code !== 'ADMIN'
         );
         this.designers.set(designers);
       },
@@ -303,7 +419,13 @@ export class JobCardFormComponent implements OnInit {
         this.isLocked.set(Boolean(job.is_locked));
         this.attachments.set(job.attachments || []);
         this.form.patchValue(jobCardToFormPayload(job));
-        
+        if (job.material_name && !this.materialOptionExists(job.material_name)) {
+          this.materials.update((list) => [
+            ...list,
+            { id: 0, material_name: job.material_name },
+          ]);
+        }
+
         const customer = this.customers().find((c: any) => c.id === job.customer_id);
         if (customer) {
            this.customerSearchCtrl.setValue(customer, { emitEvent: false });
@@ -312,6 +434,7 @@ export class JobCardFormComponent implements OnInit {
         if (job.is_locked) {
           this.form.disable();
         }
+        this.updatePoValidators(this.form.controls.with_po.value);
         this.loading.set(false);
       },
       error: () => {
@@ -325,6 +448,12 @@ export class JobCardFormComponent implements OnInit {
     const customer = this.customers().find((c) => c.id === customerId);
     if (customer?.email && !this.form.controls.customer_email.value) {
       this.form.controls.customer_email.setValue(customer.email);
+    }
+    if (customer?.mobile && !this.form.controls.customer_mobile.value) {
+      this.form.controls.customer_mobile.setValue(customer.mobile);
+    }
+    if (customer?.address && !this.form.controls.customer_address.value) {
+      this.form.controls.customer_address.setValue(customer.address);
     }
 
     this.api.get<any>('inquiries', { customer_id: customerId, limit: 100 }).subscribe({
@@ -341,11 +470,22 @@ export class JobCardFormComponent implements OnInit {
 
   buildPayload() {
     const customerId = this.form.controls.customer_id.value;
-    return formPayloadToApi({
+    const values = this.form.getRawValue();
+    const raw: JobCardFormPayload = {
       ...createEmptyJobCardPayload(),
-      ...this.form.getRawValue(),
+      ...values,
       customer_id: customerId === null ? '' : customerId,
-    });
+      programmer_user_id: values.programmer_user_id ?? '',
+    };
+
+    const selectedDesigner = this.designers().find(
+      (d) => d.id === Number(this.form.controls.programmer_user_id.value),
+    );
+    if (selectedDesigner) {
+      raw.programmer_name = selectedDesigner.full_name || selectedDesigner.username || raw.programmer_name;
+    }
+
+    return formPayloadToApi(raw);
   }
 
   submitJobCard(): void {
@@ -372,6 +512,11 @@ export class JobCardFormComponent implements OnInit {
       }
     }
 
+    if (this.form.controls.with_po.value && !this.hasPoAttachment()) {
+      this.notification.error('Please attach the customer PO PDF.');
+      return;
+    }
+
     this.saving.set(true);
     const payload = this.buildPayload();
     const request = isUpdate
@@ -388,6 +533,10 @@ export class JobCardFormComponent implements OnInit {
         
         const fileToUpload = this.pendingAutoCADFile();
         const bendingFileToUpload = this.pendingBendingFile();
+        const poFileToUpload = this.pendingPoFile();
+        const poAttachmentToRemove = !this.form.controls.with_po.value
+          ? this.attachments().find((a) => a.attachment_type === 'CUSTOMER_PO')
+          : undefined;
         
         const uploads: Observable<any>[] = [];
         if (this.form.controls.auto_card_drawing.value && fileToUpload) {
@@ -396,30 +545,60 @@ export class JobCardFormComponent implements OnInit {
         if (this.form.controls.bending_required.value && this.form.controls.bending_drawing_attached.value && bendingFileToUpload) {
           uploads.push(this.jobCardService.uploadAttachment(job.id, 'CUSTOMER_DRAWING', bendingFileToUpload));
         }
+        if (this.form.controls.with_po.value && poFileToUpload) {
+          uploads.push(this.jobCardService.uploadAttachment(job.id, 'CUSTOMER_PO', poFileToUpload));
+        }
+        for (const pending of this.pendingAttachments()) {
+          uploads.push(this.jobCardService.uploadAttachment(job.id, pending.type, pending.file));
+        }
 
-        if (uploads.length > 0) {
-          forkJoin(uploads).subscribe({
-             next: (results) => {
-                const newAttachments = results.map(res => res.attachment);
-                this.attachments.update(items => [...items, ...newAttachments]);
+        const finalizeUploads = () => {
+          if (uploads.length > 0) {
+            forkJoin(uploads).subscribe({
+              next: (results) => {
+                const newAttachments = results.map((res) => res.attachment);
+                this.attachments.update((items) => [...items, ...newAttachments]);
+                this.pendingAttachments.set([]);
+                this.pendingAutoCADFile.set(null);
+                this.pendingBendingFile.set(null);
+                this.pendingPoFile.set(null);
                 this.saving.set(false);
-                this.notification.success(isUpdate ? `Job Card ${job.job_number} updated with drawings.` : `Job Card ${job.job_number} created with drawings.`);
+                this.notification.success(isUpdate ? `Job Card ${job.job_number} updated with files.` : `Job Card ${job.job_number} created with files.`);
                 this.router.navigate(['/job-cards']);
-             },
-             error: (err) => {
+              },
+              error: (err) => {
                 this.saving.set(false);
-                this.notification.error(err?.error?.error || 'Job card saved, but failed to upload some drawings.');
+                this.notification.error(err?.error?.error || 'Job card saved, but failed to upload some files.');
                 this.router.navigate(['/job-cards']);
-             }
+              },
+            });
+            return;
+          }
+
+          this.saving.set(false);
+          this.notification.success(
+            isUpdate ? `Job Card ${job.job_number} updated.` : `Job Card ${job.job_number} created.`
+          );
+          this.router.navigate(['/job-cards']);
+        };
+
+        if (poAttachmentToRemove) {
+          this.jobCardService.deleteAttachment(job.id, poAttachmentToRemove.id).subscribe({
+            next: () => {
+              this.attachments.update((items) => items.filter((a) => a.id !== poAttachmentToRemove.id));
+              finalizeUploads();
+            },
+            error: () => {
+              this.saving.set(false);
+              this.notification.error('Job card saved, but failed to remove PO attachment.');
+              this.router.navigate(['/job-cards']);
+            },
           });
           return;
         }
 
-        this.saving.set(false);
-        this.notification.success(
-          isUpdate ? `Job Card ${job.job_number} updated.` : `Job Card ${job.job_number} created.`
-        );
-        this.router.navigate(['/job-cards']);
+        finalizeUploads();
+        return;
       },
       error: (err) => {
         this.saving.set(false);
@@ -446,6 +625,65 @@ export class JobCardFormComponent implements OnInit {
     } else {
       this.pendingBendingFile.set(null);
     }
+  }
+
+  onPoFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      this.notification.error('PO attachment must be a PDF file.');
+      input.value = '';
+      return;
+    }
+
+    const jobId = this.jobCardId();
+    if (!jobId) {
+      this.pendingPoFile.set(file);
+      input.value = '';
+      return;
+    }
+
+    const existing = this.attachments().find((a) => a.attachment_type === 'CUSTOMER_PO');
+    const upload = () => {
+      this.jobCardService.uploadAttachment(jobId, 'CUSTOMER_PO', file).subscribe({
+        next: (res) => {
+          this.attachments.update((items) => [
+            ...items.filter((a) => a.attachment_type !== 'CUSTOMER_PO'),
+            res.attachment,
+          ]);
+          this.pendingPoFile.set(null);
+          this.notification.success('PO PDF uploaded.');
+          input.value = '';
+        },
+        error: (err) => this.notification.error(err?.error?.error || 'Failed to upload PO PDF.'),
+      });
+    };
+
+    if (existing) {
+      this.jobCardService.deleteAttachment(jobId, existing.id).subscribe({
+        next: () => upload(),
+        error: () => this.notification.error('Failed to replace PO attachment.'),
+      });
+      return;
+    }
+
+    upload();
+  }
+
+  hasPoAttachment(): boolean {
+    return this.attachments().some((a) => a.attachment_type === 'CUSTOMER_PO') || !!this.pendingPoFile();
+  }
+
+  poAttachmentName(): string {
+    const uploaded = this.attachments().find((a) => a.attachment_type === 'CUSTOMER_PO');
+    if (uploaded) return uploaded.filename;
+    return this.pendingPoFile()?.name || '';
+  }
+
+  clearPendingPoFile(): void {
+    this.pendingPoFile.set(null);
   }
 
   onStep2Next(): void {
@@ -502,7 +740,8 @@ export class JobCardFormComponent implements OnInit {
 
     const jobId = this.jobCardId();
     if (!jobId) {
-      this.notification.error('Create the job card first, then upload attachments.');
+      this.pendingAttachments.update((items) => [...items, { type: this.pendingUploadType(), file }]);
+      this.notification.success(`${file.name} queued for upload.`);
       input.value = '';
       return;
     }
@@ -515,6 +754,10 @@ export class JobCardFormComponent implements OnInit {
       },
       error: (err) => this.notification.error(err?.error?.error || 'Upload failed.'),
     });
+  }
+
+  removePendingAttachment(index: number): void {
+    this.pendingAttachments.update((items) => items.filter((_, i) => i !== index));
   }
 
   removeAttachment(attachment: JobCardAttachment): void {
@@ -542,8 +785,6 @@ export class JobCardFormComponent implements OnInit {
     const processes = [
       { particular: 'Job Qty', required_qty: values.job_qty_req ?? 0, actual_qty: 0, remark: '' },
       { particular: 'Bending Stroke', required_qty: values.bending_stroke_req ?? 0, actual_qty: 0, remark: '' },
-      { particular: 'Welding Qty', required_qty: values.welding_qty_req ?? 0, actual_qty: 0, remark: '' },
-      { particular: 'Buffing Qty', required_qty: values.buffing_qty_req ?? 0, actual_qty: 0, remark: '' },
     ];
 
     return {
@@ -559,9 +800,12 @@ export class JobCardFormComponent implements OnInit {
             company_name: customer.company_name,
             mobile: customer.mobile,
             email: customer.email,
+            address: customer.address,
           }
         : current?.customer,
       customer_email: values.customer_email,
+      customer_mobile: values.customer_mobile,
+      customer_address: values.customer_address,
       programmer_name: values.programmer_name,
       auto_card_drawing: values.auto_card_drawing,
       with_material: values.with_material,
@@ -577,8 +821,14 @@ export class JobCardFormComponent implements OnInit {
       bending_operator:
         this.bendingOperators().find((o) => o.id === values.bending_operator_id)?.full_name ||
         current?.bending_operator,
+      fabrication_required: values.fabrication_required ?? false,
+      fabrication_qty: values.fabrication_qty ?? null,
+      powder_coating_required: values.powder_coating_required ?? false,
+      powder_coating_qty: values.powder_coating_qty ?? null,
       customer_challan_no: values.customer_challan_no,
+      with_po: values.with_po ?? false,
       customer_po_no: values.customer_po_no,
+      billing_date: values.billing_date,
       status: current?.status || 'Pending',
       processes,
       attachments: this.attachments(),

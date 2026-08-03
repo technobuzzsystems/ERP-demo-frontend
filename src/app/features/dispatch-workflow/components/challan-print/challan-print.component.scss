@@ -1,0 +1,30 @@
+:host {
+  display: block;
+}
+
+.challan-container {
+  max-width: 28rem;
+  padding: 1.25rem;
+}
+
+@media print {
+  :host {
+    display: block;
+    width: 100%;
+  }
+
+  .challan-container {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .challan-header h1 {
+    font-size: 18px;
+  }
+
+  .challan-fields {
+    font-size: 13px;
+  }
+}

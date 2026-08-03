@@ -72,13 +72,17 @@
               </div>
               <div>
                 <label class="field-label">Customer Mobile</label>
-                <input type="text" class="erp-input" readonly
-                       [value]="selectedCustomer()?.mobile || ''"
-                       placeholder="Auto-filled from customer" />
+                <input type="text" formControlName="customer_mobile" class="erp-input" placeholder="Optional" />
               </div>
               <div>
                 <label class="field-label">Customer Email</label>
                 <input type="email" formControlName="customer_email" class="erp-input" placeholder="Optional" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="field-label">Customer Address</label>
+                <textarea class="erp-input" rows="2"
+                          formControlName="customer_address"
+                          placeholder="Auto-filled from customer (Editable for this job)"></textarea>
               </div>
             </div>
             <div class="step-actions">
@@ -92,13 +96,18 @@
           <form class="step-form space-y-4 pt-4" [formGroup]="form">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="field-label">Designer / Programmer</label>
-                <select formControlName="programmer_name" class="erp-input">
-                  <option value="">Select designer...</option>
-                  <option *ngFor="let d of designers()" [value]="d.full_name || d.username">
-                    {{ d.full_name || d.username }}
-                  </option>
-                </select>
+                <label class="field-label">Designer / Programmer *</label>
+                @if (isAdminCreator()) {
+                  <select formControlName="programmer_user_id" class="erp-input">
+                    <option value="">Select designer...</option>
+                    <option *ngFor="let d of designers()" [ngValue]="d.id">
+                      {{ d.full_name || d.username }}
+                    </option>
+                  </select>
+                  <p *ngIf="isInvalid('programmer_user_id')" class="field-error">Designer is required.</p>
+                } @else {
+                  <input type="text" formControlName="programmer_name" class="erp-input" readonly />
+                }
               </div>
               <div class="flex flex-col gap-3 pt-6">
                 <div class="flex items-center gap-6">
@@ -130,7 +139,15 @@
               </div>
               <div>
                 <label class="field-label">Material *</label>
-                <input type="text" formControlName="material_name" class="erp-input" placeholder="e.g. MS, SS" />
+                <select formControlName="material_name" class="erp-input">
+                  <option value="" disabled>Select material...</option>
+                  <option *ngFor="let material of materials()" [value]="material.material_name">
+                    {{ material.material_name }}
+                  </option>
+                </select>
+                <p *ngIf="!materials().length" class="text-[11px] text-amber-600 mt-1">
+                  No materials in master. Ask admin to add materials first.
+                </p>
                 <p *ngIf="isInvalid('material_name')" class="field-error">Material is required.</p>
               </div>
               <div>
@@ -204,13 +221,25 @@
                 <input type="number" formControlName="bending_stroke_req" class="erp-input"
                        [disabled]="!form.controls.bending_required.value" />
               </div>
-              <div>
-                <label class="field-label">Welding Quantity</label>
-                <input type="number" formControlName="welding_qty_req" class="erp-input" min="0" />
+              <div class="flex flex-col gap-3">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" formControlName="fabrication_required" class="accent-emerald-500" />
+                  <span class="font-semibold">Fabrication Required</span>
+                </label>
+                <div *ngIf="form.controls.fabrication_required.value">
+                  <label class="field-label">Fabrication Quantity</label>
+                  <input type="number" formControlName="fabrication_qty" class="erp-input" min="0" />
+                </div>
               </div>
-              <div>
-                <label class="field-label">Buffing Quantity</label>
-                <input type="number" formControlName="buffing_qty_req" class="erp-input" min="0" />
+              <div class="flex flex-col gap-3">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" formControlName="powder_coating_required" class="accent-emerald-500" />
+                  <span class="font-semibold">Powder Coating Required</span>
+                </label>
+                <div *ngIf="form.controls.powder_coating_required.value">
+                  <label class="field-label">Powder Coating Quantity</label>
+                  <input type="number" formControlName="powder_coating_qty" class="erp-input" min="0" />
+                </div>
               </div>
             </div>
             <div class="step-actions">
@@ -223,7 +252,9 @@
         <!-- Section 5 -->
         <mat-step label="Machine Assignment">
           <form class="step-form space-y-4 pt-4" [formGroup]="form">
-            <p class="text-xs text-gray-500">Machine and operator assignment can also be done later by Production Manager.</p>
+            <p class="text-xs text-gray-500">
+              Select machine and operators. The cutting operator will only see this job after the designer uploads NC/NCEX and releases it.
+            </p>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="field-label">Machine</label>
@@ -264,12 +295,44 @@
           <form class="step-form space-y-4 pt-4" [formGroup]="form">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
+                <label class="field-label">Purchase Order</label>
+                <select formControlName="with_po" class="erp-input">
+                  <option [ngValue]="false">Without PO</option>
+                  <option [ngValue]="true">With PO</option>
+                </select>
+              </div>
+              <div>
                 <label class="field-label">Customer Challan Number</label>
                 <input type="text" formControlName="customer_challan_no" class="erp-input" />
               </div>
+            </div>
+
+            <div *ngIf="form.controls.with_po.value" class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="field-label">Customer PO Number</label>
+                <label class="field-label">Customer PO Number *</label>
                 <input type="text" formControlName="customer_po_no" class="erp-input" />
+                <p *ngIf="isInvalid('customer_po_no')" class="field-error">Customer PO number is required.</p>
+              </div>
+              <div>
+                <label class="field-label">Date of PO</label>
+                <input type="date" formControlName="billing_date" class="erp-input" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="field-label">Attach PO PDF *</label>
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <label class="erp-btn-secondary cursor-pointer inline-flex items-center justify-center px-4 py-2.5">
+                    Choose PDF
+                    <input type="file" class="hidden" accept=".pdf,application/pdf" (change)="onPoFileSelected($event)" />
+                  </label>
+                  <span *ngIf="poAttachmentName()" class="text-xs text-emerald-600 font-semibold truncate">
+                    {{ poAttachmentName() }}
+                  </span>
+                  <button *ngIf="pendingPoFile()" type="button" class="text-xs text-red-500 hover:text-red-400"
+                          (click)="clearPendingPoFile()">
+                    Remove
+                  </button>
+                </div>
+                <p *ngIf="!hasPoAttachment()" class="text-[11px] text-amber-600 mt-1">Upload the customer purchase order PDF.</p>
               </div>
             </div>
             <div class="step-actions">
@@ -280,9 +343,14 @@
         </mat-step>
 
         <!-- Section 7 -->
-        <mat-step label="Attachments">
+        <mat-step label="Attachments" *ngIf="canCreateOrEdit()">
           <div class="step-form space-y-4 pt-4">
-            <p class="text-xs text-gray-500">Upload DXF, DWG, NC, NCEX, Nesting Report, and Customer Drawing files after the job card is created.</p>
+            <p class="text-xs text-gray-500">
+              Upload DXF, DWG, NC, NCEX, Nesting Report, and Customer Drawing files.
+              @if (!jobCardId()) {
+                Select files here — they will upload when you create the job card.
+              }
+            </p>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -296,6 +364,21 @@
                   Upload File
                   <input type="file" class="hidden" [accept]="getAcceptForType(pendingUploadType())" (change)="onAttachmentSelected($event)" />
                 </label>
+              </div>
+            </div>
+
+            <div *ngIf="pendingAttachments().length" class="space-y-2">
+              <p class="text-[11px] font-semibold text-amber-600">Queued for upload</p>
+              <div *ngFor="let pending of pendingAttachments(); let i = index"
+                   class="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2 text-sm">
+                <div>
+                  <span class="text-amber-600 font-semibold">{{ pending.type }}</span>
+                  <span class="text-gray-500 mx-2">·</span>
+                  <span>{{ pending.file.name }}</span>
+                </div>
+                <button type="button" class="text-red-400 hover:text-red-300 text-xs" (click)="removePendingAttachment(i)">
+                  Remove
+                </button>
               </div>
             </div>
 
@@ -333,6 +416,7 @@
           <div class="flex justify-between"><span>Thickness</span><span class="text-gray-900">{{ form.controls.thickness_mm.value || '—' }} mm</span></div>
           <div class="flex justify-between"><span>Job Qty</span><span class="text-gray-900">{{ form.controls.job_qty_req.value || '—' }}</span></div>
           <div class="flex justify-between"><span>Bending</span><span class="text-gray-900">{{ form.controls.bending_required.value ? 'Yes' : 'No' }}</span></div>
+          <div class="flex justify-between"><span>PO</span><span class="text-gray-900">{{ form.controls.with_po.value ? 'With PO' : 'Without PO' }}</span></div>
           <div class="flex justify-between"><span>Status</span><span class="text-emerald-400">{{ jobCard()?.status || 'New' }}</span></div>
         </div>
       </div>

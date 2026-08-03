@@ -1,0 +1,115 @@
+<div class="print:hidden flex items-center justify-between p-4 bg-white border-b border-gray-200">
+  <button type="button" (click)="goBack()" class="flex items-center gap-2 text-gray-600 hover:text-gray-900 font-medium px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+    <lucide-angular [img]="ArrowLeftIcon" size="18"></lucide-angular>
+    Back
+  </button>
+  <button type="button" (click)="printReport()" class="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-500 transition-colors shadow-sm">
+    <lucide-angular [img]="PrinterIcon" size="18"></lucide-angular>
+    Print Report
+  </button>
+</div>
+
+@if (loading()) {
+  <div class="flex items-center justify-center py-20 print:hidden">
+    <div class="animate-spin rounded-full h-9 w-9 border-2 border-emerald-600 border-t-transparent"></div>
+  </div>
+} @else if (jobCard()) {
+  <div class="qc-report-wrap">
+    <article id="quality-check-report" class="qc-report">
+      <header class="qc-report-header">
+        <div class="qc-report-brand">
+          <span class="qc-report-brand-name">HINDUSTAN LASER</span>
+          <span class="qc-report-brand-sub">Production Quality Control</span>
+        </div>
+        <div class="qc-report-title-block">
+          <h2 class="qc-report-title">Cutting Quality Report</h2>
+          <span class="qc-report-badge">{{ jobCard()?.job_number }}</span>
+        </div>
+      </header>
+
+      <section class="qc-section">
+        <div class="qc-section-head">
+          <lucide-angular [img]="ClipboardCheckIcon" size="16"></lucide-angular>
+          <span>Job Identification</span>
+        </div>
+        <div class="qc-info-grid qc-info-grid--3">
+          <div class="qc-info-cell">
+            <span class="qc-label">Job Card No.</span>
+            <span class="qc-value">{{ jobCard()?.job_number }}</span>
+          </div>
+          <div class="qc-info-cell">
+            <span class="qc-label">Customer</span>
+            <span class="qc-value">{{ jobCard()?.customer?.company_name || jobCard()?.customer?.name || 'N/A' }}</span>
+          </div>
+          <div class="qc-info-cell">
+            <span class="qc-label">Gas Type</span>
+            <span class="qc-value">{{ jobCard()?.gas_type || 'N/A' }}</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="qc-section">
+        <div class="qc-section-head">
+          <lucide-angular [img]="LayersIcon" size="16"></lucide-angular>
+          <span>Material Specification</span>
+        </div>
+        <div class="qc-form-grid">
+          <div class="qc-field">
+            <span class="qc-field-label">Material</span>
+            <div class="qc-field-readout">{{ materialName() }}</div>
+          </div>
+          <div class="qc-field">
+            <span class="qc-field-label">Thickness (mm)</span>
+            <div class="qc-field-readout">{{ thicknessMm() }} mm</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="qc-section">
+        <div class="qc-section-head">
+          <lucide-angular [img]="PackageIcon" size="16"></lucide-angular>
+          <span>Quantity Verification</span>
+        </div>
+
+        <div class="qc-qty-panel" [class.qc-qty-panel--mismatch]="qtyMismatch()">
+          <div class="qc-qty-box">
+            <span class="qc-qty-label">Job Quantity</span>
+            <span class="qc-qty-number">{{ jobQty() }}</span>
+            <span class="qc-qty-note">From job card</span>
+          </div>
+          <div class="qc-qty-arrow" aria-hidden="true">→</div>
+          <div class="qc-qty-box qc-qty-box--actual">
+            <span class="qc-qty-label">Actual Quantity</span>
+            <span class="qc-qty-number qc-qty-number--actual">{{ actualQty() }}</span>
+            <span class="qc-qty-note">As inspected</span>
+          </div>
+        </div>
+
+        @if (qtyMismatch() && deviationReason()) {
+          <div class="qc-deviation-box">
+            <span class="qc-field-label">Reason for quantity difference</span>
+            <p class="qc-deviation-text">{{ deviationReason() }}</p>
+          </div>
+        }
+      </section>
+
+      <footer class="qc-report-footer">
+        <div class="qc-sign-block">
+          <span class="qc-label">Inspected By</span>
+          <span class="qc-sign-line">{{ inspectedByName() }}</span>
+        </div>
+        <div class="qc-sign-block">
+          <span class="qc-label">Date</span>
+          <span class="qc-sign-line">
+            @if (reportDate()) {
+              {{ reportDate() | date:'dd MMM yyyy, h:mm a' }}
+            } @else {
+              —
+            }
+          </span>
+        </div>
+        <div class="qc-status-pill qc-status-pill--done">Completed</div>
+      </footer>
+    </article>
+  </div>
+}

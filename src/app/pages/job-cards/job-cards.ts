@@ -2,10 +2,11 @@ import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy }
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject, switchMap, debounceTime, takeUntil } from 'rxjs';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { RouterLink } from '@angular/router';
+import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 
 interface JobCardListResponse {
   total: number;
@@ -17,14 +18,16 @@ interface JobCardListResponse {
 @Component({
   selector: 'app-job-cards',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, MatPaginatorModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6 pb-12">
       
       <!-- Summary KPI Cards & Actions -->
       <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
-        <div class="bg-white rounded-[12px] p-2.5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+        <div (click)="setQuickFilter('')"
+             class="bg-white rounded-[12px] p-2.5 border shadow-sm hover:shadow-md transition-all relative overflow-hidden group cursor-pointer"
+             [ngClass]="filterStatus === '' ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-gray-200'">
           <div class="absolute -right-4 -top-4 w-12 h-12 bg-blue-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
           <div class="flex justify-between items-center relative z-10">
             <div>
@@ -35,7 +38,9 @@ interface JobCardListResponse {
           </div>
         </div>
 
-        <div class="bg-white rounded-[12px] p-2.5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+        <div (click)="setQuickFilter('Cutting')"
+             class="bg-white rounded-[12px] p-2.5 border shadow-sm hover:shadow-md transition-all relative overflow-hidden group cursor-pointer"
+             [ngClass]="filterStatus === 'Cutting' || filterStatus === 'Bending' ? 'border-amber-500 ring-2 ring-amber-500/20' : 'border-gray-200'">
           <div class="absolute -right-4 -top-4 w-12 h-12 bg-amber-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
           <div class="flex justify-between items-center relative z-10">
             <div>
@@ -46,7 +51,9 @@ interface JobCardListResponse {
           </div>
         </div>
 
-        <div class="bg-white rounded-[12px] p-2.5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+        <div (click)="setQuickFilter('Completed')"
+             class="bg-white rounded-[12px] p-2.5 border shadow-sm hover:shadow-md transition-all relative overflow-hidden group cursor-pointer"
+             [ngClass]="filterStatus === 'Completed' ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-gray-200'">
           <div class="absolute -right-4 -top-4 w-12 h-12 bg-emerald-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
           <div class="flex justify-between items-center relative z-10">
             <div>
@@ -57,7 +64,9 @@ interface JobCardListResponse {
           </div>
         </div>
 
-        <div class="bg-white rounded-[12px] p-2.5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+        <div (click)="setQuickFilter('Cutting QC')"
+             class="bg-white rounded-[12px] p-2.5 border shadow-sm hover:shadow-md transition-all relative overflow-hidden group cursor-pointer"
+             [ngClass]="filterStatus === 'Cutting QC' || filterStatus === 'Bending QC' ? 'border-purple-500 ring-2 ring-purple-500/20' : 'border-gray-200'">
           <div class="absolute -right-4 -top-4 w-12 h-12 bg-purple-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
           <div class="flex justify-between items-center relative z-10">
             <div>
@@ -68,7 +77,9 @@ interface JobCardListResponse {
           </div>
         </div>
 
-        <div class="bg-white rounded-[12px] p-2.5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+        <div (click)="setQuickFilter('Dispatch')"
+             class="bg-white rounded-[12px] p-2.5 border shadow-sm hover:shadow-md transition-all relative overflow-hidden group cursor-pointer"
+             [ngClass]="filterStatus === 'Dispatch' || filterStatus === 'Invoicing' ? 'border-cyan-500 ring-2 ring-cyan-500/20' : 'border-gray-200'">
           <div class="absolute -right-4 -top-4 w-12 h-12 bg-cyan-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
           <div class="flex justify-between items-center relative z-10">
             <div>
@@ -91,7 +102,7 @@ interface JobCardListResponse {
       </div>
 
       <!-- Premium Filter Toolbar -->
-      <div class="bg-white p-3 rounded-[18px] border border-gray-200 shadow-sm">
+      <div class="bg-white p-3 rounded-[18px] border border-gray-200 shadow-sm space-y-3">
         <div class="flex flex-col xl:flex-row gap-4 items-center">
           <div class="w-full xl:w-1/3 relative group">
             <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px] group-focus-within:text-emerald-500 transition-colors">search</span>
@@ -105,13 +116,15 @@ interface JobCardListResponse {
           <div class="w-full xl:w-2/3 grid grid-cols-2 md:grid-cols-5 gap-3">
             <div class="relative">
               <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">rule</span>
-              <select [(ngModel)]="filterStatus" class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
+              <select [(ngModel)]="filterStatus" (ngModelChange)="onFilterStatusChange()"
+                      class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
                 <option value="">All Statuses</option>
                 <option value="Pending">Pending</option>
                 <option value="Cutting">Cutting</option>
                 <option value="Cutting QC">Cutting QC</option>
                 <option value="Bending">Bending</option>
                 <option value="Bending QC">Bending QC</option>
+                <option value="Charges">Charges</option>
                 <option value="Invoicing">Invoicing</option>
                 <option value="Dispatch">Dispatch</option>
                 <option value="Completed">Completed</option>
@@ -119,7 +132,8 @@ interface JobCardListResponse {
             </div>
             <div class="relative">
               <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">precision_manufacturing</span>
-              <select [(ngModel)]="filterMachine" class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
+              <select [(ngModel)]="filterMachine" (ngModelChange)="onFilterChange()"
+                      class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
                 <option value="">All Machines</option>
                 <option value="1">M/C No. 1</option>
                 <option value="2">M/C No. 2</option>
@@ -127,29 +141,42 @@ interface JobCardListResponse {
             </div>
             <div class="relative">
               <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">engineering</span>
-              <select [(ngModel)]="filterOperator" class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
+              <select [(ngModel)]="filterOperator" (ngModelChange)="onFilterChange()"
+                      class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
                 <option value="">All Operators</option>
                 <option *ngFor="let op of machineOperators()" [value]="op.id">{{ op.full_name }}</option>
               </select>
             </div>
             <div class="relative">
               <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">layers</span>
-              <select [(ngModel)]="filterMaterial" class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
+              <select [(ngModel)]="filterMaterial" (ngModelChange)="onFilterChange()"
+                      class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
                 <option value="">All Materials</option>
-                <option value="MS">Mild Steel (MS)</option>
-                <option value="SS">Stainless Steel (SS)</option>
-                <option value="AL">Aluminum (AL)</option>
+                <option *ngFor="let material of materials()" [value]="material.material_name">
+                  {{ material.material_name }}
+                </option>
               </select>
             </div>
             <div class="relative">
               <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">sort</span>
-              <select [(ngModel)]="filterSort" class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
+              <select [(ngModel)]="filterSort" (ngModelChange)="onFilterChange()"
+                      class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
                 <option value="latest">Latest First</option>
                 <option value="oldest">Oldest First</option>
               </select>
             </div>
           </div>
         </div>
+
+        @if (filterStatus) {
+          <div class="flex items-center gap-2 pt-1">
+            <span class="text-[11px] text-gray-500 font-medium">Active Status Filter:</span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span>{{ filterStatus }}</span>
+              <button type="button" (click)="setQuickFilter('')" class="hover:text-emerald-900 cursor-pointer text-sm leading-none">×</button>
+            </span>
+          </div>
+        }
       </div>
 
       <!-- Job Cards Table View -->
@@ -243,25 +270,16 @@ interface JobCardListResponse {
             </tbody>
           </table>
         </div>
-      </div>
-
-      <div *ngIf="total() > 0" class="flex flex-col sm:flex-row items-center justify-between pt-4 pb-8 text-sm font-semibold text-gray-500">
-        <span class="mb-4 sm:mb-0">Showing {{ filteredJobCards.length }} of {{ total() }} job cards</span>
-        <div class="flex items-center gap-2">
-          <button type="button"
-                  [disabled]="page() <= 1 || loading()"
-                  (click)="goToPage(page() - 1)"
-                  class="px-4 py-2 rounded-xl border border-gray-200 disabled:opacity-40 hover:bg-gray-100 transition-colors shadow-sm bg-white text-gray-700">
-            Previous
-          </button>
-          <span class="px-3">Page {{ page() }} / {{ totalPages() }}</span>
-          <button type="button"
-                  [disabled]="page() >= totalPages() || loading()"
-                  (click)="goToPage(page() + 1)"
-                  class="px-4 py-2 rounded-xl border border-gray-200 disabled:opacity-40 hover:bg-gray-100 transition-colors shadow-sm bg-white text-gray-700">
-            Next
-          </button>
-        </div>
+        <mat-paginator
+          *ngIf="total() > 0"
+          class="bg-gray-50/50 border-t border-gray-200"
+          [length]="total()"
+          [pageIndex]="pageIndex()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          (page)="onPageChange($event)"
+          showFirstLastButtons
+        />
       </div>
 
       <!-- Create Job Card Modal -->
@@ -316,7 +334,13 @@ interface JobCardListResponse {
               </div>
               <div>
                 <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Material Name</label>
-                <input type="text" [(ngModel)]="formMaterial" name="formMaterial" required class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold" placeholder="e.g. MS, SS">
+                <select [(ngModel)]="formMaterial" name="formMaterial" required
+                        class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 outline-none text-gray-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
+                  <option value="" disabled>Select material...</option>
+                  <option *ngFor="let material of materials()" [value]="material.material_name">
+                    {{ material.material_name }}
+                  </option>
+                </select>
               </div>
               <div>
                 <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Thickness (mm)</label>
@@ -409,6 +433,14 @@ interface JobCardListResponse {
               </h4>
               <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
                 <div>
+                  <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">PO Type</label>
+                  <select [(ngModel)]="formWithPO" name="formWithPO"
+                          class="w-full p-3 rounded-xl bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
+                    <option [ngValue]="false">Without PO</option>
+                    <option [ngValue]="true">With PO</option>
+                  </select>
+                </div>
+                <div>
                   <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Cust Challan No</label>
                   <input type="text" [(ngModel)]="formChallanNo" name="formChallanNo" class="w-full p-3 rounded-xl bg-white border border-gray-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
                 </div>
@@ -416,13 +448,25 @@ interface JobCardListResponse {
                   <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Our Bill / Challan</label>
                   <input type="text" [(ngModel)]="formOurBill" name="formOurBill" class="w-full p-3 rounded-xl bg-white border border-gray-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
                 </div>
+              </div>
+              <div *ngIf="formWithPO" class="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Customer PO No</label>
-                  <input type="text" [(ngModel)]="formPONo" name="formPONo" class="w-full p-3 rounded-xl bg-white border border-gray-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
+                  <input type="text" [(ngModel)]="formPONo" name="formPONo" required class="w-full p-3 rounded-xl bg-white border border-gray-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
                 </div>
                 <div>
                   <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Date of PO</label>
                   <input type="date" [(ngModel)]="formBillingDate" name="formBillingDate" class="w-full p-3 rounded-xl bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Attach PO PDF *</label>
+                  <div class="flex items-center gap-3">
+                    <label class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
+                      Choose PDF
+                      <input type="file" class="hidden" accept=".pdf,application/pdf" (change)="onPoFileSelected($event)" />
+                    </label>
+                    <span *ngIf="formPoFile" class="text-xs text-emerald-600 font-semibold truncate">{{ formPoFile.name }}</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -495,12 +539,15 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroy$ = new Subject<void>();
   private readonly search$ = new Subject<void>();
   private readonly reload$ = new Subject<void>();
 
   jobCards = signal<any[]>([]);
   customers = signal<any[]>([]);
+  materials = signal<{ id: number; material_name: string }[]>([]);
   drawings = signal<any[]>([]);
   machineOperators = signal<any[]>([]);
   bendingOperators = signal<any[]>([]);
@@ -509,16 +556,16 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   showCreateCustomerModal = signal<boolean>(false);
   loading = signal(false);
   total = signal(0);
-  page = signal(1);
-  limit = signal(12);
-  totalPages = signal(1);
+  pageIndex = signal(0);
+  pageSize = signal(25);
+  readonly pageSizeOptions = [5, 10, 25, 50];
   searchQuery = '';
 
   // Form Fields
   formCustomerId = '';
   formDrawingId = '';
   formProgrammer = '';
-  formMaterial = 'MS';
+  formMaterial = '';
   formThickness = 1.5;
   formGas = 'Nitrogen';
   formMachineNo = 2;
@@ -534,7 +581,9 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   // Billing refs
   formChallanNo = '';
   formOurBill = '';
+  formWithPO = false;
   formPONo = '';
+  formPoFile: File | null = null;
   formBillingDate = '';
 
   // New customer fields
@@ -561,8 +610,37 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       .pipe(switchMap(fetchJobCards), takeUntil(this.destroy$))
       .subscribe(this.handleJobCardResponse());
 
-    this.loadJobCards();
+    this.route.queryParams.pipe(takeUntil(this.destroy$)).subscribe(params => {
+      if (params['status'] !== undefined) {
+        this.filterStatus = params['status'];
+      }
+      if (params['search'] !== undefined) {
+        this.searchQuery = params['search'];
+      }
+      if (params['stage'] || params['workflow_stage']) {
+        const stage = (params['stage'] || params['workflow_stage']).toLowerCase();
+        const stageMap: Record<string, string> = {
+          'pending': 'Pending',
+          'cutting': 'Cutting',
+          'cutting-qc': 'Cutting QC',
+          'cutting_qc': 'Cutting QC',
+          'bending': 'Bending',
+          'bending-qc': 'Bending QC',
+          'bending_qc': 'Bending QC',
+          'charges': 'Charges',
+          'invoicing': 'Invoicing',
+          'dispatch': 'Dispatch'
+        };
+        if (stageMap[stage]) {
+          this.filterStatus = stageMap[stage];
+        }
+      }
+      this.pageIndex.set(0);
+      this.loadJobCards();
+    });
+
     this.loadCustomers();
+    this.loadMaterials();
     this.loadOperators();
   }
 
@@ -604,9 +682,8 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       next: (res: JobCardListResponse) => {
         this.jobCards.set(res.jobCards ?? []);
         this.total.set(res.total ?? 0);
-        this.page.set(res.page ?? 1);
-        this.limit.set(res.limit ?? 12);
-        this.totalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 12))));
+        this.pageIndex.set(Math.max(0, (res.page ?? 1) - 1));
+        this.pageSize.set(res.limit ?? 25);
         this.loading.set(false);
       },
       error: () => {
@@ -618,11 +695,14 @@ export class JobCardsComponent implements OnInit, OnDestroy {
 
   buildQueryParams() {
     const params: Record<string, string | number> = {
-      page: this.page(),
-      limit: this.limit(),
+      page: this.pageIndex() + 1,
+      limit: this.pageSize(),
     };
     if (this.searchQuery.trim()) {
       params['search'] = this.searchQuery.trim();
+    }
+    if (this.filterStatus) {
+      params['status'] = this.filterStatus;
     }
     return params;
   }
@@ -632,13 +712,13 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   }
 
   onSearchChange() {
-    this.page.set(1);
+    this.pageIndex.set(0);
     this.search$.next();
   }
 
-  goToPage(nextPage: number) {
-    if (nextPage < 1 || nextPage > this.totalPages()) return;
-    this.page.set(nextPage);
+  onPageChange(event: PageEvent): void {
+    this.pageIndex.set(event.pageIndex);
+    this.pageSize.set(event.pageSize);
     this.reload$.next();
   }
 
@@ -650,6 +730,20 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     this.api.get<any>('customers', { page: 1, limit: 100 }).subscribe({
       next: res => this.customers.set(res.customers),
       error: err => console.error(err)
+    });
+  }
+
+  loadMaterials() {
+    this.api.get<{ materials: { id: number; material_name: string }[] }>('materials', { page: 1, limit: 500 }).subscribe({
+      next: (res) => {
+        const list = res.materials ?? [];
+        this.materials.set(list);
+        if (!this.formMaterial && list.length) {
+          const ms = list.find((m) => m.material_name.toUpperCase() === 'MS');
+          this.formMaterial = ms?.material_name ?? list[0].material_name;
+        }
+      },
+      error: () => this.notification.error('Failed to load materials.'),
     });
   }
 
@@ -834,6 +928,21 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     });
   }
 
+  onPoFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      this.notification.error('PO attachment must be a PDF file.');
+      input.value = '';
+      return;
+    }
+
+    this.formPoFile = file;
+    input.value = '';
+  }
+
   onCreateJobCard() {
     if (!this.formCustomerId) {
       this.notification.error('Please select a customer.');
@@ -842,6 +951,16 @@ export class JobCardsComponent implements OnInit, OnDestroy {
 
     if (!this.formMachineOperatorId) {
       this.notification.error('Please assign a machine operator.');
+      return;
+    }
+
+    if (this.formWithPO && !this.formPONo.trim()) {
+      this.notification.error('Please enter the customer PO number.');
+      return;
+    }
+
+    if (this.formWithPO && !this.formPoFile) {
+      this.notification.error('Please attach the customer PO PDF.');
       return;
     }
 
@@ -865,15 +984,38 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       buffing_qty_req: this.formQtyBuffing,
       customer_challan_no: this.formChallanNo,
       our_bill_challan: this.formOurBill,
-      customer_po_no: this.formPONo,
-      billing_date: this.formBillingDate || null
+      with_po: this.formWithPO,
+      customer_po_no: this.formWithPO ? this.formPONo : null,
+      billing_date: this.formWithPO ? (this.formBillingDate || null) : null,
     };
 
     this.api.post<any>('job-cards', payload).subscribe({
-      next: () => {
-        this.notification.success('Job Card generated successfully!');
-        this.showCreateModal.set(false);
-        this.loadJobCards();
+      next: (job) => {
+        const jobId = job?.id;
+        const poFile = this.formPoFile;
+
+        const finish = () => {
+          this.notification.success('Job Card generated successfully!');
+          this.showCreateModal.set(false);
+          this.formPoFile = null;
+          this.loadJobCards();
+        };
+
+        if (this.formWithPO && poFile && jobId) {
+          const formData = new FormData();
+          formData.append('file', poFile);
+          formData.append('attachment_type', 'CUSTOMER_PO');
+          this.api.uploadFile(`job-cards/${jobId}/attachments`, formData).subscribe({
+            next: () => finish(),
+            error: () => {
+              this.notification.error('Job card created, but PO PDF upload failed.');
+              finish();
+            },
+          });
+          return;
+        }
+
+        finish();
       },
       error: () => this.notification.error('Failed to generate Job Card.')
     });
@@ -905,6 +1047,31 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   filterOperator = '';
   filterMaterial = '';
   filterSort = 'latest';
+
+  setQuickFilter(status: string) {
+    this.filterStatus = status;
+    this.pageIndex.set(0);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { status: status || null },
+      queryParamsHandling: 'merge'
+    });
+    this.loadJobCards();
+  }
+
+  onFilterStatusChange() {
+    this.pageIndex.set(0);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { status: this.filterStatus || null },
+      queryParamsHandling: 'merge'
+    });
+    this.loadJobCards();
+  }
+
+  onFilterChange() {
+    // triggers local filter update via getter
+  }
 
   get stats() {
     const cards = this.jobCards();

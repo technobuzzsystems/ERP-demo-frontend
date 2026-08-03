@@ -111,26 +111,12 @@
                 <td class="py-3 px-3">
                   <div class="flex flex-wrap gap-1.5 justify-end">
                     <a
-                      [routerLink]="['/production/job-cards', job.id, 'view']"
+                      [routerLink]="['/job-cards', job.id]"
                       [queryParams]="{ returnTo: currentRoute() }"
                       class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-gray-200/40 hover:bg-gray-200 text-gray-900 transition-all"
                     >
                       View Job Card
                     </a>
-                    <button
-                      type="button"
-                      (click)="openInvoiceDialog(job, 'view')"
-                      class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-gray-200/40 hover:bg-gray-200 text-gray-900 transition-all"
-                    >
-                      View Invoice
-                    </button>
-                    <button
-                      type="button"
-                      (click)="openInvoiceDialog(job, 'print')"
-                      class="px-2.5 py-1.5 rounded-lg text-[10px] font-semibold bg-gray-200/40 hover:bg-gray-200 text-gray-900 transition-all"
-                    >
-                      Print Invoice
-                    </button>
 
                     @if (activeTab() === 'ready_for_dispatch' && canManage()) {
                       <button
@@ -327,55 +313,6 @@
   </div>
 }
 
-@if (showInvoiceDialog()) {
-  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm no-print">
-    <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h3 class="text-lg font-bold text-gray-900">
-            Invoice — {{ displayedInvoice()?.invoice_number || invoiceNumber(invoiceTargetJob()) }}
-          </h3>
-          <p class="text-xs text-gray-500 mt-1">
-            Job Card {{ invoiceTargetJob()?.job_number }} | {{ customerLabel(invoiceTargetJob()) }}
-          </p>
-        </div>
-        <div class="flex gap-2">
-          @if (displayedInvoice()) {
-            <button
-              type="button"
-              (click)="printInvoice()"
-              class="px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white"
-            >
-              Print Invoice
-            </button>
-          }
-          <button
-            type="button"
-            (click)="closeInvoiceDialog()"
-            class="px-4 py-2 rounded-xl text-xs font-semibold border border-gray-200 hover:bg-gray-100 text-gray-900"
-          >
-            Close
-          </button>
-        </div>
-      </div>
-
-      @if (invoiceLoading()) {
-        <div class="py-12 text-center text-gray-500 text-sm">Loading invoice...</div>
-      } @else if (displayedInvoice(); as invoice) {
-        <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white ">
-          <app-invoice-print [invoice]="invoice" />
-        </div>
-      }
-    </div>
-  </div>
-}
-
-<div class="print-only">
-  @if (displayedInvoice(); as invoice) {
-    <app-invoice-print [invoice]="invoice" />
-  }
-</div>
-
 @if (showChallanPrintDialog()) {
   <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
     <div class="w-full max-w-md rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4">
@@ -387,46 +324,9 @@
         <button type="button" (click)="closeChallanPrintDialog()" class="text-gray-500 hover:text-gray-900 text-xl leading-none">&times;</button>
       </div>
 
-      <div id="challan-print-area" class="space-y-3 text-sm">
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Challan Number</span>
-          <span class="font-semibold text-gray-900 font-mono">{{ challanNumber(challanPrintTargetJob()) }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Challan Date</span>
-          <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.challan_date || 'N/A' }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Invoice Number</span>
-          <span class="font-semibold text-gray-900 font-mono">{{ invoiceNumber(challanPrintTargetJob()) }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Customer</span>
-          <span class="font-semibold text-gray-900 text-right">{{ customerLabel(challanPrintTargetJob()) }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Vehicle Number</span>
-          <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.vehicle_number || 'N/A' }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Driver Name</span>
-          <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.driver_name || 'N/A' }}</span>
-        </div>
-        <div class="flex justify-between gap-3">
-          <span class="text-gray-500">Transporter</span>
-          <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.transporter_name || 'N/A' }}</span>
-        </div>
-        @if (challanPrintTargetJob()?.lr_number) {
-          <div class="flex justify-between gap-3">
-            <span class="text-gray-500">LR Number</span>
-            <span class="font-semibold text-gray-900">{{ challanPrintTargetJob()?.lr_number }}</span>
-          </div>
-        }
-        @if (challanPrintTargetJob()?.challan_remarks) {
-          <div class="flex justify-between gap-3">
-            <span class="text-gray-500">Remarks</span>
-            <span class="font-semibold text-gray-900 text-right">{{ challanPrintTargetJob()?.challan_remarks }}</span>
-          </div>
+      <div id="challan-print-area">
+        @if (challanPrintTargetJob(); as job) {
+          <app-challan-print [job]="job" />
         }
       </div>
 

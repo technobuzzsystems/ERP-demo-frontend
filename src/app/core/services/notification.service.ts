@@ -25,10 +25,19 @@ export class NotificationService {
     });
   }
 
+  warning(message: string, duration = 3500) {
+    this.snackBar.open(message, 'Close', {
+      duration,
+      panelClass: ['bg-amber-600', 'text-white'],
+      horizontalPosition: 'right',
+      verticalPosition: 'top'
+    });
+  }
+
   info(message: string, duration = 3000) {
     this.snackBar.open(message, 'Close', {
       duration,
-      panelClass: ['bg-gray-200', 'text-white'],
+      panelClass: ['bg-slate-800', 'text-white'],
       horizontalPosition: 'right',
       verticalPosition: 'top'
     });

@@ -149,6 +149,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-qc-inspection/cutting-qc-inspection.component').then(m => m.CuttingQcInspectionComponent),
       },
       {
+        path: 'production/job-cards/:id/cutting-quality-check',
+        canActivate: [permissionGuard(['production.cutting_qc.manage', 'jobcards.view'])],
+        loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-quality-check/cutting-quality-check.component').then(m => m.CuttingQualityCheckComponent),
+      },
+      {
+        path: 'production/quality-check-reports/:jobCardId',
+        canActivate: [permissionGuard(['jobcards.view', 'production.cutting_qc.view', 'production.cutting_qc.manage'])],
+        loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-quality-check-report/cutting-quality-check-report.component').then(m => m.CuttingQualityCheckReportComponent),
+      },
+      {
         path: 'production/qc-reports/:qcId',
         canActivate: [permissionGuard(['jobcards.view', 'production.cutting_qc.view', 'production.bending_qc.view'])],
         loadComponent: () => import('./features/cutting-qc-workflow/pages/cutting-qc-report/cutting-qc-report.component').then(m => m.CuttingQcReportComponent),
@@ -211,6 +221,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-inspection/bending-qc-inspection.component').then(m => m.BendingQcInspectionComponent),
       },
       {
+        path: 'production/job-cards/:id/bending-quality-check',
+        canActivate: [permissionGuard(['production.bending_qc.manage', 'jobcards.view'])],
+        loadComponent: () => import('./features/bending-qc-workflow/pages/bending-quality-check/bending-quality-check.component').then(m => m.BendingQualityCheckComponent),
+      },
+      {
+        path: 'production/bending-quality-check-reports/:jobCardId',
+        canActivate: [permissionGuard(['jobcards.view', 'production.bending_qc.view', 'production.bending_qc.manage'])],
+        loadComponent: () => import('./features/bending-qc-workflow/pages/bending-quality-check-report/bending-quality-check-report.component').then(m => m.BendingQualityCheckReportComponent),
+      },
+      {
         path: 'production/bending-qc-reports/:qcId',
         canActivate: [permissionGuard(['jobcards.view', 'production.bending_qc.view'])],
         loadComponent: () => import('./features/bending-qc-workflow/pages/bending-qc-report/bending-qc-report.component').then(m => m.BendingQcReportComponent),
@@ -218,6 +238,19 @@ export const routes: Routes = [
       {
         path: 'production/invoicing',
         redirectTo: 'production/invoicing/pending',
+        pathMatch: 'full',
+      },
+      {
+        path: 'production/charges',
+        canActivate: [permissionGuard('production.charges.view')],
+        loadComponent: () =>
+          import('./features/charges-workflow/pages/charges-workflow/charges-workflow.component').then(
+            (m) => m.ChargesWorkflowComponent
+          ),
+      },
+      {
+        path: 'production/job-cards/:id/mark-charges',
+        redirectTo: 'job-cards/:id',
         pathMatch: 'full',
       },
       {
@@ -286,6 +319,11 @@ export const routes: Routes = [
         path: 'profit-analysis',
         canActivate: [permissionGuard('production.view')],
         loadComponent: () => import('./pages/profit-analysis/profit-analysis').then(m => m.ProfitAnalysisComponent)
+      },
+      {
+        path: 'materials',
+        canActivate: [permissionGuard('materials.view')],
+        loadComponent: () => import('./pages/materials/materials').then(m => m.MaterialsComponent)
       },
       {
         path: 'units',

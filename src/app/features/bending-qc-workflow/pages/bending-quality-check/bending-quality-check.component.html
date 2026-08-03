@@ -1,0 +1,132 @@
+<div class="bqc-page print:hidden">
+  <header class="bqc-page-header">
+    <button type="button" (click)="backToList()" class="bqc-back-btn" aria-label="Back">
+      <lucide-angular [img]="ArrowLeftIcon" size="20"></lucide-angular>
+    </button>
+    <div>
+      <p class="bqc-eyebrow">Production QC</p>
+      <h1 class="bqc-page-title">Bending Quality Report</h1>
+      <p class="bqc-page-subtitle">Job Card #{{ jobCard()?.job_number || '...' }}</p>
+    </div>
+  </header>
+</div>
+
+@if (loading()) {
+  <div class="flex items-center justify-center py-20 print:hidden">
+    <div class="animate-spin rounded-full h-9 w-9 border-2 border-emerald-600 border-t-transparent"></div>
+  </div>
+} @else {
+  <div class="bqc-report-wrap">
+    <article id="bending-quality-check-report" class="bqc-report">
+      <header class="bqc-report-header">
+        <div class="bqc-report-brand">
+          <span class="bqc-report-brand-name">HINDUSTAN LASER</span>
+          <span class="bqc-report-brand-sub">Production Quality Control</span>
+        </div>
+        <div class="bqc-report-title-block">
+          <h2 class="bqc-report-title">Bending Quality Report</h2>
+          <span class="bqc-report-badge">{{ jobCard()?.job_number }}</span>
+        </div>
+      </header>
+
+      <section class="bqc-section">
+        <div class="bqc-section-head">
+          <lucide-angular [img]="ClipboardCheckIcon" size="16"></lucide-angular>
+          <span>Job Identification</span>
+        </div>
+        <div class="bqc-info-grid bqc-info-grid--3">
+          <div class="bqc-info-cell">
+            <span class="bqc-label">Job Card No.</span>
+            <span class="bqc-value">{{ jobCard()?.job_number }}</span>
+          </div>
+          <div class="bqc-info-cell">
+            <span class="bqc-label">Customer</span>
+            <span class="bqc-value">{{ jobCard()?.customer?.company_name || jobCard()?.customer?.name || 'N/A' }}</span>
+          </div>
+          <div class="bqc-info-cell">
+            <span class="bqc-label">Material / Thk</span>
+            <span class="bqc-value">{{ jobCard()?.material_name }} · {{ jobCard()?.thickness_mm }} mm</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="bqc-section">
+        <div class="bqc-section-head">
+          <lucide-angular [img]="RepeatIcon" size="16"></lucide-angular>
+          <span>Stroke Verification</span>
+        </div>
+
+        <div class="bqc-qty-panel" [class.bqc-qty-panel--mismatch]="strokeMismatch() && !completed()">
+          <div class="bqc-qty-box">
+            <span class="bqc-qty-label">Job Strokes</span>
+            <span class="bqc-qty-number">{{ jobStrokes() }}</span>
+            <span class="bqc-qty-note">From job card</span>
+          </div>
+          <div class="bqc-qty-arrow" aria-hidden="true">→</div>
+          <div class="bqc-qty-box bqc-qty-box--actual">
+            <span class="bqc-qty-label">
+              Actual Strokes
+              @if (!completed()) { <span class="bqc-required">*</span> }
+            </span>
+            @if (completed()) {
+              <span class="bqc-qty-number bqc-qty-number--actual">{{ actualStrokes() }}</span>
+            } @else {
+              <input type="number" min="0" [ngModel]="actualStrokes()"
+                     (ngModelChange)="actualStrokes.set($event === '' || $event === null ? null : +$event)"
+                     class="bqc-qty-input" placeholder="0">
+            }
+            <span class="bqc-qty-note">As inspected</span>
+          </div>
+        </div>
+
+        @if (strokeMismatch() || (completed() && jobCard()?.bending_qc_stroke_deviation_reason)) {
+          <div class="bqc-deviation-box">
+            <label class="bqc-field-label">
+              Reason for stroke difference
+              @if (strokeMismatch() && !completed()) { <span class="bqc-required">*</span> }
+            </label>
+            @if (completed()) {
+              <p class="bqc-deviation-text">{{ deviationReason() || '—' }}</p>
+            } @else {
+              <textarea [ngModel]="deviationReason()" (ngModelChange)="deviationReason.set($event)" rows="3"
+                        class="bqc-textarea"
+                        placeholder="Explain why actual strokes differ from job strokes..."></textarea>
+            }
+          </div>
+        }
+      </section>
+
+      <footer class="bqc-report-footer">
+        <div class="bqc-sign-block">
+          <span class="bqc-label">Inspected By</span>
+          <span class="bqc-sign-line">{{ inspectedByName() }}</span>
+        </div>
+        <div class="bqc-sign-block">
+          <span class="bqc-label">Date</span>
+          <span class="bqc-sign-line">{{ reportDate() | date:'dd MMM yyyy, h:mm a' }}</span>
+        </div>
+        <div class="bqc-status-pill" [class.bqc-status-pill--done]="completed()">
+          {{ completed() ? 'Completed' : 'Draft' }}
+        </div>
+      </footer>
+    </article>
+  </div>
+}
+
+<div class="bqc-action-bar print:hidden">
+  <div class="bqc-action-inner">
+    <button type="button" (click)="backToList()" class="bqc-btn bqc-btn--ghost">Back to List</button>
+    <div class="bqc-action-group">
+      @if (completed()) {
+        <button type="button" (click)="printReport()" class="bqc-btn bqc-btn--ghost">Print Report</button>
+        <button type="button" (click)="openBendingInspection()" class="bqc-btn bqc-btn--secondary">
+          Bending Inspection Report
+        </button>
+      } @else {
+        <button type="button" (click)="submitQualityCheck()" [disabled]="saving()" class="bqc-btn bqc-btn--primary">
+          {{ saving() ? 'Saving...' : 'Complete Quality Check' }}
+        </button>
+      }
+    </div>
+  </div>
+</div>

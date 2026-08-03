@@ -87,6 +87,7 @@ export function rejectReasonLabel(job: { cutting_qc_reject_reason?: string | nul
 
 export function passedStatusLabel(job: { status?: string; bending_required?: boolean }): string {
   if (job.status === 'Bending') return 'Passed → Bending';
+  if (job.status === 'Charges') return 'Passed → Charges';
   if (job.status === 'Invoicing') return 'Passed → Invoicing';
   return 'Passed';
 }

@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { ApiService } from '../../../../core/services/api.service';
 import { BendingQcWorkflowService } from '../../services/bending-qc-workflow.service';
 import {
   BENDING_QC_REJECT_REASONS,
@@ -32,6 +33,7 @@ export class BendingQcWorkflowComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly workflowService = inject(BendingQcWorkflowService);
   private readonly notification = inject(NotificationService);
+  private readonly api = inject(ApiService);
   private readonly destroy$ = new Subject<void>();
   private readonly reload$ = new Subject<void>();
   private readonly search$ = new Subject<void>();
@@ -59,6 +61,12 @@ export class BendingQcWorkflowComponent implements OnInit, OnDestroy {
   rejectTargetJob = signal<any | null>(null);
   rejectReason = '';
   rejectReasonNote = '';
+
+  showInspectionMenu = signal(false);
+  selectedJob = signal<any | null>(null);
+  menuLoading = signal(false);
+  qualityCheckDone = signal(false);
+  bendingInspectionDone = signal(false);
 
   ngOnInit(): void {
     const initialTab = this.route.snapshot.data['qcTab'] as BendingQcTab | undefined;
@@ -137,7 +145,7 @@ export class BendingQcWorkflowComponent implements OnInit, OnDestroy {
       Cutting: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
       'Cutting QC': 'bg-sky-500/10 text-sky-400 border-sky-500/20',
       Bending: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
-      'Bending QC': 'bg-violet-500/10 text-violet-400 border-violet-500/20',
+      'Bending QC': 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
       Invoicing: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
       Dispatch: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
       Completed: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
@@ -164,9 +172,49 @@ export class BendingQcWorkflowComponent implements OnInit, OnDestroy {
     this.reload$.next();
   }
 
+  openInspectionMenu(job: any): void {
+    this.selectedJob.set(job);
+    this.showInspectionMenu.set(true);
+    this.menuLoading.set(true);
+    this.qualityCheckDone.set(Boolean(job.bending_qc_quality_check_at));
+
+    this.api.get<any[]>(`job-cards/${job.id}/qc-inspections`).subscribe({
+      next: (inspections) => {
+        const bendingInspection = (inspections || []).find((item) => item.inspection_type === 'Bending');
+        this.bendingInspectionDone.set(
+          Boolean(bendingInspection && ['Passed', 'Rejected', 'Rework', 'Skipped'].includes(bendingInspection.status))
+        );
+        this.menuLoading.set(false);
+      },
+      error: () => {
+        this.bendingInspectionDone.set(false);
+        this.menuLoading.set(false);
+      },
+    });
+  }
+
+  closeInspectionMenu(): void {
+    this.showInspectionMenu.set(false);
+    this.selectedJob.set(null);
+  }
+
+  startQualityCheck(): void {
+    const job = this.selectedJob();
+    if (!job) return;
+    this.closeInspectionMenu();
+    this.router.navigate(['/production/job-cards', job.id, 'bending-quality-check']);
+  }
+
+  startBendingInspection(): void {
+    const job = this.selectedJob();
+    if (!job) return;
+    this.closeInspectionMenu();
+    this.router.navigate(['/production/job-cards', job.id, 'bending-qc']);
+  }
+
   confirmPass(job: any): void {
     if (!confirm('Are you sure you want to approve this job?')) return;
-    this.runWorkflow(job, 'pass_bending_qc', 'Job passed QC and sent to Invoicing.');
+    this.runWorkflow(job, 'pass_bending_qc', 'Job passed QC and sent for charge marking.');
   }
 
   openRejectDialog(job: any): void {

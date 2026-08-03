@@ -64,38 +64,84 @@ body:has(.fixed.inset-0) {
 
 /* Print Utilities for Job Cards and Reports */
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 6mm;
+  }
+
+  html,
   body {
     background: white !important;
     color: black !important;
     font-size: 11pt;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
-  
+
+  /* Hide app shell: sidebar, header, mobile backdrop */
+  app-layout aside,
+  app-layout .app-header,
+  app-layout .sidebar-backdrop {
+    display: none !important;
+  }
+
+  app-layout > div {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+
+  app-layout > div > .flex-1 {
+    padding-left: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  app-layout main {
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
   .no-print {
     display: none !important;
   }
 
   .print-only {
     display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   .print-container {
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
+    padding: 4mm !important;
+    border: 1px solid #000 !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
-    background: transparent !important;
+    background: white !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   /* Force clean monochrome printing for table borders */
   table {
     border-collapse: collapse !important;
   }
-  
-  th, td {
+
+  th,
+  td {
     border: 1px solid #000 !important;
-    padding: 4px 8px !important;
+    padding: 3px 6px !important;
     color: #000 !important;
   }
 }

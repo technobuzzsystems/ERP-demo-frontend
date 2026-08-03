@@ -173,7 +173,9 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
       next: (detail) => {
         this.actionLoading.set(false);
         this.invoiceTargetJob.set(detail);
-        this.invoiceSubtotal = Math.round(Number(detail.thickness_mm || 0) * 1200);
+        this.invoiceSubtotal = detail.charges_amount != null
+          ? Number(detail.charges_amount)
+          : Math.round(Number(detail.thickness_mm || 0) * 1200);
         this.invoiceType = 'Tax Invoice';
         this.taxRatePct = 18;
         this.showInvoiceDialog.set(true);
@@ -294,7 +296,9 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
   }
 
   private buildDraftInvoice(job: JobCardDetail): InvoiceDetail {
-    const subtotal = this.showInvoiceDialog() ? this.invoiceSubtotal : Math.round(Number(job.thickness_mm || 0) * 1200);
+    const subtotal = this.showInvoiceDialog()
+      ? this.invoiceSubtotal
+      : (job.charges_amount != null ? Number(job.charges_amount) : Math.round(Number(job.thickness_mm || 0) * 1200));
     const taxRate = this.showInvoiceDialog() ? this.taxRatePct : 18;
     const taxAmount = (subtotal * taxRate) / 100;
     const processes = job.processes || [];

@@ -13,7 +13,8 @@ import { BENDING_PRODUCTION_MENU } from '../../../features/bending-workflow/cons
 import { BENDING_QC_PRODUCTION_MENU } from '../../../features/bending-qc-workflow/constants/bending-qc-workflow.config';
 import { DISPATCH_PRODUCTION_MENU } from '../../../features/dispatch-workflow/constants/dispatch-workflow.config';
 import { INVOICING_PRODUCTION_MENU } from '../../../features/invoicing-workflow/constants/invoicing-workflow.config';
-import { JOB_CARD_REGISTER_PERMISSION, isDesignerRole, isAdminRole } from '../../../core/constants/role.constants';
+import { CHARGES_PRODUCTION_MENU } from '../../../features/charges-workflow/constants/charges-workflow.config';
+import { JOB_CARD_REGISTER_PERMISSION, isDesignerRole, isAdminRole, isDispatchSupervisorRole } from '../../../core/constants/role.constants';
 import { DesignerDashboardService, DesignerNotification } from '../../../core/services/designer-dashboard.service';
 
 import {
@@ -126,12 +127,12 @@ export class SidebarIconComponent {
       
       <!-- Floating Premium Sidebar -->
       <aside [class.translate-x-0]="sidebarOpen()" [class.-translate-x-[110%]]="!sidebarOpen()"
-             class="fixed inset-y-0 left-0 z-50 w-[280px] bg-sidebar border-r border-sidebar-hover transition-transform duration-300 md:translate-x-0 flex flex-col overflow-hidden shadow-xl">
+             class="no-print fixed inset-y-0 left-0 z-50 w-[280px] bg-sidebar border-r border-sidebar-hover transition-transform duration-300 md:translate-x-0 flex flex-col overflow-hidden shadow-xl">
         
         <!-- Sidebar Logo -->
         <div class="h-[72px] px-6 flex items-center gap-3 border-b border-sidebar-hover">
-          <div class="w-9 h-9 rounded-lg bg-primary-600 text-white flex items-center justify-center font-black text-lg shadow-sm shrink-0">
-            HL
+          <div class="w-9 h-9 bg-white rounded-lg flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
+            <img src="/assets/images/logo.png" alt="Hindustan Laser Logo" class="w-full h-full object-contain p-0.5">
           </div>
           <div class="flex flex-col justify-center mt-0.5">
             <h1 class="font-bold tracking-tight text-[15px] text-white leading-none mb-1">Hindustan ERP</h1>
@@ -231,7 +232,7 @@ export class SidebarIconComponent {
       <div class="flex-1 flex flex-col min-w-0 md:pl-[280px] h-screen">
         
         <!-- Sticky Header Wrapper -->
-        <div class="shrink-0 relative z-40 bg-white border-b border-gray-200 shadow-sm h-[72px]">
+        <div class="app-header no-print shrink-0 relative z-40 bg-white border-b border-gray-200 shadow-sm h-[72px]">
           <!-- Premium Header -->
           <header class="w-full h-full flex items-center justify-between px-6">
           
@@ -323,7 +324,7 @@ export class SidebarIconComponent {
 
       <!-- Backdrop for mobile sidebar -->
       <div *ngIf="sidebarOpen()" (click)="sidebarOpen.set(false)" 
-           class="fixed inset-0 z-40 bg-gray-900/40 md:hidden backdrop-blur-sm transition-opacity">
+           class="sidebar-backdrop no-print fixed inset-0 z-40 bg-gray-900/40 md:hidden backdrop-blur-sm transition-opacity">
       </div>
       
       <style>
@@ -501,10 +502,79 @@ export class LayoutComponent implements OnInit, OnDestroy {
     };
   }
 
+  private isDispatchOnlyMenuUser(): boolean {
+    if (isAdminRole(this.auth.currentUser())) {
+      return false;
+    }
+
+    if (isDispatchSupervisorRole(this.auth.currentUser())) {
+      return true;
+    }
+
+    const hasDispatch = this.auth.hasPermission('production.dispatch.view')
+      || this.auth.hasPermission('production.dispatch.manage');
+    if (!hasDispatch) {
+      return false;
+    }
+
+    const workflowPermissions = [
+      'production.pending.view',
+      'production.pending.manage',
+      'production.cutting.view',
+      'production.cutting.manage',
+      'production.bending.view',
+      'production.bending.manage',
+      'production.cutting_qc.view',
+      'production.cutting_qc.manage',
+      'production.bending_qc.view',
+      'production.bending_qc.manage',
+      'production.charges.view',
+      'production.charges.manage',
+      'production.invoicing.view',
+      'production.invoicing.manage',
+    ];
+
+    return !workflowPermissions.some((code) => this.auth.hasPermission(code));
+  }
+
+  private mapWorkflowMenuItems(
+    items: Array<{ label: string; path: string; icon: string; permission: string }>
+  ): MenuItem[] {
+    return items
+      .map((item) => ({
+        label: item.label,
+        path: item.path,
+        icon: item.icon,
+        iconClass: '',
+        exact: false,
+        permission: item.permission,
+      }))
+      .filter((item) => this.canShowMenuItem(item));
+  }
+
+  private dispatchWorkflowGroup(): MenuItem | null {
+    const children = this.mapWorkflowMenuItems(DISPATCH_PRODUCTION_MENU);
+
+    if (!children.length) {
+      return null;
+    }
+
+    return {
+      label: 'Dispatch',
+      icon: '🚚',
+      iconClass: '',
+      children,
+    };
+  }
+
   private productionWorkflowGroup(): MenuItem | null {
+    if (this.isDispatchOnlyMenuUser()) {
+      return this.dispatchWorkflowGroup();
+    }
+
     const children: MenuItem[] = [];
 
-    for (const stage of PRODUCTION_STAGES.filter(s => !['completed', 'cutting', 'cutting-qc', 'bending', 'bending-qc', 'dispatch', 'invoicing'].includes(s.key))) {
+    for (const stage of PRODUCTION_STAGES.filter(s => !['completed', 'cutting', 'cutting-qc', 'bending', 'bending-qc', 'dispatch', 'invoicing', 'charges'].includes(s.key))) {
       const menuItem = {
         label: stage.title,
         path: stage.routePath,
@@ -541,6 +611,17 @@ export class LayoutComponent implements OnInit, OnDestroy {
         );
       }
     }
+
+    children.push(
+      ...CHARGES_PRODUCTION_MENU.map(item => ({
+        label: item.label,
+        path: item.path,
+        icon: item.icon,
+        iconClass: '',
+        exact: false,
+        permission: item.permission,
+      })).filter(item => this.canShowMenuItem(item))
+    );
 
     children.push(
       ...INVOICING_PRODUCTION_MENU.map(item => ({
@@ -622,6 +703,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
       { label: 'Customers', path: '/customers', icon: '👥', iconClass: '', exact: false, permission: 'customers.view' },
       { label: 'Job Cards', path: '/job-cards', icon: '📋', iconClass: '', exact: false, permission: JOB_CARD_REGISTER_PERMISSION },
       { label: 'Machines', path: '/machines', icon: '⚙️', iconClass: '', exact: false, permission: 'machines.view' },
+      { label: 'Material Master', path: '/materials', icon: '🧱', iconClass: '', exact: false, permission: 'materials.view' },
       { label: 'Profit Analysis', path: '/profit-analysis', icon: '💰', iconClass: '', exact: false, permission: 'production.view' },
       { label: 'User Management', path: '/users', icon: '👤', iconClass: '', exact: false, permission: 'users.view' },
       { label: 'Role Management', path: '/roles', icon: '🛡️', iconClass: '', exact: false, permission: 'roles.view' },
@@ -635,7 +717,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
     for (const item of flatItems) {
       if (['Dashboard', 'Inquiries', 'Customers'].includes(item.label)) {
         if (this.canShowMenuItem(item)) mainItems.push(item);
-      } else if (['Job Cards', 'Machines'].includes(item.label)) {
+      } else if (['Job Cards', 'Machines', 'Material Master'].includes(item.label)) {
         if (this.canShowMenuItem(item)) prodItems.push(item);
       } else {
         if (this.canShowMenuItem(item)) adminItems.push(item);
@@ -693,7 +775,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
     for (const section of this.menuSections()) {
       for (const item of section.items) {
         const isProductionRoute = url.startsWith('/production');
-        if (item.label === 'Production Workflow' && isProductionRoute) {
+        if ((item.label === 'Production Workflow' || item.label === 'Dispatch') && isProductionRoute) {
           const next = new Set(this.expandedGroups());
           next.add(item.label);
           this.expandedGroups.set(next);

@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { ApiService } from '../../../../core/services/api.service';
 import { CuttingQcWorkflowService } from '../../services/cutting-qc-workflow.service';
 import {
   CUTTING_QC_TABS,
@@ -29,6 +30,7 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly workflowService = inject(CuttingQcWorkflowService);
   private readonly notification = inject(NotificationService);
+  private readonly api = inject(ApiService);
   private readonly destroy$ = new Subject<void>();
   private readonly reload$ = new Subject<void>();
   private readonly search$ = new Subject<void>();
@@ -48,6 +50,12 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
   limit = signal(12);
   totalPages = signal(1);
   searchQuery = '';
+
+  showInspectionMenu = signal(false);
+  selectedJob = signal<any | null>(null);
+  menuLoading = signal(false);
+  qualityCheckDone = signal(false);
+  cuttingInspectionDone = signal(false);
 
   ngOnInit(): void {
     const initialTab = this.route.snapshot.data['qcTab'] as CuttingQcTab | undefined;
@@ -153,6 +161,45 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
     this.reload$.next();
   }
 
+  openInspectionMenu(job: any): void {
+    this.selectedJob.set(job);
+    this.showInspectionMenu.set(true);
+    this.menuLoading.set(true);
+    this.qualityCheckDone.set(Boolean(job.cutting_qc_quality_check_at));
+
+    this.api.get<any[]>(`job-cards/${job.id}/qc-inspections`).subscribe({
+      next: (inspections) => {
+        const cuttingInspection = (inspections || []).find((item) => item.inspection_type === 'Cutting');
+        this.cuttingInspectionDone.set(
+          Boolean(cuttingInspection && ['Passed', 'Rejected', 'Rework', 'Skipped'].includes(cuttingInspection.status))
+        );
+        this.menuLoading.set(false);
+      },
+      error: () => {
+        this.cuttingInspectionDone.set(false);
+        this.menuLoading.set(false);
+      },
+    });
+  }
+
+  closeInspectionMenu(): void {
+    this.showInspectionMenu.set(false);
+    this.selectedJob.set(null);
+  }
+
+  startQualityCheck(): void {
+    const job = this.selectedJob();
+    if (!job) return;
+    this.closeInspectionMenu();
+    this.router.navigate(['/production/job-cards', job.id, 'cutting-quality-check']);
+  }
+
+  startCuttingInspection(): void {
+    const job = this.selectedJob();
+    if (!job) return;
+    this.closeInspectionMenu();
+    this.router.navigate(['/production/job-cards', job.id, 'cutting-qc']);
+  }
 
   private buildQueryParams(): Record<string, string | number> {
     const params: Record<string, string | number> = {

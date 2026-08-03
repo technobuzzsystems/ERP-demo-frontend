@@ -2,13 +2,35 @@
   display: block;
 }
 
+.print-container {
+  max-width: 800px;
+}
+
 @media print {
+  :host {
+    display: block;
+    width: 100%;
+  }
+
   .print-container {
-    box-shadow: none !important;
-    border: none !important;
-    border-radius: 0 !important;
-    max-width: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
     margin: 0 !important;
-    padding: 0 !important;
+    padding: 2mm 3mm !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+
+  .print-container .signature-row {
+    padding-top: 1.25rem !important;
+    padding-bottom: 0.5rem !important;
+  }
+
+  .print-container .signature-row .mt-4 {
+    margin-top: 0.75rem !important;
   }
 }

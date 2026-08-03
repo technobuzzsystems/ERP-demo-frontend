@@ -27,6 +27,16 @@ export interface InvoiceJobCard {
   buffing_qty?: number;
 }
 
+export interface InvoicePayment {
+  id: number;
+  payment_code: string;
+  amount: number;
+  payment_date: string;
+  payment_mode: string;
+  reference_no?: string;
+  created_at?: string;
+}
+
 export interface InvoiceDetail {
   id?: number;
   job_card_id?: number;
@@ -37,8 +47,12 @@ export interface InvoiceDetail {
   tax_rate_pct: number;
   tax_amount: number;
   total_amount: number;
+  paid_amount?: number;
+  balance_due?: number;
+  payments?: InvoicePayment[];
   status?: string;
   invoice_date?: string;
+  created_at?: string;
   customer?: InvoiceCustomer | null;
   jobCard?: InvoiceJobCard | null;
 }

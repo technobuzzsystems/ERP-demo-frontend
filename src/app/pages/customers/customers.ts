@@ -3,10 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, switchMap, debounceTime, takeUntil } from 'rxjs';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { InvoicePrintComponent } from '../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
-import { InvoiceDetail } from '../../features/invoicing-workflow/models/invoice.model';
+import { CustomerLedgerModalComponent } from '../../shared/components/customer-ledger-modal/customer-ledger-modal.component';
+import { InvoiceDetailsModalComponent } from '../../shared/components/invoice-details-modal/invoice-details-modal.component';
 
 interface CustomerItem {
   id: number;
@@ -18,6 +20,7 @@ interface CustomerItem {
   gst_number?: string;
   address?: string;
   outstanding_amount: number;
+  unit_rate?: number | null;
 }
 
 interface LedgerInvoice {
@@ -58,177 +61,30 @@ interface CustomerListResponse {
 @Component({
   selector: 'app-customers',
   standalone: true,
-  imports: [CommonModule, FormsModule, InvoicePrintComponent],
+  imports: [CommonModule, FormsModule, MatPaginatorModule, CustomerLedgerModalComponent, InvoiceDetailsModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
       
       <!-- Ledger Modal -->
-      <div *ngIf="selectedCustomerLedger()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-4xl p-6 rounded-2xl bg-white border border-gray-200 shadow-xl flex flex-col max-h-[90vh]">
-          <div class="flex items-center justify-between border-b border-gray-200 pb-3 mb-5 shrink-0">
-            <div>
-              <h3 class="font-bold text-lg text-emerald-600">Account Ledger: {{ selectedCustomerLedger()?.customer?.company_name }}</h3>
-              <p class="text-xs text-gray-500">Outstanding: ₹{{ selectedCustomerLedger()?.customer?.outstanding_amount }} | Contact: {{ selectedCustomerLedger()?.customer?.mobile }}</p>
-            </div>
-            <button (click)="selectedCustomerLedger.set(null)" class="text-gray-400 hover:text-gray-800 p-2 rounded-lg hover:bg-gray-100 transition-colors">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-            </button>
-          </div>
+      @if (selectedLedgerCustomerId()) {
+        <app-customer-ledger-modal
+          [customerId]="selectedLedgerCustomerId()!"
+          (close)="closeLedger()"
+          (viewInvoice)="openInvoice($event)"
+          (paymentRecorded)="onLedgerPaymentRecorded()">
+        </app-customer-ledger-modal>
+      }
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs overflow-y-auto custom-scrollbar flex-1 pr-2">
-            <!-- Invoices column -->
-            <div class="space-y-3">
-              <h4 class="font-bold text-gray-900 border-b border-gray-200 pb-1.5 flex justify-between sticky top-0 bg-white z-10 pt-1">
-                <span>🧾 Invoices Issued</span>
-                <span class="text-[10px] text-emerald-500 font-medium">Outstanding Debit</span>
-              </h4>
-              <div class="space-y-2">
-                <div *ngFor="let inv of selectedCustomerLedger()?.invoices; trackBy: trackInvoice" 
-                     (click)="openInvoice(inv.id)"
-                     class="p-3 bg-gray-50 rounded-xl border border-gray-200 flex justify-between items-center cursor-pointer hover:border-emerald-300 hover:shadow-sm transition-all group">
-                  <div>
-                    <p class="font-semibold text-gray-900 group-hover:text-emerald-700 transition-colors">{{ inv.invoice_number }}</p>
-                    <p class="text-[10px] text-gray-500">{{ inv.invoice_type }}</p>
-                  </div>
-                  <div class="text-right">
-                    <p class="font-semibold text-gray-900">₹{{ inv.total_amount }}</p>
-                    <span class="px-1.5 py-0.5 text-[8px] font-bold rounded mt-1 inline-block"
-                          [ngClass]="{
-                            'bg-emerald-100 text-emerald-700': inv.status === 'Paid',
-                            'bg-amber-100 text-amber-700': inv.status === 'Partially Paid',
-                            'bg-rose-100 text-rose-700': inv.status === 'Unpaid'
-                          }">{{ inv.status }}</span>
-                  </div>
-                </div>
-                <p *ngIf="ledgerLoading()" class="text-gray-500 text-center py-4">Loading invoices...</p>
-                <p *ngIf="!ledgerLoading() && !selectedCustomerLedger()?.invoices?.length" class="text-gray-500 text-center py-4">No invoices created.</p>
-              </div>
-              <div *ngIf="ledgerInvoiceTotal() > 0" class="flex items-center justify-between pt-1 text-[10px] text-gray-500 sticky bottom-0 bg-white pb-1">
-                <span>{{ ledgerInvoiceTotal() }} invoices</span>
-                <div class="flex gap-1">
-                  <button type="button" [disabled]="ledgerInvoicePage() <= 1 || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() - 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Prev</button>
-                  <span class="flex items-center px-1">{{ ledgerInvoicePage() }}/{{ ledgerInvoiceTotalPages() }}</span>
-                  <button type="button" [disabled]="ledgerInvoicePage() >= ledgerInvoiceTotalPages() || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() + 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Next</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Payments column -->
-            <div class="space-y-3">
-              <h4 class="font-bold text-gray-900 border-b border-gray-200 pb-1.5 flex justify-between sticky top-0 bg-white z-10 pt-1">
-                <span>💳 Payments Received</span>
-                <span class="text-[10px] text-teal-500 font-medium">Credit Log</span>
-              </h4>
-              <div class="space-y-2">
-                <div *ngFor="let pay of selectedCustomerLedger()?.payments; trackBy: trackPayment" class="p-3 bg-gray-50 rounded-xl border border-gray-200 flex justify-between items-center">
-                  <div>
-                    <p class="font-semibold text-gray-900">₹{{ pay.amount }}</p>
-                    <p class="text-[10px] text-gray-500">{{ pay.payment_mode }} | Ref: {{ pay.reference_no || 'None' }}</p>
-                  </div>
-                  <p class="text-[10px] text-gray-500">{{ pay.payment_date | date:'mediumDate' }}</p>
-                </div>
-                <p *ngIf="ledgerLoading()" class="text-gray-500 text-center py-4">Loading payments...</p>
-                <p *ngIf="!ledgerLoading() && !selectedCustomerLedger()?.payments?.length" class="text-gray-500 text-center py-4">No payments recorded.</p>
-              </div>
-              <div *ngIf="ledgerPaymentTotal() > 0" class="flex items-center justify-between pt-1 text-[10px] text-gray-500 sticky bottom-0 bg-white pb-1">
-                <span>{{ ledgerPaymentTotal() }} payments</span>
-                <div class="flex gap-1">
-                  <button type="button" [disabled]="ledgerPaymentPage() <= 1 || ledgerLoading()" (click)="goLedgerPaymentPage(ledgerPaymentPage() - 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Prev</button>
-                  <span class="flex items-center px-1">{{ ledgerPaymentPage() }}/{{ ledgerPaymentTotalPages() }}</span>
-                  <button type="button" [disabled]="ledgerPaymentPage() >= ledgerPaymentTotalPages() || ledgerLoading()" (click)="goLedgerPaymentPage(ledgerPaymentPage() + 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Next</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Invoice Details & Record Payment Modal -->
-      <div *ngIf="selectedInvoice()" class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-        <div class="w-full max-w-5xl bg-gray-100 border border-gray-300 shadow-2xl rounded-2xl flex flex-col max-h-[95vh] overflow-hidden">
-          
-          <div class="bg-white px-5 py-4 border-b border-gray-200 flex items-center justify-between shrink-0">
-            <h3 class="font-bold text-lg text-gray-900">Invoice Details</h3>
-            <button (click)="closeInvoice()" class="text-gray-400 hover:text-gray-800 p-2 rounded-lg hover:bg-gray-100 transition-colors">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-            </button>
-          </div>
-
-          <div class="flex flex-col lg:flex-row flex-1 overflow-hidden">
-            <!-- Left: Invoice Preview -->
-            <div class="flex-1 overflow-y-auto bg-gray-100 p-4 custom-scrollbar relative flex justify-center">
-              <div *ngIf="invoiceLoading()" class="absolute inset-0 flex items-center justify-center bg-gray-100/80 z-10">
-                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
-              </div>
-              <div *ngIf="selectedInvoice() as inv" class="w-full origin-top transform scale-[0.85] sm:scale-90 md:scale-95 lg:scale-100 pb-20">
-                 <app-invoice-print [invoice]="inv"></app-invoice-print>
-              </div>
-            </div>
-
-            <!-- Right: Payment Panel -->
-            <div class="w-full lg:w-[350px] bg-white border-l border-gray-200 flex flex-col shrink-0">
-              <div class="p-5 border-b border-gray-200 bg-gray-50/50">
-                <h4 class="font-bold text-gray-900">Payment Status</h4>
-                <div class="mt-2 text-sm">
-                   <p class="flex justify-between py-1 text-gray-600"><span>Total Amount:</span> <span class="font-semibold text-gray-900">₹{{ selectedInvoice()?.total_amount }}</span></p>
-                   <p class="flex justify-between py-1 text-gray-600"><span>Status:</span> 
-                     <span class="px-2 py-0.5 text-xs font-bold rounded"
-                        [ngClass]="{
-                          'bg-emerald-100 text-emerald-700': selectedInvoice()?.status === 'Paid',
-                          'bg-amber-100 text-amber-700': selectedInvoice()?.status === 'Partially Paid',
-                          'bg-rose-100 text-rose-700': selectedInvoice()?.status === 'Unpaid'
-                        }">{{ selectedInvoice()?.status }}</span>
-                   </p>
-                </div>
-              </div>
-              
-              <div class="p-5 flex-1 overflow-y-auto custom-scrollbar">
-                <ng-container *ngIf="selectedInvoice()?.status !== 'Paid'">
-                  <h4 class="font-bold text-gray-900 mb-4 flex items-center gap-2">
-                    <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                    Record Payment
-                  </h4>
-                  <form (ngSubmit)="submitPayment()" class="space-y-4 text-sm">
-                    <div>
-                      <label class="block text-gray-600 mb-1.5 font-medium">Amount (₹)</label>
-                      <input type="number" [(ngModel)]="paymentAmount" name="paymentAmount" required min="1" step="0.01"
-                             class="w-full p-2.5 rounded-xl bg-white border border-gray-300 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all">
-                    </div>
-                    <div>
-                      <label class="block text-gray-600 mb-1.5 font-medium">Payment Mode</label>
-                      <select [(ngModel)]="paymentMode" name="paymentMode" class="w-full p-2.5 rounded-xl bg-white border border-gray-300 outline-none focus:border-emerald-500">
-                        <option value="Cash">Cash</option>
-                        <option value="Bank Transfer">Bank Transfer</option>
-                        <option value="UPI">UPI</option>
-                        <option value="Cheque">Cheque</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label class="block text-gray-600 mb-1.5 font-medium">Reference Number (Optional)</label>
-                      <input type="text" [(ngModel)]="paymentReference" name="paymentReference" placeholder="e.g. UTR / Cheque No"
-                             class="w-full p-2.5 rounded-xl bg-white border border-gray-300 outline-none focus:border-emerald-500">
-                    </div>
-                    
-                    <button type="submit" [disabled]="paymentSubmitting() || !paymentAmount"
-                            class="w-full py-3 mt-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl font-bold shadow-sm transition-all flex items-center justify-center gap-2">
-                      <span *ngIf="paymentSubmitting()" class="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></span>
-                      Confirm Payment
-                    </button>
-                  </form>
-                </ng-container>
-                <div *ngIf="selectedInvoice()?.status === 'Paid'" class="text-center py-8">
-                  <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3">
-                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
-                  </div>
-                  <h4 class="font-bold text-gray-900 text-lg">Fully Paid</h4>
-                  <p class="text-gray-500 text-sm mt-1">No further payments required.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <!-- Invoice Details & Payment Action Modal -->
+      @if (selectedInvoiceId()) {
+        <app-invoice-details-modal
+          [invoiceId]="selectedInvoiceId()"
+          [customerId]="selectedLedgerCustomerId()"
+          (close)="closeInvoice()"
+          (paymentRecorded)="onInvoicePaymentRecorded()">
+        </app-invoice-details-modal>
+      }
 
 
       <!-- Customers Directory List -->
@@ -248,9 +104,9 @@ interface CustomerListResponse {
           </select>
           <select [(ngModel)]="sortBy" (ngModelChange)="onFilterChange()"
                   class="px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-sm outline-none">
+            <option value="created_at">Sort: Newest</option>
             <option value="company_name">Sort: Company</option>
             <option value="outstanding_amount">Sort: Outstanding</option>
-            <option value="created_at">Sort: Newest</option>
             <option value="name">Sort: Contact</option>
           </select>
           <button (click)="openAddModal()" 
@@ -313,24 +169,16 @@ interface CustomerListResponse {
           </table>
         </div>
 
-        <div *ngIf="total() > 0" class="flex items-center justify-between pt-2 text-xs text-gray-500">
-          <span>Showing {{ customers().length }} of {{ total() }} customers</span>
-          <div class="flex items-center gap-2">
-            <button type="button"
-                    [disabled]="page() <= 1 || loading()"
-                    (click)="goToPage(page() - 1)"
-                    class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">
-              Previous
-            </button>
-            <span>Page {{ page() }} / {{ totalPages() }}</span>
-            <button type="button"
-                    [disabled]="page() >= totalPages() || loading()"
-                    (click)="goToPage(page() + 1)"
-                    class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">
-              Next
-            </button>
-          </div>
-        </div>
+        <mat-paginator
+          *ngIf="total() > 0"
+          class="bg-gray-50/50 border-t border-gray-200"
+          [length]="total()"
+          [pageIndex]="pageIndex()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          (page)="onPageChange($event)"
+          showFirstLastButtons
+        />
       </div>
 
       <!-- Create Customer Modal -->
@@ -387,6 +235,16 @@ interface CustomerListResponse {
               <textarea [(ngModel)]="newAddress" name="newAddress" rows="3" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500"></textarea>
             </div>
 
+            @if (canManageCustomerRate()) {
+              <div>
+                <label class="block text-gray-500 mb-1">Unit Rate (₹ per part)</label>
+                <input type="number" min="0.01" step="0.01" [(ngModel)]="newUnitRate" name="newUnitRate"
+                       placeholder="Leave blank if rate is assigned per job"
+                       class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500" />
+                <p class="text-[10px] text-gray-500 mt-1">When set, jobs for this customer skip manual charge entry after QC and go straight to invoicing.</p>
+              </div>
+            }
+
             <div class="flex justify-end gap-3 pt-3">
               <button type="button" (click)="showCreateModal.set(false)" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold">Cancel</button>
               <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Save</button>
@@ -415,6 +273,7 @@ interface CustomerListResponse {
 })
 export class CustomersComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly notification = inject(NotificationService);
@@ -423,26 +282,17 @@ export class CustomersComponent implements OnInit, OnDestroy {
   private readonly reload$ = new Subject<void>();
 
   customers = signal<CustomerItem[]>([]);
-  selectedCustomerLedger = signal<CustomerLedgerResponse | null>(null);
   selectedLedgerCustomerId = signal<number | null>(null);
   searchQuery = '';
   outstandingFilter = '';
-  sortBy = 'company_name';
+  sortBy = 'created_at';
+  readonly pageSizeOptions = [5, 10, 25, 50];
   showCreateModal = signal<boolean>(false);
   deleteConfirmId = signal<number | null>(null);
   loading = signal(false);
-  ledgerLoading = signal(false);
   total = signal(0);
-  page = signal(1);
-  limit = signal(10);
-  totalPages = signal(1);
-  ledgerInvoicePage = signal(1);
-  ledgerPaymentPage = signal(1);
-  ledgerInvoiceTotal = signal(0);
-  ledgerPaymentTotal = signal(0);
-  ledgerInvoiceTotalPages = signal(1);
-  ledgerPaymentTotalPages = signal(1);
-  ledgerLimit = 10;
+  pageIndex = signal(0);
+  pageSize = signal(25);
 
   // New customer form variables
   editCustomerId: number | null = null;
@@ -452,14 +302,14 @@ export class CustomersComponent implements OnInit, OnDestroy {
   newEmail = '';
   newGST = '';
   newAddress = '';
+  newUnitRate: number | null = null;
+
+  canManageCustomerRate(): boolean {
+    return this.auth.hasPermission('customers.rate.manage');
+  }
 
   // Invoice & Payment State
-  selectedInvoice = signal<InvoiceDetail | null>(null);
-  invoiceLoading = signal(false);
-  paymentSubmitting = signal(false);
-  paymentAmount: number | '' = '';
-  paymentMode = 'Bank Transfer';
-  paymentReference = '';
+  selectedInvoiceId = signal<number | null>(null);
 
   ngOnInit() {
     const fetchCustomers = () => {
@@ -493,9 +343,8 @@ export class CustomersComponent implements OnInit, OnDestroy {
       next: (res: CustomerListResponse) => {
         this.customers.set(res.customers ?? []);
         this.total.set(res.total ?? 0);
-        this.page.set(res.page ?? 1);
-        this.limit.set(res.limit ?? 10);
-        this.totalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 10))));
+        this.pageIndex.set(Math.max(0, (res.page ?? 1) - 1));
+        this.pageSize.set(res.limit ?? 25);
         this.loading.set(false);
       },
       error: () => {
@@ -507,10 +356,10 @@ export class CustomersComponent implements OnInit, OnDestroy {
 
   buildQueryParams() {
     const params: Record<string, string | number> = {
-      page: this.page(),
-      limit: this.limit(),
+      page: this.pageIndex() + 1,
+      limit: this.pageSize(),
       sortBy: this.sortBy,
-      sortOrder: this.sortBy === 'outstanding_amount' ? 'DESC' : 'ASC',
+      sortOrder: this.sortBy === 'outstanding_amount' || this.sortBy === 'created_at' ? 'DESC' : 'ASC',
     };
     if (this.searchQuery.trim()) {
       params['search'] = this.searchQuery.trim();
@@ -522,18 +371,18 @@ export class CustomersComponent implements OnInit, OnDestroy {
   }
 
   onFilterChange() {
-    this.page.set(1);
+    this.pageIndex.set(0);
     this.reload$.next();
   }
 
   onSearchChange() {
-    this.page.set(1);
+    this.pageIndex.set(0);
     this.search$.next();
   }
 
-  goToPage(nextPage: number) {
-    if (nextPage < 1 || nextPage > this.totalPages()) return;
-    this.page.set(nextPage);
+  onPageChange(event: PageEvent): void {
+    this.pageIndex.set(event.pageIndex);
+    this.pageSize.set(event.pageSize);
     this.reload$.next();
   }
 
@@ -553,56 +402,20 @@ export class CustomersComponent implements OnInit, OnDestroy {
     return invoice.id;
   }
 
-  trackPayment(_index: number, payment: LedgerPayment): number {
-    return payment.id;
-  }
-
   viewCustomer(id: number): void {
     this.router.navigate(['/customers', id]);
   }
 
-  viewLedger(id: number) {
+  viewLedger(id: number): void {
     this.selectedLedgerCustomerId.set(id);
-    this.ledgerInvoicePage.set(1);
-    this.ledgerPaymentPage.set(1);
-    this.loadLedger();
   }
 
-  loadLedger() {
-    const id = this.selectedLedgerCustomerId();
-    if (!id) return;
-
-    this.ledgerLoading.set(true);
-    this.api.get<CustomerLedgerResponse>(`customers/${id}/ledger`, {
-      invoice_page: this.ledgerInvoicePage(),
-      payment_page: this.ledgerPaymentPage(),
-      limit: this.ledgerLimit,
-    }).subscribe({
-      next: res => {
-        this.selectedCustomerLedger.set(res);
-        this.ledgerInvoiceTotal.set(res.pagination?.invoices?.total ?? 0);
-        this.ledgerPaymentTotal.set(res.pagination?.payments?.total ?? 0);
-        this.ledgerInvoiceTotalPages.set(res.pagination?.invoices?.totalPages ?? 1);
-        this.ledgerPaymentTotalPages.set(res.pagination?.payments?.totalPages ?? 1);
-        this.ledgerLoading.set(false);
-      },
-      error: () => {
-        this.ledgerLoading.set(false);
-        this.notification.error('Failed to load ledger details.');
-      }
-    });
+  closeLedger(): void {
+    this.selectedLedgerCustomerId.set(null);
   }
 
-  goLedgerInvoicePage(nextPage: number) {
-    if (nextPage < 1 || nextPage > this.ledgerInvoiceTotalPages()) return;
-    this.ledgerInvoicePage.set(nextPage);
-    this.loadLedger();
-  }
-
-  goLedgerPaymentPage(nextPage: number) {
-    if (nextPage < 1 || nextPage > this.ledgerPaymentTotalPages()) return;
-    this.ledgerPaymentPage.set(nextPage);
-    this.loadLedger();
+  onLedgerPaymentRecorded(): void {
+    this.reload$.next();
   }
 
   openAddModal() {
@@ -613,6 +426,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.newEmail = '';
     this.newGST = '';
     this.newAddress = '';
+    this.newUnitRate = null;
     this.showCreateModal.set(true);
   }
 
@@ -624,6 +438,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.newEmail = c.email || '';
     this.newGST = c.gst_number || '';
     this.newAddress = c.address || '';
+    this.newUnitRate = c.unit_rate != null ? Number(c.unit_rate) : null;
     this.showCreateModal.set(true);
   }
 
@@ -665,8 +480,8 @@ export class CustomersComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const payload = {
-      name: this.newName, // Now optional
+    const payload: Record<string, unknown> = {
+      name: this.newName,
       company_name: this.newCompany,
       mobile: this.newMobile,
       email: this.newEmail,
@@ -674,6 +489,12 @@ export class CustomersComponent implements OnInit, OnDestroy {
       address: this.newAddress,
       outstanding_amount: 0.00
     };
+
+    if (this.canManageCustomerRate()) {
+      payload['unit_rate'] = this.newUnitRate != null && !Number.isNaN(this.newUnitRate)
+        ? this.newUnitRate
+        : null;
+    }
 
     if (this.editCustomerId) {
       this.api.put<any>(`customers/${this.editCustomerId}`, payload).subscribe({
@@ -696,63 +517,18 @@ export class CustomersComponent implements OnInit, OnDestroy {
     }
   }
 
-  // --- Invoice Viewing and Payment Logic ---
+  // --- Invoice Viewing and Payment Modal Handlers ---
   
   openInvoice(invoiceId: number) {
-    this.invoiceLoading.set(true);
-    this.selectedInvoice.set(null);
-    this.paymentAmount = '';
-    this.paymentReference = '';
-    
-    this.api.get<InvoiceDetail>(`billing/invoices/${invoiceId}`).subscribe({
-      next: (inv) => {
-        this.selectedInvoice.set(inv);
-        this.invoiceLoading.set(false);
-      },
-      error: (err) => {
-        this.notification.error('Error fetching invoice details.');
-        this.invoiceLoading.set(false);
-      }
-    });
+    this.selectedInvoiceId.set(invoiceId);
   }
 
   closeInvoice() {
-    this.selectedInvoice.set(null);
-    this.paymentAmount = '';
-    this.paymentReference = '';
+    this.selectedInvoiceId.set(null);
   }
 
-  submitPayment() {
-    const inv = this.selectedInvoice();
-    const customerId = this.selectedLedgerCustomerId();
-    
-    if (!inv || !customerId || !this.paymentAmount) return;
-
-    this.paymentSubmitting.set(true);
-    
-    const payload = {
-      invoice_id: inv.id,
-      customer_id: customerId,
-      amount: Number(this.paymentAmount),
-      payment_mode: this.paymentMode,
-      reference_no: this.paymentReference,
-      payment_date: new Date().toISOString().split('T')[0]
-    };
-
-    this.api.post('billing/payments', payload).subscribe({
-      next: () => {
-        this.notification.success('Payment recorded successfully');
-        this.paymentSubmitting.set(false);
-        this.closeInvoice();
-        // Refresh the ledger
-        this.loadLedger();
-        // Also refresh customers to update global outstanding balances
-        this.reload$.next();
-      },
-      error: (err: any) => {
-        this.notification.error(err.error?.error || 'Failed to record payment');
-        this.paymentSubmitting.set(false);
-      }
-    });
+  onInvoicePaymentRecorded() {
+    // Refresh customers to update global outstanding balances
+    this.reload$.next();
   }
 }
