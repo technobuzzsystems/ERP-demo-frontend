@@ -18,6 +18,7 @@ interface CustomerDetail {
   gst_number?: string;
   address?: string;
   outstanding_amount: number;
+  unit_rate?: number | null;
   created_at?: string;
 }
 
@@ -86,6 +87,25 @@ interface CustomerJobsResponse {
                 <span class="font-bold text-lg" [class.text-amber-500]="(customer()?.outstanding_amount || 0) > 0">
                   ₹{{ customer()?.outstanding_amount | number:'1.2-2' }}
                 </span>
+              </div>
+              <div class="pt-2 border-t border-gray-200">
+                <span class="text-gray-500 block mb-0.5">Unit Rate (₹ per part)</span>
+                @if (canManageCustomerRate()) {
+                  <div class="flex items-center gap-2 mt-1">
+                    <input type="number" min="0.01" step="0.01" [(ngModel)]="editUnitRate"
+                           placeholder="Not set"
+                           class="flex-1 px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 text-sm font-semibold" />
+                    <button type="button" (click)="saveCustomerRate()" [disabled]="savingRate()"
+                            class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50">
+                      {{ savingRate() ? 'Saving...' : 'Save' }}
+                    </button>
+                  </div>
+                  <p class="text-[10px] text-gray-500 mt-1">Jobs for this customer skip manual charge entry when a rate is set.</p>
+                } @else {
+                  <span class="font-semibold text-gray-900">
+                    {{ customer()?.unit_rate != null ? ('₹' + (customer()?.unit_rate | number:'1.2-2')) : 'Not set' }}
+                  </span>
+                }
               </div>
             </div>
           </div>
@@ -182,6 +202,12 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   jobsLimit = signal(10);
   jobsTotalPages = signal(1);
   jobSearchQuery = '';
+  editUnitRate: number | null = null;
+  savingRate = signal(false);
+
+  canManageCustomerRate(): boolean {
+    return this.auth.hasPermission('customers.rate.manage');
+  }
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -193,6 +219,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
     this.api.get<CustomerDetail>(`customers/${id}`).subscribe({
       next: (customer) => {
         this.customer.set(customer);
+        this.editUnitRate = customer.unit_rate != null ? Number(customer.unit_rate) : null;
         this.loadingCustomer.set(false);
       },
       error: () => {
@@ -252,6 +279,27 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
 
   openLedger(): void {
     this.router.navigate(['/customers'], { queryParams: { ledger: this.customer()?.id } });
+  }
+
+  saveCustomerRate(): void {
+    const customer = this.customer();
+    if (!customer?.id || !this.canManageCustomerRate()) return;
+
+    this.savingRate.set(true);
+    this.api.put<CustomerDetail>(`customers/${customer.id}`, {
+      unit_rate: this.editUnitRate != null && !Number.isNaN(this.editUnitRate) ? this.editUnitRate : null,
+    }).subscribe({
+      next: (updated) => {
+        this.customer.set(updated);
+        this.editUnitRate = updated.unit_rate != null ? Number(updated.unit_rate) : null;
+        this.savingRate.set(false);
+        this.notification.success('Customer rate saved.');
+      },
+      error: (err) => {
+        this.savingRate.set(false);
+        this.notification.error(err?.error?.error || 'Failed to save customer rate.');
+      },
+    });
   }
 
   openJobCard(jobId: number): void {

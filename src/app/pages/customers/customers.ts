@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, switchMap, debounceTime, takeUntil } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { InvoicePrintComponent } from '../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
 import { InvoiceDetail } from '../../features/invoicing-workflow/models/invoice.model';
@@ -18,6 +19,7 @@ interface CustomerItem {
   gst_number?: string;
   address?: string;
   outstanding_amount: number;
+  unit_rate?: number | null;
 }
 
 interface LedgerInvoice {
@@ -387,6 +389,16 @@ interface CustomerListResponse {
               <textarea [(ngModel)]="newAddress" name="newAddress" rows="3" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500"></textarea>
             </div>
 
+            @if (canManageCustomerRate()) {
+              <div>
+                <label class="block text-gray-500 mb-1">Unit Rate (₹ per part)</label>
+                <input type="number" min="0.01" step="0.01" [(ngModel)]="newUnitRate" name="newUnitRate"
+                       placeholder="Leave blank if rate is assigned per job"
+                       class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500" />
+                <p class="text-[10px] text-gray-500 mt-1">When set, jobs for this customer skip manual charge entry after QC and go straight to invoicing.</p>
+              </div>
+            }
+
             <div class="flex justify-end gap-3 pt-3">
               <button type="button" (click)="showCreateModal.set(false)" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold">Cancel</button>
               <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Save</button>
@@ -415,6 +427,7 @@ interface CustomerListResponse {
 })
 export class CustomersComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly notification = inject(NotificationService);
@@ -452,6 +465,11 @@ export class CustomersComponent implements OnInit, OnDestroy {
   newEmail = '';
   newGST = '';
   newAddress = '';
+  newUnitRate: number | null = null;
+
+  canManageCustomerRate(): boolean {
+    return this.auth.hasPermission('customers.rate.manage');
+  }
 
   // Invoice & Payment State
   selectedInvoice = signal<InvoiceDetail | null>(null);
@@ -613,6 +631,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.newEmail = '';
     this.newGST = '';
     this.newAddress = '';
+    this.newUnitRate = null;
     this.showCreateModal.set(true);
   }
 
@@ -624,6 +643,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.newEmail = c.email || '';
     this.newGST = c.gst_number || '';
     this.newAddress = c.address || '';
+    this.newUnitRate = c.unit_rate != null ? Number(c.unit_rate) : null;
     this.showCreateModal.set(true);
   }
 
@@ -665,8 +685,8 @@ export class CustomersComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const payload = {
-      name: this.newName, // Now optional
+    const payload: Record<string, unknown> = {
+      name: this.newName,
       company_name: this.newCompany,
       mobile: this.newMobile,
       email: this.newEmail,
@@ -674,6 +694,12 @@ export class CustomersComponent implements OnInit, OnDestroy {
       address: this.newAddress,
       outstanding_amount: 0.00
     };
+
+    if (this.canManageCustomerRate()) {
+      payload['unit_rate'] = this.newUnitRate != null && !Number.isNaN(this.newUnitRate)
+        ? this.newUnitRate
+        : null;
+    }
 
     if (this.editCustomerId) {
       this.api.put<any>(`customers/${this.editCustomerId}`, payload).subscribe({

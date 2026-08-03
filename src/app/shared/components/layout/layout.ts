@@ -14,7 +14,7 @@ import { BENDING_QC_PRODUCTION_MENU } from '../../../features/bending-qc-workflo
 import { DISPATCH_PRODUCTION_MENU } from '../../../features/dispatch-workflow/constants/dispatch-workflow.config';
 import { INVOICING_PRODUCTION_MENU } from '../../../features/invoicing-workflow/constants/invoicing-workflow.config';
 import { CHARGES_PRODUCTION_MENU } from '../../../features/charges-workflow/constants/charges-workflow.config';
-import { JOB_CARD_REGISTER_PERMISSION, isDesignerRole, isAdminRole } from '../../../core/constants/role.constants';
+import { JOB_CARD_REGISTER_PERMISSION, isDesignerRole, isAdminRole, isDispatchSupervisorRole } from '../../../core/constants/role.constants';
 import { DesignerDashboardService, DesignerNotification } from '../../../core/services/designer-dashboard.service';
 
 import {
@@ -502,7 +502,76 @@ export class LayoutComponent implements OnInit, OnDestroy {
     };
   }
 
+  private isDispatchOnlyMenuUser(): boolean {
+    if (isAdminRole(this.auth.currentUser())) {
+      return false;
+    }
+
+    if (isDispatchSupervisorRole(this.auth.currentUser())) {
+      return true;
+    }
+
+    const hasDispatch = this.auth.hasPermission('production.dispatch.view')
+      || this.auth.hasPermission('production.dispatch.manage');
+    if (!hasDispatch) {
+      return false;
+    }
+
+    const workflowPermissions = [
+      'production.pending.view',
+      'production.pending.manage',
+      'production.cutting.view',
+      'production.cutting.manage',
+      'production.bending.view',
+      'production.bending.manage',
+      'production.cutting_qc.view',
+      'production.cutting_qc.manage',
+      'production.bending_qc.view',
+      'production.bending_qc.manage',
+      'production.charges.view',
+      'production.charges.manage',
+      'production.invoicing.view',
+      'production.invoicing.manage',
+    ];
+
+    return !workflowPermissions.some((code) => this.auth.hasPermission(code));
+  }
+
+  private mapWorkflowMenuItems(
+    items: Array<{ label: string; path: string; icon: string; permission: string }>
+  ): MenuItem[] {
+    return items
+      .map((item) => ({
+        label: item.label,
+        path: item.path,
+        icon: item.icon,
+        iconClass: '',
+        exact: false,
+        permission: item.permission,
+      }))
+      .filter((item) => this.canShowMenuItem(item));
+  }
+
+  private dispatchWorkflowGroup(): MenuItem | null {
+    const children = this.mapWorkflowMenuItems(DISPATCH_PRODUCTION_MENU);
+
+    if (!children.length) {
+      return null;
+    }
+
+    return {
+      label: 'Dispatch',
+      icon: '🚚',
+      iconClass: '',
+      children,
+    };
+  }
+
   private productionWorkflowGroup(): MenuItem | null {
+    if (this.isDispatchOnlyMenuUser()) {
+      return this.dispatchWorkflowGroup();
+    }
+
     const children: MenuItem[] = [];
 
     for (const stage of PRODUCTION_STAGES.filter(s => !['completed', 'cutting', 'cutting-qc', 'bending', 'bending-qc', 'dispatch', 'invoicing', 'charges'].includes(s.key))) {
@@ -705,7 +774,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
     for (const section of this.menuSections()) {
       for (const item of section.items) {
         const isProductionRoute = url.startsWith('/production');
-        if (item.label === 'Production Workflow' && isProductionRoute) {
+        if ((item.label === 'Production Workflow' || item.label === 'Dispatch') && isProductionRoute) {
           const next = new Set(this.expandedGroups());
           next.add(item.label);
           this.expandedGroups.set(next);
