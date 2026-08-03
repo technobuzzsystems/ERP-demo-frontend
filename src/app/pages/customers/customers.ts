@@ -9,6 +9,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { InvoicePrintComponent } from '../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
 import { InvoiceDetail } from '../../features/invoicing-workflow/models/invoice.model';
+import { CustomerLedgerModalComponent } from '../../shared/components/customer-ledger-modal/customer-ledger-modal.component';
 
 interface CustomerItem {
   id: number;
@@ -61,63 +62,20 @@ interface CustomerListResponse {
 @Component({
   selector: 'app-customers',
   standalone: true,
-  imports: [CommonModule, FormsModule, InvoicePrintComponent, MatPaginatorModule],
+  imports: [CommonModule, FormsModule, InvoicePrintComponent, MatPaginatorModule, CustomerLedgerModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
       
       <!-- Ledger Modal -->
-      <div *ngIf="selectedCustomerLedger()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-4xl p-6 rounded-2xl bg-white border border-gray-200 shadow-xl flex flex-col max-h-[90vh]">
-          <div class="flex items-center justify-between border-b border-gray-200 pb-3 mb-5 shrink-0">
-            <div>
-              <h3 class="font-bold text-lg text-emerald-600">Account Ledger: {{ selectedCustomerLedger()?.customer?.company_name }}</h3>
-              <p class="text-xs text-gray-500">Outstanding: ₹{{ selectedCustomerLedger()?.customer?.outstanding_amount }} | Contact: {{ selectedCustomerLedger()?.customer?.mobile }}</p>
-            </div>
-            <button (click)="selectedCustomerLedger.set(null)" class="text-gray-400 hover:text-gray-800 p-2 rounded-lg hover:bg-gray-100 transition-colors">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-            </button>
-          </div>
-
-          <div class="text-xs overflow-y-auto custom-scrollbar flex-1 pr-2">
-            <div class="space-y-3 max-w-2xl mx-auto">
-              <h4 class="font-bold text-gray-900 border-b border-gray-200 pb-1.5 flex justify-between sticky top-0 bg-white z-10 pt-1">
-                <span>🧾 Unpaid Invoices</span>
-                <span class="text-[10px] text-emerald-500 font-medium">Outstanding Debit</span>
-              </h4>
-              <div class="space-y-2">
-                <div *ngFor="let inv of selectedCustomerLedger()?.invoices; trackBy: trackInvoice" 
-                     (click)="openInvoice(inv.id)"
-                     class="p-3 bg-gray-50 rounded-xl border border-gray-200 flex justify-between items-center cursor-pointer hover:border-emerald-300 hover:shadow-sm transition-all group">
-                  <div>
-                    <p class="font-semibold text-gray-900 group-hover:text-emerald-700 transition-colors">{{ inv.invoice_number }}</p>
-                    <p class="text-[10px] text-gray-500">{{ inv.invoice_type }}</p>
-                  </div>
-                  <div class="text-right">
-                    <p class="font-semibold text-gray-900">₹{{ inv.total_amount }}</p>
-                    <span class="px-1.5 py-0.5 text-[8px] font-bold rounded mt-1 inline-block"
-                          [ngClass]="{
-                            'bg-emerald-100 text-emerald-700': inv.status === 'Paid',
-                            'bg-amber-100 text-amber-700': inv.status === 'Partially Paid',
-                            'bg-rose-100 text-rose-700': inv.status === 'Unpaid'
-                          }">{{ inv.status }}</span>
-                  </div>
-                </div>
-                <p *ngIf="ledgerLoading()" class="text-gray-500 text-center py-4">Loading invoices...</p>
-                <p *ngIf="!ledgerLoading() && !selectedCustomerLedger()?.invoices?.length" class="text-gray-500 text-center py-4">No unpaid invoices.</p>
-              </div>
-              <div *ngIf="ledgerInvoiceTotal() > 0" class="flex items-center justify-between pt-1 text-[10px] text-gray-500 sticky bottom-0 bg-white pb-1">
-                <span>{{ ledgerInvoiceTotal() }} invoices</span>
-                <div class="flex gap-1">
-                  <button type="button" [disabled]="ledgerInvoicePage() <= 1 || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() - 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Prev</button>
-                  <span class="flex items-center px-1">{{ ledgerInvoicePage() }}/{{ ledgerInvoiceTotalPages() }}</span>
-                  <button type="button" [disabled]="ledgerInvoicePage() >= ledgerInvoiceTotalPages() || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() + 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Next</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      @if (selectedLedgerCustomerId()) {
+        <app-customer-ledger-modal
+          [customerId]="selectedLedgerCustomerId()!"
+          (close)="closeLedger()"
+          (viewInvoice)="openInvoice($event)"
+          (paymentRecorded)="onLedgerPaymentRecorded()">
+        </app-customer-ledger-modal>
+      }
 
       <!-- Invoice Details & Record Payment Modal -->
       <div *ngIf="showInvoiceModal()" class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
@@ -401,7 +359,6 @@ export class CustomersComponent implements OnInit, OnDestroy {
   private readonly reload$ = new Subject<void>();
 
   customers = signal<CustomerItem[]>([]);
-  selectedCustomerLedger = signal<CustomerLedgerResponse | null>(null);
   selectedLedgerCustomerId = signal<number | null>(null);
   searchQuery = '';
   outstandingFilter = '';
@@ -410,14 +367,9 @@ export class CustomersComponent implements OnInit, OnDestroy {
   showCreateModal = signal<boolean>(false);
   deleteConfirmId = signal<number | null>(null);
   loading = signal(false);
-  ledgerLoading = signal(false);
   total = signal(0);
   pageIndex = signal(0);
   pageSize = signal(25);
-  ledgerInvoicePage = signal(1);
-  ledgerInvoiceTotal = signal(0);
-  ledgerInvoiceTotalPages = signal(1);
-  ledgerLimit = 10;
 
   // New customer form variables
   editCustomerId: number | null = null;
@@ -537,39 +489,16 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.router.navigate(['/customers', id]);
   }
 
-  viewLedger(id: number) {
+  viewLedger(id: number): void {
     this.selectedLedgerCustomerId.set(id);
-    this.ledgerInvoicePage.set(1);
-    this.loadLedger();
   }
 
-  loadLedger() {
-    const id = this.selectedLedgerCustomerId();
-    if (!id) return;
-
-    this.ledgerLoading.set(true);
-    this.api.get<CustomerLedgerResponse>(`customers/${id}/ledger`, {
-      invoice_page: this.ledgerInvoicePage(),
-      limit: this.ledgerLimit,
-      unpaid_only: true,
-    }).subscribe({
-      next: res => {
-        this.selectedCustomerLedger.set(res);
-        this.ledgerInvoiceTotal.set(res.pagination?.invoices?.total ?? 0);
-        this.ledgerInvoiceTotalPages.set(res.pagination?.invoices?.totalPages ?? 1);
-        this.ledgerLoading.set(false);
-      },
-      error: () => {
-        this.ledgerLoading.set(false);
-        this.notification.error('Failed to load ledger details.');
-      }
-    });
+  closeLedger(): void {
+    this.selectedLedgerCustomerId.set(null);
   }
 
-  goLedgerInvoicePage(nextPage: number) {
-    if (nextPage < 1 || nextPage > this.ledgerInvoiceTotalPages()) return;
-    this.ledgerInvoicePage.set(nextPage);
-    this.loadLedger();
+  onLedgerPaymentRecorded(): void {
+    this.reload$.next();
   }
 
   openAddModal() {
@@ -723,9 +652,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
         this.notification.success('Payment recorded successfully');
         this.paymentSubmitting.set(false);
         this.closeInvoice();
-        // Refresh the ledger
-        this.loadLedger();
-        // Also refresh customers to update global outstanding balances
+        // Refresh customers to update global outstanding balances
         this.reload$.next();
       },
       error: (err: any) => {

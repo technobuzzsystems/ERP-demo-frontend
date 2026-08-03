@@ -8,6 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { InvoicePrintComponent } from '../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
 import { InvoiceDetail } from '../../features/invoicing-workflow/models/invoice.model';
+import { CustomerLedgerModalComponent } from '../../shared/components/customer-ledger-modal/customer-ledger-modal.component';
 
 interface CustomerDetail {
   id: number;
@@ -76,7 +77,7 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
 @Component({
   selector: 'app-customer-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, InvoicePrintComponent],
+  imports: [CommonModule, FormsModule, InvoicePrintComponent, CustomerLedgerModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -291,65 +292,13 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
       }
 
       @if (showLedgerModal()) {
-        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div class="w-full max-w-4xl p-6 rounded-2xl bg-white border border-gray-200 shadow-xl flex flex-col max-h-[90vh]">
-            <div class="flex items-center justify-between border-b border-gray-200 pb-3 mb-5 shrink-0">
-              <div>
-                <h3 class="font-bold text-lg text-emerald-600">Account Ledger: {{ customer()?.company_name }}</h3>
-                <p class="text-xs text-gray-500">
-                  Outstanding: ₹{{ customer()?.outstanding_amount | number:'1.2-2' }} · Contact: {{ customer()?.mobile }}
-                </p>
-              </div>
-              <button type="button" (click)="closeLedger()" class="text-gray-400 hover:text-gray-800 p-2 rounded-lg hover:bg-gray-100 transition-colors">✕</button>
-            </div>
-
-            <div class="text-xs overflow-y-auto flex-1 pr-2">
-              <div class="space-y-3 max-w-2xl mx-auto">
-                <h4 class="font-bold text-gray-900 border-b border-gray-200 pb-1.5 flex justify-between sticky top-0 bg-white z-10 pt-1">
-                  <span>Unpaid Invoices</span>
-                  <span class="text-[10px] text-emerald-500 font-medium">Outstanding Debit</span>
-                </h4>
-                <div class="space-y-2">
-                  @for (inv of ledgerInvoices(); track inv.id) {
-                    <div (click)="openInvoice(inv.id)"
-                         class="p-3 bg-gray-50 rounded-xl border border-gray-200 flex justify-between items-center cursor-pointer hover:border-emerald-300 hover:shadow-sm transition-all group">
-                      <div>
-                        <p class="font-semibold text-gray-900 group-hover:text-emerald-700">{{ inv.invoice_number }}</p>
-                        <p class="text-[10px] text-gray-500">{{ inv.invoice_type }}</p>
-                      </div>
-                      <div class="text-right">
-                        <p class="font-semibold text-gray-900">₹{{ inv.total_amount | number:'1.2-2' }}</p>
-                        <span class="px-1.5 py-0.5 text-[8px] font-bold rounded mt-1 inline-block"
-                              [ngClass]="{
-                                'bg-emerald-100 text-emerald-700': inv.status === 'Paid',
-                                'bg-amber-100 text-amber-700': inv.status === 'Partially Paid',
-                                'bg-rose-100 text-rose-700': inv.status === 'Unpaid'
-                              }">{{ inv.status }}</span>
-                      </div>
-                    </div>
-                  }
-                  @if (ledgerLoading()) {
-                    <p class="text-gray-500 text-center py-4">Loading invoices...</p>
-                  } @else if (!ledgerInvoices().length) {
-                    <p class="text-gray-500 text-center py-4">No unpaid invoices.</p>
-                  }
-                </div>
-                @if (ledgerInvoiceTotal() > 0) {
-                  <div class="flex items-center justify-between pt-1 text-[10px] text-gray-500">
-                    <span>{{ ledgerInvoiceTotal() }} invoices</span>
-                    <div class="flex gap-1">
-                      <button type="button" [disabled]="ledgerInvoicePage() <= 1 || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() - 1)"
-                              class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Prev</button>
-                      <span class="flex items-center px-1">{{ ledgerInvoicePage() }}/{{ ledgerInvoiceTotalPages() }}</span>
-                      <button type="button" [disabled]="ledgerInvoicePage() >= ledgerInvoiceTotalPages() || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() + 1)"
-                              class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Next</button>
-                    </div>
-                  </div>
-                }
-              </div>
-            </div>
-          </div>
-        </div>
+        <app-customer-ledger-modal
+          [customerId]="customerId"
+          [customer]="customer()"
+          (close)="closeLedger()"
+          (viewInvoice)="openInvoice($event)"
+          (paymentRecorded)="onLedgerPaymentRecorded()">
+        </app-customer-ledger-modal>
       }
 
       @if (showInvoiceModal()) {
@@ -433,7 +382,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   private readonly jobsReload$ = new Subject<void>();
   private readonly jobSearch$ = new Subject<void>();
   private readonly invoicesReload$ = new Subject<void>();
-  private customerId = 0;
+  customerId = 0;
 
   readonly tabs: { key: CustomerTab; label: string }[] = [
     { key: 'info', label: 'Customer Information' },
@@ -462,12 +411,6 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   activeTab = signal<CustomerTab>('info');
 
   showLedgerModal = signal(false);
-  ledgerInvoices = signal<LedgerInvoice[]>([]);
-  ledgerLoading = signal(false);
-  ledgerInvoicePage = signal(1);
-  ledgerInvoiceTotal = signal(0);
-  ledgerInvoiceTotalPages = signal(1);
-  readonly ledgerLimit = 10;
 
   selectedInvoice = signal<InvoiceDetail | null>(null);
   showInvoiceModal = signal(false);
@@ -604,40 +547,19 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   }
 
   openLedger(): void {
-    this.ledgerInvoicePage.set(1);
     this.showLedgerModal.set(true);
-    this.loadLedger();
   }
 
   closeLedger(): void {
     this.showLedgerModal.set(false);
-    this.ledgerInvoices.set([]);
   }
 
-  private loadLedger(): void {
-    this.ledgerLoading.set(true);
-    this.api.get<CustomerLedgerResponse>(`customers/${this.customerId}/ledger`, {
-      invoice_page: this.ledgerInvoicePage(),
-      limit: this.ledgerLimit,
-      unpaid_only: 'true',
-    }).subscribe({
-      next: (res) => {
-        this.ledgerInvoices.set(res.invoices ?? []);
-        this.ledgerInvoiceTotal.set(res.pagination?.invoices?.total ?? 0);
-        this.ledgerInvoiceTotalPages.set(res.pagination?.invoices?.totalPages ?? 1);
-        this.ledgerLoading.set(false);
-      },
-      error: () => {
-        this.ledgerLoading.set(false);
-        this.notification.error('Failed to load ledger details.');
-      },
-    });
-  }
-
-  goLedgerInvoicePage(page: number): void {
-    if (page < 1 || page > this.ledgerInvoiceTotalPages()) return;
-    this.ledgerInvoicePage.set(page);
-    this.loadLedger();
+  onLedgerPaymentRecorded(): void {
+    this.loadCustomer();
+    this.loadRecentPayments();
+    if (this.activeTab() === 'invoices') {
+      this.invoicesReload$.next();
+    }
   }
 
   saveCustomerRate(): void {
@@ -733,9 +655,6 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
         this.closeInvoice();
         this.loadCustomer();
         this.loadRecentPayments();
-        if (this.showLedgerModal()) {
-          this.loadLedger();
-        }
         if (this.activeTab() === 'invoices') {
           this.invoicesReload$.next();
         }
