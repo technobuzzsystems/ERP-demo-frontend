@@ -162,6 +162,7 @@ export class JobCardFormComponent implements OnInit {
   readonly machineOperators = signal<any[]>([]);
   readonly bendingOperators = signal<any[]>([]);
   readonly designers = signal<any[]>([]);
+  readonly materials = signal<{ id: number; material_name: string; material_rate?: number; density?: number }[]>([]);
   readonly attachments = signal<JobCardAttachment[]>([]);
   readonly pendingUploadType = signal<JobCardAttachmentType>('DXF');
   readonly pendingAttachments = signal<{ type: JobCardAttachmentType; file: File }[]>([]);
@@ -195,7 +196,7 @@ export class JobCardFormComponent implements OnInit {
     programmer_user_id: new FormControl<number | ''>('', { validators: [Validators.required] }),
     auto_card_drawing: new FormControl(false, { nonNullable: true }),
     with_material: new FormControl(false, { nonNullable: true }),
-    material_name: new FormControl('MS', { nonNullable: true, validators: [Validators.required] }),
+    material_name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     thickness_mm: new FormControl<number | null>(1.5, { validators: [Validators.required, Validators.min(0.01)] }),
     gas_type: new FormControl<'Oxygen' | 'Nitrogen' | 'Air'>('Nitrogen', { nonNullable: true }),
     bending_required: new FormControl(false, { nonNullable: true }),
@@ -215,6 +216,7 @@ export class JobCardFormComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadCustomers();
+    this.loadMaterials();
     this.loadOperators();
 
     const idParam = this.route.snapshot.paramMap.get('id');
@@ -310,6 +312,36 @@ export class JobCardFormComponent implements OnInit {
     return control.invalid && (control.dirty || control.touched);
   }
 
+  loadMaterials(): void {
+    this.api.get<{ materials: { id: number; material_name: string; material_rate?: number; density?: number }[] }>(
+      'materials',
+      { page: 1, limit: 500 },
+    ).subscribe({
+      next: (res) => {
+        this.materials.set(res.materials ?? []);
+        this.applyDefaultMaterial();
+      },
+      error: () => this.notification.error('Failed to load materials.'),
+    });
+  }
+
+  materialOptionExists(name: string): boolean {
+    return this.materials().some((m) => m.material_name === name);
+  }
+
+  private applyDefaultMaterial(): void {
+    if (this.isEditMode()) return;
+
+    const list = this.materials();
+    if (!list.length) return;
+
+    const current = this.form.controls.material_name.value?.trim();
+    if (current && this.materialOptionExists(current)) return;
+
+    const ms = list.find((m) => m.material_name.toUpperCase() === 'MS');
+    this.form.controls.material_name.setValue(ms?.material_name ?? list[0].material_name);
+  }
+
   loadCustomers(): void {
     this.api.get<any>('customers', { page: 1, limit: 1000 }).subscribe({
       next: (res) => {
@@ -357,7 +389,13 @@ export class JobCardFormComponent implements OnInit {
         this.isLocked.set(Boolean(job.is_locked));
         this.attachments.set(job.attachments || []);
         this.form.patchValue(jobCardToFormPayload(job));
-        
+        if (job.material_name && !this.materialOptionExists(job.material_name)) {
+          this.materials.update((list) => [
+            ...list,
+            { id: 0, material_name: job.material_name },
+          ]);
+        }
+
         const customer = this.customers().find((c: any) => c.id === job.customer_id);
         if (customer) {
            this.customerSearchCtrl.setValue(customer, { emitEvent: false });

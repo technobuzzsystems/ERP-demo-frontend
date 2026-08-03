@@ -139,7 +139,15 @@
               </div>
               <div>
                 <label class="field-label">Material *</label>
-                <input type="text" formControlName="material_name" class="erp-input" placeholder="e.g. MS, SS" />
+                <select formControlName="material_name" class="erp-input">
+                  <option value="" disabled>Select material...</option>
+                  <option *ngFor="let material of materials()" [value]="material.material_name">
+                    {{ material.material_name }}
+                  </option>
+                </select>
+                <p *ngIf="!materials().length" class="text-[11px] text-amber-600 mt-1">
+                  No materials in master. Ask admin to add materials first.
+                </p>
                 <p *ngIf="isInvalid('material_name')" class="field-error">Material is required.</p>
               </div>
               <div>

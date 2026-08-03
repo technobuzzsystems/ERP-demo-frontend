@@ -152,9 +152,9 @@ interface JobCardListResponse {
               <select [(ngModel)]="filterMaterial" (ngModelChange)="onFilterChange()"
                       class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
                 <option value="">All Materials</option>
-                <option value="MS">Mild Steel (MS)</option>
-                <option value="SS">Stainless Steel (SS)</option>
-                <option value="AL">Aluminum (AL)</option>
+                <option *ngFor="let material of materials()" [value]="material.material_name">
+                  {{ material.material_name }}
+                </option>
               </select>
             </div>
             <div class="relative">
@@ -334,7 +334,13 @@ interface JobCardListResponse {
               </div>
               <div>
                 <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Material Name</label>
-                <input type="text" [(ngModel)]="formMaterial" name="formMaterial" required class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold" placeholder="e.g. MS, SS">
+                <select [(ngModel)]="formMaterial" name="formMaterial" required
+                        class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 outline-none text-gray-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
+                  <option value="" disabled>Select material...</option>
+                  <option *ngFor="let material of materials()" [value]="material.material_name">
+                    {{ material.material_name }}
+                  </option>
+                </select>
               </div>
               <div>
                 <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Thickness (mm)</label>
@@ -521,6 +527,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
 
   jobCards = signal<any[]>([]);
   customers = signal<any[]>([]);
+  materials = signal<{ id: number; material_name: string }[]>([]);
   drawings = signal<any[]>([]);
   machineOperators = signal<any[]>([]);
   bendingOperators = signal<any[]>([]);
@@ -538,7 +545,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   formCustomerId = '';
   formDrawingId = '';
   formProgrammer = '';
-  formMaterial = 'MS';
+  formMaterial = '';
   formThickness = 1.5;
   formGas = 'Nitrogen';
   formMachineNo = 2;
@@ -611,6 +618,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     });
 
     this.loadCustomers();
+    this.loadMaterials();
     this.loadOperators();
   }
 
@@ -700,6 +708,20 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     this.api.get<any>('customers', { page: 1, limit: 100 }).subscribe({
       next: res => this.customers.set(res.customers),
       error: err => console.error(err)
+    });
+  }
+
+  loadMaterials() {
+    this.api.get<{ materials: { id: number; material_name: string }[] }>('materials', { page: 1, limit: 500 }).subscribe({
+      next: (res) => {
+        const list = res.materials ?? [];
+        this.materials.set(list);
+        if (!this.formMaterial && list.length) {
+          const ms = list.find((m) => m.material_name.toUpperCase() === 'MS');
+          this.formMaterial = ms?.material_name ?? list[0].material_name;
+        }
+      },
+      error: () => this.notification.error('Failed to load materials.'),
     });
   }
 

@@ -38,6 +38,7 @@ export class CuttingQualityCheckComponent implements OnInit {
   completed = signal(false);
 
   materialName = signal('');
+  materials = signal<{ id: number; material_name: string }[]>([]);
   thicknessMm = signal<number | null>(null);
   actualQty = signal<number | null>(null);
   deviationReason = signal('');
@@ -76,6 +77,8 @@ export class CuttingQualityCheckComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.loadMaterials();
+
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
       if (id) {
@@ -85,9 +88,32 @@ export class CuttingQualityCheckComponent implements OnInit {
     });
   }
 
+  loadMaterials(): void {
+    this.api.get<{ materials: { id: number; material_name: string }[] }>('materials', { page: 1, limit: 500 }).subscribe({
+      next: (res) => {
+        const list = res.materials ?? [];
+        this.materials.set(list);
+        this.ensureMaterialOption(this.materialName());
+        const current = this.materialName().trim();
+        if (!current && list.length) {
+          this.materialName.set(list[0].material_name);
+        }
+      },
+      error: () => this.notification.error('Failed to load materials.'),
+    });
+  }
+
+  private ensureMaterialOption(name: string): void {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    if (this.materials().some((m) => m.material_name === trimmed)) return;
+    this.materials.update((list) => [...list, { id: 0, material_name: trimmed }]);
+  }
+
   private populateForm(job: JobCardDetail): void {
     if (job.cutting_qc_quality_check_at) {
       this.materialName.set(job.cutting_qc_material_name || job.material_name || '');
+      this.ensureMaterialOption(this.materialName());
       this.thicknessMm.set(
         job.cutting_qc_thickness_mm != null
           ? Number(job.cutting_qc_thickness_mm)
@@ -102,6 +128,7 @@ export class CuttingQualityCheckComponent implements OnInit {
     }
 
     this.materialName.set(job.cutting_qc_material_name || job.material_name || '');
+    this.ensureMaterialOption(this.materialName());
     this.thicknessMm.set(
       job.cutting_qc_thickness_mm != null
         ? Number(job.cutting_qc_thickness_mm)

@@ -165,7 +165,7 @@ export function createEmptyJobCardPayload(): JobCardFormPayload {
     programmer_user_id: '',
     auto_card_drawing: false,
     with_material: false,
-    material_name: 'MS',
+    material_name: '',
     thickness_mm: 1.5,
     gas_type: 'Nitrogen',
     bending_required: false,

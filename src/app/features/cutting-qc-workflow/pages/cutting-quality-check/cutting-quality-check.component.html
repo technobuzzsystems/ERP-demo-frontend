@@ -70,8 +70,12 @@
             @if (completed()) {
               <div class="qc-field-readout">{{ materialName() }}</div>
             } @else {
-              <input type="text" [ngModel]="materialName()" (ngModelChange)="materialName.set($event)"
-                     class="qc-input" placeholder="e.g. MS, SS304, Aluminium">
+              <select [ngModel]="materialName()" (ngModelChange)="materialName.set($event)" class="qc-input">
+                <option value="" disabled>Select material...</option>
+                @for (material of materials(); track material.id) {
+                  <option [value]="material.material_name">{{ material.material_name }}</option>
+                }
+              </select>
             }
           </div>
           <div class="qc-field">
