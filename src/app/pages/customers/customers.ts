@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, switchMap, debounceTime, takeUntil } from 'rxjs';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -60,7 +61,7 @@ interface CustomerListResponse {
 @Component({
   selector: 'app-customers',
   standalone: true,
-  imports: [CommonModule, FormsModule, InvoicePrintComponent],
+  imports: [CommonModule, FormsModule, InvoicePrintComponent, MatPaginatorModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -78,9 +79,8 @@ interface CustomerListResponse {
             </button>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs overflow-y-auto custom-scrollbar flex-1 pr-2">
-            <!-- Invoices column -->
-            <div class="space-y-3">
+          <div class="text-xs overflow-y-auto custom-scrollbar flex-1 pr-2">
+            <div class="space-y-3 max-w-2xl mx-auto">
               <h4 class="font-bold text-gray-900 border-b border-gray-200 pb-1.5 flex justify-between sticky top-0 bg-white z-10 pt-1">
                 <span>🧾 Unpaid Invoices</span>
                 <span class="text-[10px] text-emerald-500 font-medium">Outstanding Debit</span>
@@ -112,33 +112,6 @@ interface CustomerListResponse {
                   <button type="button" [disabled]="ledgerInvoicePage() <= 1 || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() - 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Prev</button>
                   <span class="flex items-center px-1">{{ ledgerInvoicePage() }}/{{ ledgerInvoiceTotalPages() }}</span>
                   <button type="button" [disabled]="ledgerInvoicePage() >= ledgerInvoiceTotalPages() || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() + 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Next</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Payments column -->
-            <div class="space-y-3">
-              <h4 class="font-bold text-gray-900 border-b border-gray-200 pb-1.5 flex justify-between sticky top-0 bg-white z-10 pt-1">
-                <span>💳 Payments Received</span>
-                <span class="text-[10px] text-teal-500 font-medium">Credit Log</span>
-              </h4>
-              <div class="space-y-2">
-                <div *ngFor="let pay of selectedCustomerLedger()?.payments; trackBy: trackPayment" class="p-3 bg-gray-50 rounded-xl border border-gray-200 flex justify-between items-center">
-                  <div>
-                    <p class="font-semibold text-gray-900">₹{{ pay.amount }}</p>
-                    <p class="text-[10px] text-gray-500">{{ pay.payment_mode }} | Ref: {{ pay.reference_no || 'None' }}</p>
-                  </div>
-                  <p class="text-[10px] text-gray-500">{{ pay.payment_date | date:'mediumDate' }}</p>
-                </div>
-                <p *ngIf="ledgerLoading()" class="text-gray-500 text-center py-4">Loading payments...</p>
-                <p *ngIf="!ledgerLoading() && !selectedCustomerLedger()?.payments?.length" class="text-gray-500 text-center py-4">No payments recorded.</p>
-              </div>
-              <div *ngIf="ledgerPaymentTotal() > 0" class="flex items-center justify-between pt-1 text-[10px] text-gray-500 sticky bottom-0 bg-white pb-1">
-                <span>{{ ledgerPaymentTotal() }} payments</span>
-                <div class="flex gap-1">
-                  <button type="button" [disabled]="ledgerPaymentPage() <= 1 || ledgerLoading()" (click)="goLedgerPaymentPage(ledgerPaymentPage() - 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Prev</button>
-                  <span class="flex items-center px-1">{{ ledgerPaymentPage() }}/{{ ledgerPaymentTotalPages() }}</span>
-                  <button type="button" [disabled]="ledgerPaymentPage() >= ledgerPaymentTotalPages() || ledgerLoading()" (click)="goLedgerPaymentPage(ledgerPaymentPage() + 1)" class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Next</button>
                 </div>
               </div>
             </div>
@@ -250,9 +223,9 @@ interface CustomerListResponse {
           </select>
           <select [(ngModel)]="sortBy" (ngModelChange)="onFilterChange()"
                   class="px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-sm outline-none">
+            <option value="created_at">Sort: Newest</option>
             <option value="company_name">Sort: Company</option>
             <option value="outstanding_amount">Sort: Outstanding</option>
-            <option value="created_at">Sort: Newest</option>
             <option value="name">Sort: Contact</option>
           </select>
           <button (click)="openAddModal()" 
@@ -315,24 +288,16 @@ interface CustomerListResponse {
           </table>
         </div>
 
-        <div *ngIf="total() > 0" class="flex items-center justify-between pt-2 text-xs text-gray-500">
-          <span>Showing {{ customers().length }} of {{ total() }} customers</span>
-          <div class="flex items-center gap-2">
-            <button type="button"
-                    [disabled]="page() <= 1 || loading()"
-                    (click)="goToPage(page() - 1)"
-                    class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">
-              Previous
-            </button>
-            <span>Page {{ page() }} / {{ totalPages() }}</span>
-            <button type="button"
-                    [disabled]="page() >= totalPages() || loading()"
-                    (click)="goToPage(page() + 1)"
-                    class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">
-              Next
-            </button>
-          </div>
-        </div>
+        <mat-paginator
+          *ngIf="total() > 0"
+          class="bg-gray-50/50 border-t border-gray-200"
+          [length]="total()"
+          [pageIndex]="pageIndex()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          (page)="onPageChange($event)"
+          showFirstLastButtons
+        />
       </div>
 
       <!-- Create Customer Modal -->
@@ -440,21 +405,18 @@ export class CustomersComponent implements OnInit, OnDestroy {
   selectedLedgerCustomerId = signal<number | null>(null);
   searchQuery = '';
   outstandingFilter = '';
-  sortBy = 'company_name';
+  sortBy = 'created_at';
+  readonly pageSizeOptions = [5, 10, 25, 50];
   showCreateModal = signal<boolean>(false);
   deleteConfirmId = signal<number | null>(null);
   loading = signal(false);
   ledgerLoading = signal(false);
   total = signal(0);
-  page = signal(1);
-  limit = signal(10);
-  totalPages = signal(1);
+  pageIndex = signal(0);
+  pageSize = signal(25);
   ledgerInvoicePage = signal(1);
-  ledgerPaymentPage = signal(1);
   ledgerInvoiceTotal = signal(0);
-  ledgerPaymentTotal = signal(0);
   ledgerInvoiceTotalPages = signal(1);
-  ledgerPaymentTotalPages = signal(1);
   ledgerLimit = 10;
 
   // New customer form variables
@@ -512,9 +474,8 @@ export class CustomersComponent implements OnInit, OnDestroy {
       next: (res: CustomerListResponse) => {
         this.customers.set(res.customers ?? []);
         this.total.set(res.total ?? 0);
-        this.page.set(res.page ?? 1);
-        this.limit.set(res.limit ?? 10);
-        this.totalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 10))));
+        this.pageIndex.set(Math.max(0, (res.page ?? 1) - 1));
+        this.pageSize.set(res.limit ?? 25);
         this.loading.set(false);
       },
       error: () => {
@@ -526,10 +487,10 @@ export class CustomersComponent implements OnInit, OnDestroy {
 
   buildQueryParams() {
     const params: Record<string, string | number> = {
-      page: this.page(),
-      limit: this.limit(),
+      page: this.pageIndex() + 1,
+      limit: this.pageSize(),
       sortBy: this.sortBy,
-      sortOrder: this.sortBy === 'outstanding_amount' ? 'DESC' : 'ASC',
+      sortOrder: this.sortBy === 'outstanding_amount' || this.sortBy === 'created_at' ? 'DESC' : 'ASC',
     };
     if (this.searchQuery.trim()) {
       params['search'] = this.searchQuery.trim();
@@ -541,18 +502,18 @@ export class CustomersComponent implements OnInit, OnDestroy {
   }
 
   onFilterChange() {
-    this.page.set(1);
+    this.pageIndex.set(0);
     this.reload$.next();
   }
 
   onSearchChange() {
-    this.page.set(1);
+    this.pageIndex.set(0);
     this.search$.next();
   }
 
-  goToPage(nextPage: number) {
-    if (nextPage < 1 || nextPage > this.totalPages()) return;
-    this.page.set(nextPage);
+  onPageChange(event: PageEvent): void {
+    this.pageIndex.set(event.pageIndex);
+    this.pageSize.set(event.pageSize);
     this.reload$.next();
   }
 
@@ -572,10 +533,6 @@ export class CustomersComponent implements OnInit, OnDestroy {
     return invoice.id;
   }
 
-  trackPayment(_index: number, payment: LedgerPayment): number {
-    return payment.id;
-  }
-
   viewCustomer(id: number): void {
     this.router.navigate(['/customers', id]);
   }
@@ -583,7 +540,6 @@ export class CustomersComponent implements OnInit, OnDestroy {
   viewLedger(id: number) {
     this.selectedLedgerCustomerId.set(id);
     this.ledgerInvoicePage.set(1);
-    this.ledgerPaymentPage.set(1);
     this.loadLedger();
   }
 
@@ -594,16 +550,13 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.ledgerLoading.set(true);
     this.api.get<CustomerLedgerResponse>(`customers/${id}/ledger`, {
       invoice_page: this.ledgerInvoicePage(),
-      payment_page: this.ledgerPaymentPage(),
       limit: this.ledgerLimit,
       unpaid_only: true,
     }).subscribe({
       next: res => {
         this.selectedCustomerLedger.set(res);
         this.ledgerInvoiceTotal.set(res.pagination?.invoices?.total ?? 0);
-        this.ledgerPaymentTotal.set(res.pagination?.payments?.total ?? 0);
         this.ledgerInvoiceTotalPages.set(res.pagination?.invoices?.totalPages ?? 1);
-        this.ledgerPaymentTotalPages.set(res.pagination?.payments?.totalPages ?? 1);
         this.ledgerLoading.set(false);
       },
       error: () => {
@@ -616,12 +569,6 @@ export class CustomersComponent implements OnInit, OnDestroy {
   goLedgerInvoicePage(nextPage: number) {
     if (nextPage < 1 || nextPage > this.ledgerInvoiceTotalPages()) return;
     this.ledgerInvoicePage.set(nextPage);
-    this.loadLedger();
-  }
-
-  goLedgerPaymentPage(nextPage: number) {
-    if (nextPage < 1 || nextPage > this.ledgerPaymentTotalPages()) return;
-    this.ledgerPaymentPage.set(nextPage);
     this.loadLedger();
   }
 

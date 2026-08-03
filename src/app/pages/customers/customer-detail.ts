@@ -90,9 +90,16 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
           <p class="text-xs text-gray-500">{{ customer()?.customer_code }} · Contact: {{ customer()?.name }}</p>
         </div>
         @if (customer()) {
-          <div class="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs self-start">
-            <span class="text-gray-500">Outstanding:</span>
-            <span class="font-bold text-amber-700 ml-1">₹{{ customer()?.outstanding_amount | number:'1.2-2' }}</span>
+          <div class="flex flex-wrap items-center gap-3 self-start">
+            <div class="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs">
+              <span class="text-gray-500">Outstanding:</span>
+              <span class="font-bold text-amber-700 ml-1">₹{{ customer()?.outstanding_amount | number:'1.2-2' }}</span>
+            </div>
+            <button type="button" (click)="openLedger()"
+                    class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm shadow-emerald-600/20 flex items-center gap-2 transition-colors">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+              View Ledger
+            </button>
           </div>
         }
       </div>
@@ -283,6 +290,68 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
         </div>
       }
 
+      @if (showLedgerModal()) {
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div class="w-full max-w-4xl p-6 rounded-2xl bg-white border border-gray-200 shadow-xl flex flex-col max-h-[90vh]">
+            <div class="flex items-center justify-between border-b border-gray-200 pb-3 mb-5 shrink-0">
+              <div>
+                <h3 class="font-bold text-lg text-emerald-600">Account Ledger: {{ customer()?.company_name }}</h3>
+                <p class="text-xs text-gray-500">
+                  Outstanding: ₹{{ customer()?.outstanding_amount | number:'1.2-2' }} · Contact: {{ customer()?.mobile }}
+                </p>
+              </div>
+              <button type="button" (click)="closeLedger()" class="text-gray-400 hover:text-gray-800 p-2 rounded-lg hover:bg-gray-100 transition-colors">✕</button>
+            </div>
+
+            <div class="text-xs overflow-y-auto flex-1 pr-2">
+              <div class="space-y-3 max-w-2xl mx-auto">
+                <h4 class="font-bold text-gray-900 border-b border-gray-200 pb-1.5 flex justify-between sticky top-0 bg-white z-10 pt-1">
+                  <span>Unpaid Invoices</span>
+                  <span class="text-[10px] text-emerald-500 font-medium">Outstanding Debit</span>
+                </h4>
+                <div class="space-y-2">
+                  @for (inv of ledgerInvoices(); track inv.id) {
+                    <div (click)="openInvoice(inv.id)"
+                         class="p-3 bg-gray-50 rounded-xl border border-gray-200 flex justify-between items-center cursor-pointer hover:border-emerald-300 hover:shadow-sm transition-all group">
+                      <div>
+                        <p class="font-semibold text-gray-900 group-hover:text-emerald-700">{{ inv.invoice_number }}</p>
+                        <p class="text-[10px] text-gray-500">{{ inv.invoice_type }}</p>
+                      </div>
+                      <div class="text-right">
+                        <p class="font-semibold text-gray-900">₹{{ inv.total_amount | number:'1.2-2' }}</p>
+                        <span class="px-1.5 py-0.5 text-[8px] font-bold rounded mt-1 inline-block"
+                              [ngClass]="{
+                                'bg-emerald-100 text-emerald-700': inv.status === 'Paid',
+                                'bg-amber-100 text-amber-700': inv.status === 'Partially Paid',
+                                'bg-rose-100 text-rose-700': inv.status === 'Unpaid'
+                              }">{{ inv.status }}</span>
+                      </div>
+                    </div>
+                  }
+                  @if (ledgerLoading()) {
+                    <p class="text-gray-500 text-center py-4">Loading invoices...</p>
+                  } @else if (!ledgerInvoices().length) {
+                    <p class="text-gray-500 text-center py-4">No unpaid invoices.</p>
+                  }
+                </div>
+                @if (ledgerInvoiceTotal() > 0) {
+                  <div class="flex items-center justify-between pt-1 text-[10px] text-gray-500">
+                    <span>{{ ledgerInvoiceTotal() }} invoices</span>
+                    <div class="flex gap-1">
+                      <button type="button" [disabled]="ledgerInvoicePage() <= 1 || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() - 1)"
+                              class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Prev</button>
+                      <span class="flex items-center px-1">{{ ledgerInvoicePage() }}/{{ ledgerInvoiceTotalPages() }}</span>
+                      <button type="button" [disabled]="ledgerInvoicePage() >= ledgerInvoiceTotalPages() || ledgerLoading()" (click)="goLedgerInvoicePage(ledgerInvoicePage() + 1)"
+                              class="px-2 py-1 border border-gray-200 rounded disabled:opacity-40 hover:bg-gray-100">Next</button>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+
       @if (showInvoiceModal()) {
         <div class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div class="w-full max-w-5xl bg-gray-100 border border-gray-300 shadow-2xl rounded-2xl flex flex-col max-h-[95vh] overflow-hidden">
@@ -391,6 +460,14 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   editUnitRate: number | null = null;
   savingRate = signal(false);
   activeTab = signal<CustomerTab>('info');
+
+  showLedgerModal = signal(false);
+  ledgerInvoices = signal<LedgerInvoice[]>([]);
+  ledgerLoading = signal(false);
+  ledgerInvoicePage = signal(1);
+  ledgerInvoiceTotal = signal(0);
+  ledgerInvoiceTotalPages = signal(1);
+  readonly ledgerLimit = 10;
 
   selectedInvoice = signal<InvoiceDetail | null>(null);
   showInvoiceModal = signal(false);
@@ -526,6 +603,43 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
     this.router.navigate(['/customers']);
   }
 
+  openLedger(): void {
+    this.ledgerInvoicePage.set(1);
+    this.showLedgerModal.set(true);
+    this.loadLedger();
+  }
+
+  closeLedger(): void {
+    this.showLedgerModal.set(false);
+    this.ledgerInvoices.set([]);
+  }
+
+  private loadLedger(): void {
+    this.ledgerLoading.set(true);
+    this.api.get<CustomerLedgerResponse>(`customers/${this.customerId}/ledger`, {
+      invoice_page: this.ledgerInvoicePage(),
+      limit: this.ledgerLimit,
+      unpaid_only: 'true',
+    }).subscribe({
+      next: (res) => {
+        this.ledgerInvoices.set(res.invoices ?? []);
+        this.ledgerInvoiceTotal.set(res.pagination?.invoices?.total ?? 0);
+        this.ledgerInvoiceTotalPages.set(res.pagination?.invoices?.totalPages ?? 1);
+        this.ledgerLoading.set(false);
+      },
+      error: () => {
+        this.ledgerLoading.set(false);
+        this.notification.error('Failed to load ledger details.');
+      },
+    });
+  }
+
+  goLedgerInvoicePage(page: number): void {
+    if (page < 1 || page > this.ledgerInvoiceTotalPages()) return;
+    this.ledgerInvoicePage.set(page);
+    this.loadLedger();
+  }
+
   saveCustomerRate(): void {
     const customer = this.customer();
     if (!customer?.id || !this.canManageCustomerRate()) return;
@@ -619,6 +733,9 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
         this.closeInvoice();
         this.loadCustomer();
         this.loadRecentPayments();
+        if (this.showLedgerModal()) {
+          this.loadLedger();
+        }
         if (this.activeTab() === 'invoices') {
           this.invoicesReload$.next();
         }

@@ -2,6 +2,7 @@ import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy }
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject, switchMap, debounceTime, takeUntil } from 'rxjs';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -17,7 +18,7 @@ interface JobCardListResponse {
 @Component({
   selector: 'app-job-cards',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, MatPaginatorModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6 pb-12">
@@ -243,25 +244,16 @@ interface JobCardListResponse {
             </tbody>
           </table>
         </div>
-      </div>
-
-      <div *ngIf="total() > 0" class="flex flex-col sm:flex-row items-center justify-between pt-4 pb-8 text-sm font-semibold text-gray-500">
-        <span class="mb-4 sm:mb-0">Showing {{ filteredJobCards.length }} of {{ total() }} job cards</span>
-        <div class="flex items-center gap-2">
-          <button type="button"
-                  [disabled]="page() <= 1 || loading()"
-                  (click)="goToPage(page() - 1)"
-                  class="px-4 py-2 rounded-xl border border-gray-200 disabled:opacity-40 hover:bg-gray-100 transition-colors shadow-sm bg-white text-gray-700">
-            Previous
-          </button>
-          <span class="px-3">Page {{ page() }} / {{ totalPages() }}</span>
-          <button type="button"
-                  [disabled]="page() >= totalPages() || loading()"
-                  (click)="goToPage(page() + 1)"
-                  class="px-4 py-2 rounded-xl border border-gray-200 disabled:opacity-40 hover:bg-gray-100 transition-colors shadow-sm bg-white text-gray-700">
-            Next
-          </button>
-        </div>
+        <mat-paginator
+          *ngIf="total() > 0"
+          class="bg-gray-50/50 border-t border-gray-200"
+          [length]="total()"
+          [pageIndex]="pageIndex()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          (page)="onPageChange($event)"
+          showFirstLastButtons
+        />
       </div>
 
       <!-- Create Job Card Modal -->
@@ -509,9 +501,9 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   showCreateCustomerModal = signal<boolean>(false);
   loading = signal(false);
   total = signal(0);
-  page = signal(1);
-  limit = signal(12);
-  totalPages = signal(1);
+  pageIndex = signal(0);
+  pageSize = signal(25);
+  readonly pageSizeOptions = [5, 10, 25, 50];
   searchQuery = '';
 
   // Form Fields
@@ -604,9 +596,8 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       next: (res: JobCardListResponse) => {
         this.jobCards.set(res.jobCards ?? []);
         this.total.set(res.total ?? 0);
-        this.page.set(res.page ?? 1);
-        this.limit.set(res.limit ?? 12);
-        this.totalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 12))));
+        this.pageIndex.set(Math.max(0, (res.page ?? 1) - 1));
+        this.pageSize.set(res.limit ?? 25);
         this.loading.set(false);
       },
       error: () => {
@@ -618,8 +609,8 @@ export class JobCardsComponent implements OnInit, OnDestroy {
 
   buildQueryParams() {
     const params: Record<string, string | number> = {
-      page: this.page(),
-      limit: this.limit(),
+      page: this.pageIndex() + 1,
+      limit: this.pageSize(),
     };
     if (this.searchQuery.trim()) {
       params['search'] = this.searchQuery.trim();
@@ -632,13 +623,13 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   }
 
   onSearchChange() {
-    this.page.set(1);
+    this.pageIndex.set(0);
     this.search$.next();
   }
 
-  goToPage(nextPage: number) {
-    if (nextPage < 1 || nextPage > this.totalPages()) return;
-    this.page.set(nextPage);
+  onPageChange(event: PageEvent): void {
+    this.pageIndex.set(event.pageIndex);
+    this.pageSize.set(event.pageSize);
     this.reload$.next();
   }
 
