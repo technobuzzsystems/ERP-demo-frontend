@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../../../core/services/api.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { JobCardPrintComponent } from '../../../job-card/components/job-card-print/job-card-print.component';
-import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment } from '../../../job-card/models/job-card.model';
+import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, getAttachmentTypeLabel } from '../../../job-card/models/job-card.model';
 import { resolveFileUrl } from '../../../../core/utils/file-url.util';
 
 @Component({
@@ -142,6 +142,7 @@ import { resolveFileUrl } from '../../../../core/utils/file-url.util';
                   <div class="space-y-1.5">
                     <label class="block text-[12px] font-semibold text-gray-600 px-1">Sheet Size (W x H)</label>
                     <input type="text" [(ngModel)]="nestSheetSize" name="nestSheetSize" required
+                           (ngModelChange)="checkStockAvailability()"
                            class="w-full h-10 px-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all"
                            placeholder="e.g. 2000 x 1000">
                   </div>
@@ -154,6 +155,7 @@ import { resolveFileUrl } from '../../../../core/utils/file-url.util';
                   <div class="space-y-1.5">
                     <label class="block text-[12px] font-semibold text-gray-600 px-1">Sheet Count</label>
                     <input type="number" [(ngModel)]="nestNumSheets" name="nestNumSheets" required
+                           (ngModelChange)="checkStockAvailability()"
                            class="w-full h-10 px-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all">
                   </div>
                   <div class="space-y-1.5">
@@ -162,6 +164,20 @@ import { resolveFileUrl } from '../../../../core/utils/file-url.util';
                            class="w-full h-10 px-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-[13px] font-medium transition-all"
                            placeholder="e.g. Base Bracket Nest">
                   </div>
+                </div>
+                <div *ngIf="stockAvailability() as stock"
+                     class="rounded-xl px-4 py-3 text-[12px] border"
+                     [class.bg-emerald-50]="stock.available >= nestNumSheets"
+                     [class.border-emerald-200]="stock.available >= nestNumSheets"
+                     [class.text-emerald-800]="stock.available >= nestNumSheets"
+                     [class.bg-rose-50]="stock.available < nestNumSheets"
+                     [class.border-rose-200]="stock.available < nestNumSheets"
+                     [class.text-rose-800]="stock.available < nestNumSheets">
+                  <span class="font-semibold">Sheet stock:</span>
+                  {{ stock.material_name }} {{ stock.thickness_mm }}mm · {{ stock.sheet_size }} —
+                  <span class="font-bold">{{ stock.available }} available</span>
+                  <span *ngIf="nestNumSheets"> (using {{ nestNumSheets }})</span>
+                  <span *ngIf="stock.available < nestNumSheets"> — insufficient stock, add via Sheet Inventory first.</span>
                 </div>
               </div>
 
@@ -376,6 +392,13 @@ export class JobCardManageComponent implements OnInit {
   nestCuttingPrice = 25.4;
   nestPunchPrice = 4;
 
+  stockAvailability = signal<{
+    available: number;
+    material_name: string;
+    thickness_mm: number;
+    sheet_size: string;
+  } | null>(null);
+
   ngOnInit(): void {
     this.loadJobCard();
   }
@@ -390,6 +413,7 @@ export class JobCardManageComponent implements OnInit {
         this.processes.set((res.processes || []).map((proc: any) => ({ ...proc })));
         this.workbenchStatus = res.status || 'Pending';
         this.loadProductionReport(Number(id));
+        this.checkStockAvailability();
       },
       error: () => this.notification.error('Failed to load job card.'),
     });
@@ -439,6 +463,28 @@ export class JobCardManageComponent implements OnInit {
         this.saving.set(false);
         this.notification.error('Failed to save progress.');
       },
+    });
+  }
+
+  checkStockAvailability(): void {
+    const job = this.jobCard();
+    if (!job?.material_name || !job?.thickness_mm || !this.nestSheetSize?.trim()) {
+      this.stockAvailability.set(null);
+      return;
+    }
+
+    this.api.get<{
+      available: number;
+      material_name: string;
+      thickness_mm: number;
+      sheet_size: string;
+    }>('sheet-inventory/availability', {
+      material_name: job.material_name,
+      thickness_mm: job.thickness_mm,
+      sheet_size: this.nestSheetSize.trim(),
+    }).subscribe({
+      next: (res) => this.stockAvailability.set(res),
+      error: () => this.stockAvailability.set(null),
     });
   }
 
@@ -516,7 +562,7 @@ export class JobCardManageComponent implements OnInit {
   }
 
   attachmentTypeLabel(file: JobCardAttachment): string {
-    return ATTACHMENT_TYPE_OPTIONS.find((opt) => opt.value === file.attachment_type)?.label || file.attachment_type;
+    return getAttachmentTypeLabel(file.attachment_type);
   }
 
   formatFileSize(bytes?: number): string {
