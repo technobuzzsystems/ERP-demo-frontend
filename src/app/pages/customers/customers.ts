@@ -20,7 +20,11 @@ interface CustomerItem {
   gst_number?: string;
   address?: string;
   outstanding_amount: number;
-  unit_rate?: number | null;
+  unit_rate?: string | null;
+  material_rate?: string | null;
+  cutting_rate?: string | null;
+  punch_rate?: string | null;
+  bend_rate?: string | null;
 }
 
 interface LedgerInvoice {
@@ -236,12 +240,19 @@ interface CustomerListResponse {
             </div>
 
             @if (canManageCustomerRate()) {
-              <div>
-                <label class="block text-gray-500 mb-1">Unit Rate (₹ per part)</label>
-                <input type="number" min="0.01" step="0.01" [(ngModel)]="newUnitRate" name="newUnitRate"
-                       placeholder="Leave blank if rate is assigned per job"
-                       class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500" />
-                <p class="text-[10px] text-gray-500 mt-1">When set, jobs for this customer skip manual charge entry after QC and go straight to invoicing.</p>
+              <div class="space-y-3 pt-2 border-t border-gray-100">
+                <p class="text-xs font-semibold text-gray-700">Customer Rate Master</p>
+                @for (field of rateFields; track field.key) {
+                  <div>
+                    <label class="block text-gray-500 mb-1">{{ field.label }}</label>
+                    <input type="text" inputmode="decimal"
+                           [(ngModel)]="newRates[field.key]"
+                           [name]="field.key"
+                           [placeholder]="field.placeholder"
+                           class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500" />
+                  </div>
+                }
+                <p class="text-[10px] text-gray-500">Rates pre-fill job cost at the Charges stage after QC. Admin still reviews before invoicing.</p>
               </div>
             }
 
@@ -302,7 +313,12 @@ export class CustomersComponent implements OnInit, OnDestroy {
   newEmail = '';
   newGST = '';
   newAddress = '';
-  newUnitRate: number | null = null;
+  newRates: Record<'cutting_rate', string> = {
+    cutting_rate: '',
+  };
+  readonly rateFields = [
+    { key: 'cutting_rate' as const, label: 'Cutting Rate (₹ per mm × thickness)', placeholder: 'e.g. 0.015' },
+  ];
 
   canManageCustomerRate(): boolean {
     return this.auth.hasPermission('customers.rate.manage');
@@ -426,7 +442,9 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.newEmail = '';
     this.newGST = '';
     this.newAddress = '';
-    this.newUnitRate = null;
+    this.newRates = {
+      cutting_rate: '',
+    };
     this.showCreateModal.set(true);
   }
 
@@ -438,7 +456,9 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.newEmail = c.email || '';
     this.newGST = c.gst_number || '';
     this.newAddress = c.address || '';
-    this.newUnitRate = c.unit_rate != null ? Number(c.unit_rate) : null;
+    this.newRates = {
+      cutting_rate: c.cutting_rate ?? '',
+    };
     this.showCreateModal.set(true);
   }
 
@@ -491,9 +511,10 @@ export class CustomersComponent implements OnInit, OnDestroy {
     };
 
     if (this.canManageCustomerRate()) {
-      payload['unit_rate'] = this.newUnitRate != null && !Number.isNaN(this.newUnitRate)
-        ? this.newUnitRate
-        : null;
+      this.rateFields.forEach(({ key }) => {
+        const value = this.newRates[key].trim();
+        payload[key] = value || null;
+      });
     }
 
     if (this.editCustomerId) {

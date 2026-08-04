@@ -20,7 +20,11 @@ interface CustomerDetail {
   gst_number?: string;
   address?: string;
   outstanding_amount: number;
-  unit_rate?: number | null;
+  unit_rate?: string | null;
+  material_rate?: string | null;
+  cutting_rate?: string | null;
+  punch_rate?: string | null;
+  bend_rate?: string | null;
   created_at?: string;
 }
 
@@ -318,35 +322,38 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
               <!-- Right 1 Col: Rate Settings & Financial Summary -->
               <div class="space-y-6">
                 
-                <!-- Unit Rate Configuration Card -->
+                <!-- Customer Rate Master -->
                 @if (canManageCustomerRate()) {
                   <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs">
-                    <h3 class="font-bold text-sm text-slate-900">Unit Rate Configuration</h3>
-                    <p class="text-xs text-slate-400 mt-1 mb-4">Default rate per part applied automatically to completed job cards.</p>
+                    <h3 class="font-bold text-sm text-slate-900">Customer Rate Master</h3>
+                    <p class="text-xs text-slate-400 mt-1 mb-4">Cutting and punch rates from the production report. Material rate comes from Material Master. Bending cost is entered manually at Charges.</p>
 
                     <div class="space-y-3">
-                      <div>
-                        <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
-                          Unit Rate (₹ / Part)
-                        </label>
-                        <div class="relative">
-                          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">₹</span>
-                          <input type="number" min="0.01" step="0.01" [(ngModel)]="editUnitRate"
-                                 placeholder="0.00"
-                                 class="w-full pl-8 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm font-semibold outline-none focus:bg-white focus:border-emerald-500 transition-all" />
+                      @for (field of rateFields; track field.key) {
+                        <div>
+                          <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                            {{ field.label }}
+                          </label>
+                          <div class="relative">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">₹</span>
+                            <input type="text" inputmode="decimal"
+                                   [(ngModel)]="editRates[field.key]"
+                                   [placeholder]="field.placeholder"
+                                   class="w-full pl-8 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm font-semibold outline-none focus:bg-white focus:border-emerald-500 transition-all" />
+                          </div>
                         </div>
-                      </div>
+                      }
 
-                      <button type="button" (click)="saveCustomerRate()" [disabled]="savingRate()"
+                      <button type="button" (click)="saveCustomerRates()" [disabled]="savingRate()"
                               class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer">
                         @if (savingRate()) {
                           <span class="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin"></span>
                         }
-                        <span>{{ savingRate() ? 'Saving...' : 'Save Unit Rate' }}</span>
+                        <span>{{ savingRate() ? 'Saving...' : 'Save Customer Rates' }}</span>
                       </button>
 
                       <p class="text-[11px] text-slate-400 leading-relaxed pt-1">
-                        When configured, production jobs skip manual charge entry upon QC approval.
+                        After bending QC, jobs still go to the Charges stage. These rates pre-fill the cost breakdown for admin review.
                       </p>
                     </div>
                   </div>
@@ -618,7 +625,12 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   invoiceLimit = signal(10);
   invoiceTotalPages = signal(1);
   jobSearchQuery = '';
-  editUnitRate: number | null = null;
+  readonly rateFields = [
+    { key: 'cutting_rate' as const, label: 'Cutting Rate (₹ per mm × thickness)', placeholder: 'e.g. 0.015' },
+  ];
+  editRates: Record<'cutting_rate', string> = {
+    cutting_rate: '',
+  };
   savingRate = signal(false);
   activeTab = signal<CustomerTab>('info');
 
@@ -660,7 +672,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
     this.api.get<CustomerDetail>(`customers/${this.customerId}`).subscribe({
       next: (customer) => {
         this.customer.set(customer);
-        this.editUnitRate = customer.unit_rate != null ? Number(customer.unit_rate) : null;
+        this.setEditRatesFromCustomer(customer);
         this.loadingCustomer.set(false);
       },
       error: () => {
@@ -767,23 +779,34 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
     }
   }
 
-  saveCustomerRate(): void {
+  setEditRatesFromCustomer(customer: CustomerDetail): void {
+    this.editRates = {
+      cutting_rate: customer.cutting_rate ?? '',
+    };
+  }
+
+  private parseRatePayload(value: string): string | null {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : null;
+  }
+
+  saveCustomerRates(): void {
     const customer = this.customer();
     if (!customer?.id || !this.canManageCustomerRate()) return;
 
     this.savingRate.set(true);
     this.api.put<CustomerDetail>(`customers/${customer.id}`, {
-      unit_rate: this.editUnitRate != null && !Number.isNaN(this.editUnitRate) ? this.editUnitRate : null,
+      cutting_rate: this.parseRatePayload(this.editRates.cutting_rate),
     }).subscribe({
       next: (updated) => {
         this.customer.set(updated);
-        this.editUnitRate = updated.unit_rate != null ? Number(updated.unit_rate) : null;
+        this.setEditRatesFromCustomer(updated);
         this.savingRate.set(false);
-        this.notification.success('Customer rate saved.');
+        this.notification.success('Customer rates saved.');
       },
       error: (err) => {
         this.savingRate.set(false);
-        this.notification.error(err?.error?.error || 'Failed to save customer rate.');
+        this.notification.error(err?.error?.error || 'Failed to save customer rates.');
       },
     });
   }
