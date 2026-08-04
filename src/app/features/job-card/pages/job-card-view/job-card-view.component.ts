@@ -4,8 +4,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../../../core/services/api.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { JobCardPrintComponent } from '../../components/job-card-print/job-card-print.component';
-import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, getAttachmentTypeLabel } from '../../models/job-card.model';
-import { environment } from '../../../../../environments/environment';
+import { JobCardAttachment, getAttachmentTypeLabel } from '../../models/job-card.model';
+import { resolveFileUrl } from '../../../../core/utils/file-url.util';
 
 @Component({
   selector: 'app-job-card-view',
@@ -194,8 +194,6 @@ export class JobCardViewComponent implements OnInit {
   }
 
   fileUrl(filePath: string): string {
-    const origin = environment.apiBaseUrl.replace(/\/api\/?$/, '');
-    const normalizedPath = filePath.startsWith('/') ? filePath : `/${filePath}`;
-    return `${origin}${normalizedPath}`;
+    return resolveFileUrl(filePath);
   }
 }
