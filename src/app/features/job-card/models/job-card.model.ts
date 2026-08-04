@@ -286,3 +286,22 @@ export function formPayloadToApi(payload: JobCardFormPayload) {
     billing_date: payload.with_po ? (payload.billing_date || null) : null,
   };
 }
+
+/** Invoice subtotal from calculated total job cost (material + cutting + punch + bending). */
+export function resolveInvoiceSubtotal(job: {
+  total_job_cost?: number | null;
+  charges_amount?: number | null;
+  thickness_mm?: number | null;
+}): number {
+  const totalJobCost = job.total_job_cost != null ? Number(job.total_job_cost) : NaN;
+  if (Number.isFinite(totalJobCost) && totalJobCost > 0) {
+    return Math.round(totalJobCost * 100) / 100;
+  }
+
+  const chargesAmount = job.charges_amount != null ? Number(job.charges_amount) : NaN;
+  if (Number.isFinite(chargesAmount) && chargesAmount > 0) {
+    return Math.round(chargesAmount * 100) / 100;
+  }
+
+  return Math.round(Number(job.thickness_mm || 0) * 1200);
+}

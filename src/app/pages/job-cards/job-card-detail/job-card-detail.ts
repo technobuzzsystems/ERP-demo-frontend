@@ -8,7 +8,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { JobCardPrintComponent } from '../../../features/job-card/components/job-card-print/job-card-print.component';
 import { InvoicePrintComponent } from '../../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
 import { ChallanPrintComponent } from '../../../features/dispatch-workflow/components/challan-print/challan-print.component';
-import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, getAttachmentTypeLabel } from '../../../features/job-card/models/job-card.model';
+import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, getAttachmentTypeLabel, resolveInvoiceSubtotal } from '../../../features/job-card/models/job-card.model';
 import { JobCardService } from '../../../features/job-card/services/job-card.service';
 import { hasOperationalPermissions, isAdminRole, isDispatchSupervisorRole, canViewJobCharges } from '../../../core/constants/role.constants';
 import { resolveFileUrl } from '../../../core/utils/file-url.util';
@@ -919,6 +919,11 @@ export class JobCardDetailComponent implements OnInit {
           punch_cost: res.punchCost,
           total_job_cost: res.totalJobCost,
         } : current);
+        this.invoiceSubtotal = resolveInvoiceSubtotal({
+          total_job_cost: res.totalJobCost,
+          charges_amount: job.charges_amount,
+          thickness_mm: job.thickness_mm,
+        });
 
         const qty = this.chargeQty ?? job.job_qty ?? null;
         const total = this.computedJobTotal();
@@ -1276,9 +1281,7 @@ export class JobCardDetailComponent implements OnInit {
         this.initChargeInputs(res);
         this.applyStoredCostBreakdown(res);
         this.loadCostBreakdown(Number(id));
-        this.invoiceSubtotal = res.charges_amount != null
-          ? Number(res.charges_amount)
-          : res.thickness_mm * 1200;
+        this.invoiceSubtotal = resolveInvoiceSubtotal(res);
         this.assignMachineOperatorId = res.machine_operator_id || '';
         this.assignBendingOperatorId = res.bending_operator_id || '';
         this.assignDesignerId = res.programmer_user_id || '';
