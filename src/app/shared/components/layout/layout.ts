@@ -704,6 +704,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
       { label: 'Job Cards', path: '/job-cards', icon: '📋', iconClass: '', exact: false, permission: JOB_CARD_REGISTER_PERMISSION },
       { label: 'Machines', path: '/machines', icon: '⚙️', iconClass: '', exact: false, permission: 'machines.view' },
       { label: 'Material Master', path: '/materials', icon: '🧱', iconClass: '', exact: false, permission: 'materials.view' },
+      { label: 'Sheet Inventory', path: '/sheet-inventory', icon: '📦', iconClass: '', exact: false, permission: 'sheet_inventory.view' },
       { label: 'Profit Analysis', path: '/profit-analysis', icon: '💰', iconClass: '', exact: false, permission: 'production.view' },
       { label: 'User Management', path: '/users', icon: '👤', iconClass: '', exact: false, permission: 'users.view' },
       { label: 'Role Management', path: '/roles', icon: '🛡️', iconClass: '', exact: false, permission: 'roles.view' },
@@ -717,7 +718,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
     for (const item of flatItems) {
       if (['Dashboard', 'Inquiries', 'Customers'].includes(item.label)) {
         if (this.canShowMenuItem(item)) mainItems.push(item);
-      } else if (['Job Cards', 'Machines', 'Material Master'].includes(item.label)) {
+      } else if (['Job Cards', 'Machines', 'Material Master', 'Sheet Inventory'].includes(item.label)) {
         if (this.canShowMenuItem(item)) prodItems.push(item);
       } else {
         if (this.canShowMenuItem(item)) adminItems.push(item);

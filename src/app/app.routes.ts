@@ -326,6 +326,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/materials/materials').then(m => m.MaterialsComponent)
       },
       {
+        path: 'sheet-inventory',
+        canActivate: [permissionGuard('sheet_inventory.view')],
+        loadComponent: () => import('./pages/sheet-inventory/sheet-inventory').then(m => m.SheetInventoryComponent)
+      },
+      {
         path: 'units',
         canActivate: [permissionGuard('units.view')],
         loadComponent: () => import('./pages/units/units').then(m => m.UnitsComponent)
