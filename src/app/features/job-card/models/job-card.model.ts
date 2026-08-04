@@ -5,7 +5,7 @@ export type JobCardAttachmentType =
   | 'DWG'
   | 'NC'
   | 'NCEX'
-  | 'NESTING_REPORT'
+  | 'PRODUCTION_REPORT'
   | 'CUSTOMER_DRAWING'
   | 'CUSTOMER_PO';
 
@@ -153,10 +153,15 @@ export const ATTACHMENT_TYPE_OPTIONS: { value: JobCardAttachmentType; label: str
   { value: 'DWG', label: 'DWG File', accept: '.dwg' },
   { value: 'NC', label: 'NC File', accept: '.nc,.txt' },
   { value: 'NCEX', label: 'NCEX File', accept: '.ncex' },
-  { value: 'NESTING_REPORT', label: 'Nesting Report', accept: '.pdf,.xlsx,.xls,.csv' },
+  { value: 'PRODUCTION_REPORT', label: 'Production Report', accept: '.pdf,.png,.jpg,.jpeg,.webp,.gif' },
   { value: 'CUSTOMER_DRAWING', label: 'Customer Drawing', accept: '.pdf,.dxf,.dwg,.png,.jpg,.jpeg' },
   { value: 'CUSTOMER_PO', label: 'Customer PO (PDF)', accept: '.pdf' },
 ];
+
+export function getAttachmentTypeLabel(type: string): string {
+  const normalized = type === 'NESTING_REPORT' ? 'PRODUCTION_REPORT' : type;
+  return ATTACHMENT_TYPE_OPTIONS.find((opt) => opt.value === normalized)?.label || type;
+}
 
 export function createEmptyJobCardPayload(): JobCardFormPayload {
   return {

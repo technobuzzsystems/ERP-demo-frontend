@@ -8,10 +8,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { JobCardPrintComponent } from '../../../features/job-card/components/job-card-print/job-card-print.component';
 import { InvoicePrintComponent } from '../../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
 import { ChallanPrintComponent } from '../../../features/dispatch-workflow/components/challan-print/challan-print.component';
-import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles } from '../../../features/job-card/models/job-card.model';
+import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, getAttachmentTypeLabel } from '../../../features/job-card/models/job-card.model';
 import { JobCardService } from '../../../features/job-card/services/job-card.service';
+import { environment } from '../../../../environments/environment';
 import { hasOperationalPermissions, isAdminRole, isDispatchSupervisorRole, canViewJobCharges } from '../../../core/constants/role.constants';
-import { resolveFileUrl } from '../../../core/utils/file-url.util';
 
 @Component({
   selector: 'app-job-card-detail',
@@ -1027,7 +1027,7 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   attachmentTypeLabel(file: JobCardAttachment): string {
-    return ATTACHMENT_TYPE_OPTIONS.find((opt) => opt.value === file.attachment_type)?.label || file.attachment_type;
+    return getAttachmentTypeLabel(file.attachment_type);
   }
 
   formatFileSize(bytes?: number): string {
@@ -1038,6 +1038,8 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   fileUrl(filePath: string): string {
-    return resolveFileUrl(filePath);
+    const origin = environment.apiBaseUrl.replace(/\/api\/?$/, '');
+    const normalizedPath = filePath.startsWith('/') ? filePath : `/${filePath}`;
+    return `${origin}${normalizedPath}`;
   }
 }

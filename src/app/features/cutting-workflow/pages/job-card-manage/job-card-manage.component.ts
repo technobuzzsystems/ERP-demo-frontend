@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../../../core/services/api.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { JobCardPrintComponent } from '../../../job-card/components/job-card-print/job-card-print.component';
-import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment } from '../../../job-card/models/job-card.model';
+import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, getAttachmentTypeLabel } from '../../../job-card/models/job-card.model';
 import { resolveFileUrl } from '../../../../core/utils/file-url.util';
 
 @Component({
@@ -562,7 +562,7 @@ export class JobCardManageComponent implements OnInit {
   }
 
   attachmentTypeLabel(file: JobCardAttachment): string {
-    return ATTACHMENT_TYPE_OPTIONS.find((opt) => opt.value === file.attachment_type)?.label || file.attachment_type;
+    return getAttachmentTypeLabel(file.attachment_type);
   }
 
   formatFileSize(bytes?: number): string {
