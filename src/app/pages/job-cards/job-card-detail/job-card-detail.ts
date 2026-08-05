@@ -117,8 +117,11 @@ import {
                        class="w-full px-2 py-1.5 rounded border border-gray-200 text-xs disabled:bg-gray-50" />
               </div>
             </div>
-            <p class="text-[10px] text-gray-500">Sheet size (length × breadth) and bending charges are used in cost calculation. Job Cost Breakdown updates only after you click Save Charge Inputs.</p>
-            <div>
+            <p class="text-[10px] text-gray-500">
+              Sheet size (length × breadth){{ jobCard()?.bending_required ? ' and bending charges are' : ' is' }} used in cost calculation.
+              Job Cost Breakdown updates only after you click Save Charge Inputs.
+            </p>
+            <div *ngIf="jobCard()?.bending_required">
               <label class="block text-[10px] text-gray-600 mb-1">Bending Charges (₹)</label>
               <input type="number" min="0" step="0.01" [(ngModel)]="manualBendingCost" name="manualBendingCost"
                      [disabled]="!canEditChargeInputs()"
@@ -220,8 +223,10 @@ import {
               <div class="flex justify-between"><span class="text-gray-500">Material Cost</span><span class="font-semibold">₹{{ breakdown.materialCost | number:'1.2-2' }}</span></div>
               <div class="flex justify-between"><span class="text-gray-500">Cutting Cost</span><span class="font-semibold">₹{{ breakdown.cuttingCost | number:'1.2-2' }}</span></div>
               <div class="flex justify-between"><span class="text-gray-500">Punch Cost</span><span class="font-semibold">₹{{ breakdown.punchCost | number:'1.2-2' }}</span></div>
-              <div class="flex justify-between"><span class="text-gray-500">Bending Cost</span><span class="font-semibold">₹{{ breakdown.bendingCost | number:'1.2-2' }}</span></div>
-              <div *ngIf="breakdown.formulas?.bendingCost" class="font-mono text-[10px] text-slate-500">{{ breakdown.formulas?.bendingCost }}</div>
+              <ng-container *ngIf="jobCard()?.bending_required">
+                <div class="flex justify-between"><span class="text-gray-500">Bending Cost</span><span class="font-semibold">₹{{ breakdown.bendingCost | number:'1.2-2' }}</span></div>
+                <div *ngIf="breakdown.formulas?.bendingCost" class="font-mono text-[10px] text-slate-500">{{ breakdown.formulas?.bendingCost }}</div>
+              </ng-container>
               <div class="border-t border-gray-100 pt-2 flex justify-between text-sm">
                 <span class="font-bold text-gray-800">Total Job Cost</span>
                 <span class="font-black text-emerald-700">₹{{ breakdown.totalJobCost | number:'1.2-2' }}</span>
@@ -236,7 +241,9 @@ import {
               <span class="material-symbols-outlined text-amber-600 text-[16px]">payments</span>
               Add Charges
             </h3>
-            <p class="text-[10px] text-gray-500">Review quantity and unit price before invoicing. Sheet size and bending charges are entered above.</p>
+            <p class="text-[10px] text-gray-500">
+              Review quantity and unit price before invoicing. Sheet size{{ jobCard()?.bending_required ? ' and bending charges are' : ' is' }} entered above.
+            </p>
             <div>
               <label class="block text-gray-500 mb-1 text-[11px]">Quantity (parts) <span class="text-rose-500">*</span></label>
               <input type="number" min="1" step="1" [(ngModel)]="chargeQty" name="chargeQty"
@@ -852,7 +859,14 @@ export class JobCardDetailComponent implements OnInit {
     });
   }
 
+  isBendingRequired(): boolean {
+    return Boolean(this.jobCard()?.bending_required);
+  }
+
   effectiveBendingCost(): number {
+    if (!this.isBendingRequired()) {
+      return 0;
+    }
     const manual = this.manualBendingCost;
     if (manual != null && !Number.isNaN(manual) && manual >= 0) {
       return manual;
@@ -896,7 +910,9 @@ export class JobCardDetailComponent implements OnInit {
       }
     }
 
-    this.manualBendingCost = card.bending_cost != null ? Number(card.bending_cost) : null;
+    this.manualBendingCost = card.bending_required && card.bending_cost != null
+      ? Number(card.bending_cost)
+      : null;
 
     if (card.productionReport) {
       const report = card.productionReport;
@@ -925,9 +941,11 @@ export class JobCardDetailComponent implements OnInit {
     const breadth = this.chargeSheetBreadthMm != null && this.chargeSheetBreadthMm > 0
       ? Number(this.chargeSheetBreadthMm)
       : (card?.part_width_mm != null && card.part_width_mm !== '' ? Number(card.part_width_mm) : null);
-    const bending = this.manualBendingCost != null && !Number.isNaN(this.manualBendingCost)
-      ? Number(this.manualBendingCost)
-      : (card?.bending_cost != null && card.bending_cost !== '' ? Number(card.bending_cost) : 0);
+    const bending = this.isBendingRequired()
+      ? (this.manualBendingCost != null && !Number.isNaN(this.manualBendingCost)
+        ? Number(this.manualBendingCost)
+        : (card?.bending_cost != null && card.bending_cost !== '' ? Number(card.bending_cost) : 0))
+      : 0;
 
     if (length != null && length > 0) {
       params['part_length_mm'] = length;
@@ -950,7 +968,7 @@ export class JobCardDetailComponent implements OnInit {
       return;
     }
 
-    if (this.manualBendingCost != null && (Number.isNaN(this.manualBendingCost) || this.manualBendingCost < 0)) {
+    if (this.isBendingRequired() && this.manualBendingCost != null && (Number.isNaN(this.manualBendingCost) || this.manualBendingCost < 0)) {
       this.notification.error('Bending charges must be zero or a positive number.');
       return;
     }
