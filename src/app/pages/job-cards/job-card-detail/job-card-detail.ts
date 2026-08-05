@@ -97,7 +97,7 @@ import {
         <!-- Right: Assignments -->
         <div class="space-y-4">
           <!-- Admin charge inputs -->
-          <div *ngIf="canViewCharges() && !showLimitedDispatchView()"
+          <div *ngIf="canViewCharges() && !showLimitedDispatchView() && hasProductionReportFile()"
                class="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-3 text-[11px]">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-slate-100 pb-2 flex items-center gap-2">
               <span class="material-symbols-outlined text-slate-600 text-[16px]">tune</span>
@@ -133,7 +133,7 @@ import {
           </div>
 
           <!-- Job Cost Breakdown -->
-          <div *ngIf="canViewCharges() && !showLimitedDispatchView() && showCostBreakdown()"
+          <div *ngIf="canViewCharges() && !showLimitedDispatchView() && showCostBreakdown() && hasProductionReportFile()"
                class="p-4 rounded-xl bg-white border border-emerald-100 shadow-sm space-y-2 text-[11px]">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-emerald-50 pb-2 flex items-center gap-2">
               <span class="material-symbols-outlined text-emerald-600 text-[16px]">calculate</span>
@@ -189,6 +189,11 @@ import {
 
             <div *ngIf="costBreakdownWarnings().length" class="rounded-lg bg-amber-50 border border-amber-200 p-2 text-amber-700 text-[10px] space-y-1">
               <div *ngFor="let warn of costBreakdownWarnings()">{{ warn }}</div>
+            </div>
+
+            <div *ngIf="!parsingProductionReport() && !costBreakdown() && !productionReportErrors().length && !customerRateErrors().length"
+                 class="rounded-lg bg-slate-50 border border-slate-100 p-3 text-[10px] text-slate-600">
+              Upload a Production Report PDF to calculate job costs automatically.
             </div>
 
             <ng-container *ngIf="costBreakdown() as breakdown">
@@ -386,13 +391,19 @@ import {
           <div *ngIf="!showLimitedDispatchView()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Uploaded Files</h3>
 
-            @if (canUploadFiles()) {
+            @if (canManageUploadedFiles()) {
               <div class="space-y-2 pb-2 border-b border-gray-100">
-                <p class="text-[10px] text-gray-500">Upload files for this job. <span class="font-semibold text-amber-700">NC or NCEX is required</span> before releasing to the cutting operator.</p>
+                <p class="text-[10px] text-gray-500">
+                  @if (canUploadFiles()) {
+                    Upload files for this job. <span class="font-semibold text-amber-700">NC or NCEX is required</span> before releasing to the cutting operator.
+                  } @else {
+                    Upload or replace the Production Report PDF used for job cost calculation.
+                  }
+                </p>
                 <div class="grid grid-cols-1 gap-2">
                   <select [(ngModel)]="pendingUploadType"
                           class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 text-[11px] focus:border-emerald-500">
-                    <option *ngFor="let opt of attachmentOptions" [ngValue]="opt.value">{{ opt.label }}</option>
+                    <option *ngFor="let opt of visibleAttachmentOptions" [ngValue]="opt.value">{{ opt.label }}</option>
                   </select>
                   <label class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-white text-[11px] text-center cursor-pointer transition-colors">
                     Upload File
@@ -440,7 +451,7 @@ import {
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                   <a [href]="fileUrl(file.file_path)" target="_blank" class="text-emerald-600 hover:text-emerald-700 font-semibold whitespace-nowrap">Open</a>
-                  @if (canUploadFiles()) {
+                  @if (canRemoveAttachment(file)) {
                     <button type="button" (click)="confirmRemoveAttachment(file)"
                             class="text-red-500 hover:text-red-600 font-semibold whitespace-nowrap">
                       Remove
@@ -781,17 +792,48 @@ export class JobCardDetailComponent implements OnInit {
     return canViewJobCharges(this.auth);
   }
 
+  hasProductionReportFile(): boolean {
+    const attachments = this.jobCard()?.attachments || [];
+    return attachments.some((file: JobCardAttachment) => {
+      const type = String(file.attachment_type || '').toUpperCase();
+      return type === 'PRODUCTION_REPORT' || type === 'NESTING_REPORT';
+    });
+  }
+
+  clearProductionReportUiState(): void {
+    this.costBreakdown.set(null);
+    this.partialProductionReport.set(null);
+    this.costBreakdownErrors.set([]);
+    this.costBreakdownWarnings.set([]);
+    this.chargeSheetLengthMm = null;
+    this.chargeSheetBreadthMm = null;
+    this.manualBendingCost = null;
+    this.reportMetrics = {
+      sheet_size: '',
+      cut_length_m: '',
+      punch_num: null,
+      thickness: '',
+      num_of_sheets: 1,
+    };
+  }
+
   canManageCharges(): boolean {
     return this.auth.hasPermission('production.charges.manage');
   }
 
   showCostBreakdown(): boolean {
+    if (!this.hasProductionReportFile()) return false;
     const card = this.jobCard();
     if (!card) return false;
     return Boolean(this.costBreakdown()) || card.total_job_cost != null || card.material_cost != null || this.canManageCharges();
   }
 
   applyStoredCostBreakdown(card: any): void {
+    if (!this.hasProductionReportFile()) {
+      this.clearProductionReportUiState();
+      return;
+    }
+
     if (card.material_cost == null && card.total_job_cost == null) {
       return;
     }
@@ -823,11 +865,25 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   initChargeInputs(card: any): void {
+    const hasReportFile = (card.attachments || []).some((file: JobCardAttachment) => {
+      const type = String(file.attachment_type || '').toUpperCase();
+      return type === 'PRODUCTION_REPORT' || type === 'NESTING_REPORT';
+    });
+
+    if (!hasReportFile) {
+      this.clearProductionReportUiState();
+      return;
+    }
+
     if (card.part_length_mm != null && card.part_length_mm !== '') {
       this.chargeSheetLengthMm = Number(card.part_length_mm);
+    } else {
+      this.chargeSheetLengthMm = null;
     }
     if (card.part_width_mm != null && card.part_width_mm !== '') {
       this.chargeSheetBreadthMm = Number(card.part_width_mm);
+    } else {
+      this.chargeSheetBreadthMm = null;
     }
 
     if ((!this.chargeSheetLengthMm || !this.chargeSheetBreadthMm) && card.productionReport?.sheet_size) {
@@ -840,7 +896,7 @@ export class JobCardDetailComponent implements OnInit {
       }
     }
 
-    this.manualBendingCost = card.bending_cost != null ? Number(card.bending_cost) : this.manualBendingCost;
+    this.manualBendingCost = card.bending_cost != null ? Number(card.bending_cost) : null;
 
     if (card.productionReport) {
       const report = card.productionReport;
@@ -848,6 +904,14 @@ export class JobCardDetailComponent implements OnInit {
       this.reportMetrics.punch_num = report.punch_num != null ? Number(report.punch_num) : this.reportMetrics.punch_num;
       this.reportMetrics.thickness = report.thickness || this.reportMetrics.thickness;
       this.reportMetrics.num_of_sheets = report.num_of_sheets || this.reportMetrics.num_of_sheets || 1;
+    } else {
+      this.reportMetrics = {
+        sheet_size: '',
+        cut_length_m: '',
+        punch_num: null,
+        thickness: '',
+        num_of_sheets: 1,
+      };
     }
   }
 
@@ -855,15 +919,15 @@ export class JobCardDetailComponent implements OnInit {
     const card = this.jobCard();
     const params: Record<string, number> = {};
 
-    const length = card?.part_length_mm != null && card.part_length_mm !== ''
-      ? Number(card.part_length_mm)
-      : null;
-    const breadth = card?.part_width_mm != null && card.part_width_mm !== ''
-      ? Number(card.part_width_mm)
-      : null;
-    const bending = card?.bending_cost != null && card.bending_cost !== ''
-      ? Number(card.bending_cost)
-      : 0;
+    const length = this.chargeSheetLengthMm != null && this.chargeSheetLengthMm > 0
+      ? Number(this.chargeSheetLengthMm)
+      : (card?.part_length_mm != null && card.part_length_mm !== '' ? Number(card.part_length_mm) : null);
+    const breadth = this.chargeSheetBreadthMm != null && this.chargeSheetBreadthMm > 0
+      ? Number(this.chargeSheetBreadthMm)
+      : (card?.part_width_mm != null && card.part_width_mm !== '' ? Number(card.part_width_mm) : null);
+    const bending = this.manualBendingCost != null && !Number.isNaN(this.manualBendingCost)
+      ? Number(this.manualBendingCost)
+      : (card?.bending_cost != null && card.bending_cost !== '' ? Number(card.bending_cost) : 0);
 
     if (length != null && length > 0) {
       params['part_length_mm'] = length;
@@ -1128,6 +1192,40 @@ export class JobCardDetailComponent implements OnInit {
     return canEdit && isAssignedDesigner && !job.is_locked && job.status === 'Pending';
   }
 
+  canManageUploadedFiles(): boolean {
+    return this.canUploadFiles() || this.canManageCharges();
+  }
+
+  get visibleAttachmentOptions() {
+    if (this.canUploadFiles()) {
+      return this.attachmentOptions;
+    }
+    return this.attachmentOptions.filter((opt) => opt.value === 'PRODUCTION_REPORT');
+  }
+
+  ensurePendingUploadType(): void {
+    const options = this.visibleAttachmentOptions;
+    if (!options.some((opt) => opt.value === this.pendingUploadType)) {
+      this.pendingUploadType = options[0]?.value || 'PRODUCTION_REPORT';
+    }
+  }
+
+  canRemoveAttachment(file: JobCardAttachment): boolean {
+    const job = this.jobCard();
+    if (!job || this.showLimitedDispatchView()) return false;
+
+    const type = String(file.attachment_type || '').toUpperCase();
+    const isProductionReport = type === 'PRODUCTION_REPORT' || type === 'NESTING_REPORT';
+    const canEdit = this.auth.hasPermission('jobcards.create') || this.auth.hasPermission('jobcards.edit');
+    const canManageCharges = this.auth.hasPermission('production.charges.manage');
+
+    if (isProductionReport) {
+      return canEdit || canManageCharges;
+    }
+
+    return this.canUploadFiles();
+  }
+
   canReleaseToCutting(): boolean {
     const job = this.jobCard();
     if (!job || job.ready_for_cutting || job.status !== 'Pending') return false;
@@ -1167,25 +1265,105 @@ export class JobCardDetailComponent implements OnInit {
     const job = this.jobCard();
     if (!file || !job?.id || this.uploadingAttachment) return;
 
+    const uploadType = this.pendingUploadType;
     this.uploadingAttachment = true;
-    this.jobCardService.uploadAttachment(job.id, this.pendingUploadType, file).subscribe({
+    if (uploadType === 'PRODUCTION_REPORT') {
+      this.parsingProductionReport.set(true);
+      this.costBreakdownErrors.set([]);
+    }
+
+    this.jobCardService.uploadAttachment(job.id, uploadType, file).subscribe({
       next: (res) => {
         this.jobCard.update((current) =>
           current ? { ...current, attachments: [...(current.attachments || []), res.attachment] } : current,
         );
         this.notification.success(`${file.name} uploaded.`);
-        if (this.pendingUploadType === 'PRODUCTION_REPORT') {
-          this.loadCostBreakdown(job.id);
-        }
         input.value = '';
         this.uploadingAttachment = false;
+
+        if (uploadType === 'PRODUCTION_REPORT') {
+          this.parseUploadedProductionReport(job.id);
+        }
       },
       error: (err) => {
         this.notification.error(err?.error?.error || 'Upload failed.');
+        this.parsingProductionReport.set(false);
         input.value = '';
         this.uploadingAttachment = false;
       },
     });
+  }
+
+  /** Parse production report after upload, then refresh Job Cost Breakdown. */
+  private parseUploadedProductionReport(jobCardId: number): void {
+    this.parsingProductionReport.set(true);
+    this.api.post<any>(`job-cards/${jobCardId}/sync-production-report`, { force_reparse: true }).subscribe({
+      next: (syncRes) => {
+        if (syncRes?.error) {
+          this.costBreakdownErrors.set([syncRes.error]);
+          this.notification.warning(syncRes.error);
+        } else {
+          this.costBreakdownErrors.set([]);
+          this.notification.success('Production report parsed. Updating job costs...');
+        }
+        if (syncRes?.partial) {
+          this.applyPartialProductionReport(syncRes.partial);
+        }
+        if (syncRes?.report) {
+          this.applyParsedReportToChargeInputs(syncRes.report);
+        }
+        this.parsingProductionReport.set(false);
+        this.fetchCostBreakdown(jobCardId);
+        // Reload job so productionReport + cleared/updated fields are in sync
+        this.api.get<any>(`job-cards/${jobCardId}`).subscribe({
+          next: (res) => {
+            this.jobCard.set(res);
+            if (res.productionReport) {
+              this.applyParsedReportToChargeInputs(res.productionReport);
+            }
+            this.fetchCostBreakdown(jobCardId);
+          },
+        });
+      },
+      error: (err) => {
+        this.parsingProductionReport.set(false);
+        const message = err?.error?.error || 'Could not read production report file.';
+        this.costBreakdownErrors.set([message]);
+        if (err?.error?.partial) {
+          this.applyPartialProductionReport(err.error.partial);
+        }
+        this.notification.error(message);
+        this.fetchCostBreakdown(jobCardId);
+      },
+    });
+  }
+
+  applyParsedReportToChargeInputs(report: {
+    sheet_size?: string | null;
+    cut_length_m?: number | string | null;
+    punch_num?: number | null;
+    thickness?: string | null;
+    num_of_sheets?: number | null;
+  }): void {
+    if (!report) return;
+
+    if (report.sheet_size) {
+      const parsed = parseSheetSize(report.sheet_size);
+      if (parsed.sheetLengthMm > 0) {
+        this.chargeSheetLengthMm = parsed.sheetLengthMm;
+      }
+      if (parsed.sheetWidthMm > 0) {
+        this.chargeSheetBreadthMm = parsed.sheetWidthMm;
+      }
+    }
+
+    this.reportMetrics = {
+      sheet_size: report.sheet_size || this.reportMetrics.sheet_size,
+      cut_length_m: report.cut_length_m != null ? String(report.cut_length_m) : this.reportMetrics.cut_length_m,
+      punch_num: report.punch_num != null ? Number(report.punch_num) : this.reportMetrics.punch_num,
+      thickness: report.thickness || this.reportMetrics.thickness,
+      num_of_sheets: report.num_of_sheets || this.reportMetrics.num_of_sheets || 1,
+    };
   }
 
   confirmRemoveAttachment(attachment: JobCardAttachment): void {
@@ -1218,10 +1396,34 @@ export class JobCardDetailComponent implements OnInit {
 
     this.jobCardService.deleteAttachment(job.id, attachment.id).subscribe({
       next: () => {
+        const type = String(attachment.attachment_type || '').toUpperCase();
+        if (type === 'PRODUCTION_REPORT' || type === 'NESTING_REPORT') {
+          // Remove file from local state immediately so charge/cost panels hide.
+          this.jobCard.update((current) => {
+            if (!current) return current;
+            return {
+              ...current,
+              attachments: (current.attachments || []).filter((item: JobCardAttachment) => item.id !== attachment.id),
+              productionReport: null,
+              part_length_mm: null,
+              part_width_mm: null,
+              bending_cost: null,
+              material_weight_kg: null,
+              material_cost: null,
+              cutting_cost: null,
+              punch_cost: null,
+              total_job_cost: null,
+            };
+          });
+          this.clearProductionReportUiState();
+          this.notification.success('Production report removed. Charge inputs and job costs cleared.');
+          return;
+        }
+
         this.loadJobCard();
         this.notification.success('Attachment removed.');
       },
-      error: () => this.notification.error('Failed to remove attachment.'),
+      error: (err) => this.notification.error(err?.error?.error || 'Failed to remove attachment.'),
     });
   }
 
@@ -1311,7 +1513,12 @@ export class JobCardDetailComponent implements OnInit {
         this.chargeUnitPrice = res.unit_price != null ? Number(res.unit_price) : null;
         this.initChargeInputs(res);
         this.applyStoredCostBreakdown(res);
-        this.loadCostBreakdown(Number(id));
+        if (this.hasProductionReportFile()) {
+          this.loadCostBreakdown(Number(id), { forceReparse: false });
+        } else {
+          this.clearProductionReportUiState();
+        }
+        this.ensurePendingUploadType();
         this.invoiceSubtotal = resolveInvoiceSubtotal(res);
         this.assignMachineOperatorId = res.machine_operator_id || '';
         this.assignBendingOperatorId = res.bending_operator_id || '';
@@ -1324,17 +1531,28 @@ export class JobCardDetailComponent implements OnInit {
     });
   }
 
-  loadCostBreakdown(jobCardId: number): void {
+  loadCostBreakdown(jobCardId: number, options: { forceReparse?: boolean } = {}): void {
     if (!this.canViewCharges()) {
       return;
     }
 
+    const forceReparse = options.forceReparse === true;
+
+    // Opening an existing job: use saved production report + cost data. Do not re-OCR the PDF.
+    if (!forceReparse) {
+      this.parsingProductionReport.set(false);
+      this.fetchCostBreakdown(jobCardId);
+      return;
+    }
+
     this.parsingProductionReport.set(true);
-    this.api.post<any>(`job-cards/${jobCardId}/sync-production-report`, {}).subscribe({
+    this.api.post<any>(`job-cards/${jobCardId}/sync-production-report`, { force_reparse: true }).subscribe({
       next: (syncRes) => {
         this.parsingProductionReport.set(false);
         if (syncRes?.error) {
           this.costBreakdownErrors.set([syncRes.error]);
+        } else {
+          this.costBreakdownErrors.set([]);
         }
         if (syncRes?.partial) {
           this.applyPartialProductionReport(syncRes.partial);
@@ -1353,8 +1571,18 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   private fetchCostBreakdown(jobCardId: number): void {
+    if (!this.hasProductionReportFile()) {
+      this.clearProductionReportUiState();
+      return;
+    }
+
     this.api.get<any>(`job-cards/${jobCardId}/cost-breakdown`, this.costBreakdownQueryParams()).subscribe({
       next: (res) => {
+        // Backend may return empty costs when report file is missing — keep panels hidden.
+        if (!this.hasProductionReportFile()) {
+          this.clearProductionReportUiState();
+          return;
+        }
         this.applyCostBreakdownResponse(res);
 
         const card = this.jobCard();
