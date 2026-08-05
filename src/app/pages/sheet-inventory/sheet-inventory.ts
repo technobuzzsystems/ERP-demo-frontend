@@ -119,8 +119,8 @@ interface LedgerEntry {
                 <td class="py-4 px-3 font-mono">{{ formatThickness(s.thickness) }}</td>
                 <td class="py-4 px-3 font-mono uppercase">{{ s.thickness_unit }}</td>
                 <td class="py-4 px-3 font-mono">{{ s.sheet_size }}</td>
-                <td class="py-4 px-3 font-bold text-gray-900">{{ s.current_quantity ?? s.quantity_on_hand }}</td>
-                <td class="py-4 px-3 text-gray-600">{{ s.minimum_stock ?? s.min_stock_level }}</td>
+                <td class="py-4 px-3 font-bold text-gray-900">{{ s.current_quantity }}</td>
+                <td class="py-4 px-3 text-gray-600">{{ s.minimum_stock }}</td>
                 <td class="py-4 px-3">
                   <span class="px-2 py-1 rounded-full font-semibold"
                         [class.bg-emerald-100]="s.status === 'OK'"
