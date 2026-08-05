@@ -919,7 +919,9 @@ export class JobCardDetailComponent implements OnInit {
       this.reportMetrics.cut_length_m = report.cut_length_m != null ? String(report.cut_length_m) : this.reportMetrics.cut_length_m;
       this.reportMetrics.punch_num = report.punch_num != null ? Number(report.punch_num) : this.reportMetrics.punch_num;
       this.reportMetrics.thickness = report.thickness || this.reportMetrics.thickness;
-      this.reportMetrics.num_of_sheets = report.num_of_sheets || this.reportMetrics.num_of_sheets || 1;
+      this.reportMetrics.num_of_sheets = report.num_of_sheets != null
+        ? Number(report.num_of_sheets)
+        : (this.reportMetrics.num_of_sheets || 1);
     } else {
       this.reportMetrics = {
         sheet_size: '',
@@ -1087,7 +1089,9 @@ export class JobCardDetailComponent implements OnInit {
       cut_length_m: partial.cut_length_m != null ? String(partial.cut_length_m) : this.reportMetrics.cut_length_m,
       punch_num: partial.punch_num ?? this.reportMetrics.punch_num,
       thickness: partial.thickness || this.reportMetrics.thickness,
-      num_of_sheets: partial.num_of_sheets || this.reportMetrics.num_of_sheets || 1,
+      num_of_sheets: partial.num_of_sheets != null
+        ? Number(partial.num_of_sheets)
+        : (this.reportMetrics.num_of_sheets || 1),
     };
 
     if (partial.sheet_size) {
@@ -1377,7 +1381,9 @@ export class JobCardDetailComponent implements OnInit {
       cut_length_m: report.cut_length_m != null ? String(report.cut_length_m) : this.reportMetrics.cut_length_m,
       punch_num: report.punch_num != null ? Number(report.punch_num) : this.reportMetrics.punch_num,
       thickness: report.thickness || this.reportMetrics.thickness,
-      num_of_sheets: report.num_of_sheets || this.reportMetrics.num_of_sheets || 1,
+      num_of_sheets: report.num_of_sheets != null
+        ? Number(report.num_of_sheets)
+        : (this.reportMetrics.num_of_sheets || 1),
     };
   }
 
