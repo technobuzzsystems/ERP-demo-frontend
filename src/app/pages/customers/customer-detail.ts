@@ -20,11 +20,7 @@ interface CustomerDetail {
   gst_number?: string;
   address?: string;
   outstanding_amount: number;
-  unit_rate?: string | null;
-  material_rate?: string | null;
   cutting_rate?: string | null;
-  punch_rate?: string | null;
-  bend_rate?: string | null;
   created_at?: string;
 }
 
@@ -326,7 +322,9 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
                 @if (canManageCustomerRate()) {
                   <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs">
                     <h3 class="font-bold text-sm text-slate-900">Customer Rate Master</h3>
-                    <p class="text-xs text-slate-400 mt-1 mb-4">Cutting and punch rates from the production report. Material rate comes from Material Master. Bending cost is entered manually at Charges.</p>
+                    <p class="text-xs text-slate-400 mt-1 mb-4">
+                      Cutting rate is customer-specific (₹ per mm × thickness). Material rate comes from Material Master. Punch cost comes from the production report. Bending is entered manually on the job card.
+                    </p>
 
                     <div class="space-y-3">
                       @for (field of rateFields; track field.key) {

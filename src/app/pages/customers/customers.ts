@@ -20,11 +20,7 @@ interface CustomerItem {
   gst_number?: string;
   address?: string;
   outstanding_amount: number;
-  unit_rate?: string | null;
-  material_rate?: string | null;
   cutting_rate?: string | null;
-  punch_rate?: string | null;
-  bend_rate?: string | null;
 }
 
 interface LedgerInvoice {
@@ -252,7 +248,7 @@ interface CustomerListResponse {
                            class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500" />
                   </div>
                 }
-                <p class="text-[10px] text-gray-500">Rates pre-fill job cost at the Charges stage after QC. Admin still reviews before invoicing.</p>
+                <p class="text-[10px] text-gray-500">Cutting rate pre-fills job cost at the Charges stage. Material rate is set in Material Master.</p>
               </div>
             }
 

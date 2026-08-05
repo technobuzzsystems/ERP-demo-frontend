@@ -1,6 +1,7 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -13,6 +14,10 @@ import { JobCardService } from '../../../features/job-card/services/job-card.ser
 import { hasOperationalPermissions, isAdminRole, isDispatchSupervisorRole, canViewJobCharges } from '../../../core/constants/role.constants';
 import { resolveFileUrl } from '../../../core/utils/file-url.util';
 import { JobCostBreakdown, parseSheetSize } from '../../../core/services/job-cost-calculation.service';
+import {
+  ConfirmDialogComponent,
+  ConfirmDialogData,
+} from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-job-card-detail',
@@ -102,23 +107,20 @@ import { JobCostBreakdown, parseSheetSize } from '../../../core/services/job-cos
               <div>
                 <label class="block text-[10px] text-gray-600 mb-1">Sheet Length (mm)</label>
                 <input type="number" min="1" step="1" [(ngModel)]="chargeSheetLengthMm" name="chargeSheetLengthMm"
-                       (ngModelChange)="previewCostBreakdown()"
                        [disabled]="!canEditChargeInputs()"
                        class="w-full px-2 py-1.5 rounded border border-gray-200 text-xs disabled:bg-gray-50" />
               </div>
               <div>
                 <label class="block text-[10px] text-gray-600 mb-1">Sheet Breadth (mm)</label>
                 <input type="number" min="1" step="1" [(ngModel)]="chargeSheetBreadthMm" name="chargeSheetBreadthMm"
-                       (ngModelChange)="previewCostBreakdown()"
                        [disabled]="!canEditChargeInputs()"
                        class="w-full px-2 py-1.5 rounded border border-gray-200 text-xs disabled:bg-gray-50" />
               </div>
             </div>
-            <p class="text-[10px] text-gray-500">Sheet size (length × breadth) is used in material weight calculation. Click Save to store values and update costs.</p>
+            <p class="text-[10px] text-gray-500">Sheet size (length × breadth) and bending charges are used in cost calculation. Job Cost Breakdown updates only after you click Save Charge Inputs.</p>
             <div>
               <label class="block text-[10px] text-gray-600 mb-1">Bending Charges (₹)</label>
               <input type="number" min="0" step="0.01" [(ngModel)]="manualBendingCost" name="manualBendingCost"
-                     (ngModelChange)="previewCostBreakdown()"
                      [disabled]="!canEditChargeInputs()"
                      class="w-full px-2 py-1.5 rounded border border-gray-200 text-xs disabled:bg-gray-50"
                      placeholder="Enter bending charges" />
@@ -162,7 +164,7 @@ import { JobCostBreakdown, parseSheetSize } from '../../../core/services/job-cos
                        class="w-full px-2 py-1.5 rounded border border-gray-200 text-xs" />
               </div>
               <div>
-                <label class="block text-[10px] text-gray-600 mb-1">Punch Cost (₹) — from report PunchNum</label>
+                <label class="block text-[10px] text-gray-600 mb-1">Punch Cost (₹) — copy PunchNum from report as-is</label>
                 <input type="number" min="0" step="0.01" [(ngModel)]="reportMetrics.punch_num" name="reportPunchNum"
                        placeholder="40"
                        class="w-full px-2 py-1.5 rounded border border-gray-200 text-xs" />
@@ -213,11 +215,11 @@ import { JobCostBreakdown, parseSheetSize } from '../../../core/services/job-cos
               <div class="flex justify-between"><span class="text-gray-500">Material Cost</span><span class="font-semibold">₹{{ breakdown.materialCost | number:'1.2-2' }}</span></div>
               <div class="flex justify-between"><span class="text-gray-500">Cutting Cost</span><span class="font-semibold">₹{{ breakdown.cuttingCost | number:'1.2-2' }}</span></div>
               <div class="flex justify-between"><span class="text-gray-500">Punch Cost</span><span class="font-semibold">₹{{ breakdown.punchCost | number:'1.2-2' }}</span></div>
-              <div class="flex justify-between"><span class="text-gray-500">Bending Cost</span><span class="font-semibold">₹{{ effectiveBendingCost() | number:'1.2-2' }}</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Bending Cost</span><span class="font-semibold">₹{{ breakdown.bendingCost | number:'1.2-2' }}</span></div>
               <div *ngIf="breakdown.formulas?.bendingCost" class="font-mono text-[10px] text-slate-500">{{ breakdown.formulas?.bendingCost }}</div>
               <div class="border-t border-gray-100 pt-2 flex justify-between text-sm">
                 <span class="font-bold text-gray-800">Total Job Cost</span>
-                <span class="font-black text-emerald-700">₹{{ computedJobTotal() | number:'1.2-2' }}</span>
+                <span class="font-black text-emerald-700">₹{{ breakdown.totalJobCost | number:'1.2-2' }}</span>
               </div>
             </ng-container>
           </div>
@@ -439,7 +441,7 @@ import { JobCostBreakdown, parseSheetSize } from '../../../core/services/job-cos
                 <div class="flex items-center gap-2 shrink-0">
                   <a [href]="fileUrl(file.file_path)" target="_blank" class="text-emerald-600 hover:text-emerald-700 font-semibold whitespace-nowrap">Open</a>
                   @if (canUploadFiles()) {
-                    <button type="button" (click)="removeAttachment(file)"
+                    <button type="button" (click)="confirmRemoveAttachment(file)"
                             class="text-red-500 hover:text-red-600 font-semibold whitespace-nowrap">
                       Remove
                     </button>
@@ -607,6 +609,7 @@ export class JobCardDetailComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
   private readonly jobCardService = inject(JobCardService);
+  private readonly dialog = inject(MatDialog);
 
   readonly attachmentOptions = ATTACHMENT_TYPE_OPTIONS;
   pendingUploadType: JobCardAttachmentType = 'NC';
@@ -659,7 +662,6 @@ export class JobCardDetailComponent implements OnInit {
   };
   partialProductionReport = signal<any | null>(null);
   savingChargeInputs = signal(false);
-  private chargeInputsTimer?: ReturnType<typeof setTimeout>;
 
   isOperator(): boolean {
     return hasOperationalPermissions(this.auth);
@@ -816,12 +818,6 @@ export class JobCardDetailComponent implements OnInit {
     return this.costBreakdown()?.bendingCost ?? 0;
   }
 
-  computedJobTotal(): number {
-    const breakdown = this.costBreakdown();
-    if (!breakdown) return 0;
-    return Math.round((breakdown.materialCost + breakdown.cuttingCost + breakdown.punchCost + this.effectiveBendingCost()) * 100) / 100;
-  }
-
   canEditChargeInputs(): boolean {
     return this.canManageCharges();
   }
@@ -845,29 +841,38 @@ export class JobCardDetailComponent implements OnInit {
     }
 
     this.manualBendingCost = card.bending_cost != null ? Number(card.bending_cost) : this.manualBendingCost;
+
+    if (card.productionReport) {
+      const report = card.productionReport;
+      this.reportMetrics.cut_length_m = report.cut_length_m != null ? String(report.cut_length_m) : this.reportMetrics.cut_length_m;
+      this.reportMetrics.punch_num = report.punch_num != null ? Number(report.punch_num) : this.reportMetrics.punch_num;
+      this.reportMetrics.thickness = report.thickness || this.reportMetrics.thickness;
+      this.reportMetrics.num_of_sheets = report.num_of_sheets || this.reportMetrics.num_of_sheets || 1;
+    }
   }
 
   costBreakdownQueryParams(): Record<string, number> {
-    const params: Record<string, number> = {
-      bending_cost: this.effectiveBendingCost(),
-    };
-    if (this.chargeSheetLengthMm != null && this.chargeSheetLengthMm > 0) {
-      params['part_length_mm'] = this.chargeSheetLengthMm;
+    const card = this.jobCard();
+    const params: Record<string, number> = {};
+
+    const length = card?.part_length_mm != null && card.part_length_mm !== ''
+      ? Number(card.part_length_mm)
+      : null;
+    const breadth = card?.part_width_mm != null && card.part_width_mm !== ''
+      ? Number(card.part_width_mm)
+      : null;
+    const bending = card?.bending_cost != null && card.bending_cost !== ''
+      ? Number(card.bending_cost)
+      : 0;
+
+    if (length != null && length > 0) {
+      params['part_length_mm'] = length;
     }
-    if (this.chargeSheetBreadthMm != null && this.chargeSheetBreadthMm > 0) {
-      params['part_width_mm'] = this.chargeSheetBreadthMm;
+    if (breadth != null && breadth > 0) {
+      params['part_width_mm'] = breadth;
     }
+    params['bending_cost'] = bending >= 0 ? bending : 0;
     return params;
-  }
-
-  previewCostBreakdown(): void {
-    if (this.chargeInputsTimer) {
-      clearTimeout(this.chargeInputsTimer);
-    }
-
-    this.chargeInputsTimer = setTimeout(() => {
-      this.reloadCostBreakdown();
-    }, 400);
   }
 
   saveChargeInputs(): void {
@@ -926,7 +931,7 @@ export class JobCardDetailComponent implements OnInit {
         });
 
         const qty = this.chargeQty ?? job.job_qty ?? null;
-        const total = this.computedJobTotal();
+        const total = Number(res.totalJobCost) || 0;
         if (qty && qty > 0 && total > 0) {
           this.chargeUnitPrice = Math.round((total / qty) * 100) / 100;
         }
@@ -938,16 +943,6 @@ export class JobCardDetailComponent implements OnInit {
         this.savingChargeInputs.set(false);
         this.notification.error(err?.error?.error || 'Failed to save charge inputs.');
       },
-    });
-  }
-
-  reloadCostBreakdown(): void {
-    const job = this.jobCard();
-    if (!job?.id || !this.canViewCharges()) return;
-
-    this.api.get<any>(`job-cards/${job.id}/cost-breakdown`, this.costBreakdownQueryParams()).subscribe({
-      next: (res) => this.applyCostBreakdownResponse(res),
-      error: () => {},
     });
   }
 
@@ -979,7 +974,19 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   showProductionReportForm(): boolean {
-    return this.productionReportErrors().length > 0 || Boolean(this.partialProductionReport());
+    if (this.productionReportErrors().length > 0 || Boolean(this.partialProductionReport())) {
+      return true;
+    }
+
+    const card = this.jobCard();
+    const breakdown = this.costBreakdown();
+    return Boolean(
+      this.canManageCharges()
+      && card?.status === 'Charges'
+      && card?.productionReport
+      && breakdown
+      && (breakdown.punchCost || 0) === 0,
+    );
   }
 
   customerRateErrors(): string[] {
@@ -1181,6 +1188,30 @@ export class JobCardDetailComponent implements OnInit {
     });
   }
 
+  confirmRemoveAttachment(attachment: JobCardAttachment): void {
+    const label = this.attachmentTypeLabel(attachment);
+    const fileName = attachment.filename || 'this file';
+
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        width: '420px',
+        disableClose: true,
+        data: {
+          title: 'Remove file?',
+          message: `Are you sure you want to delete ${label} "${fileName}"? This action cannot be undone.`,
+          confirmText: 'Delete',
+          cancelText: 'Cancel',
+          tone: 'danger',
+        } satisfies ConfirmDialogData,
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          this.removeAttachment(attachment);
+        }
+      });
+  }
+
   removeAttachment(attachment: JobCardAttachment): void {
     const job = this.jobCard();
     if (!job?.id) return;
@@ -1327,7 +1358,12 @@ export class JobCardDetailComponent implements OnInit {
         this.applyCostBreakdownResponse(res);
 
         const card = this.jobCard();
-        const autoTotal = (Number(res.materialCost) || 0) + (Number(res.cuttingCost) || 0) + (Number(res.punchCost) || 0) + this.effectiveBendingCost();
+        const autoTotal = Number(res.totalJobCost) || (
+          (Number(res.materialCost) || 0)
+          + (Number(res.cuttingCost) || 0)
+          + (Number(res.punchCost) || 0)
+          + (Number(res.bendingCost) || 0)
+        );
         if (card?.status === 'Charges' && this.chargeUnitPrice == null && autoTotal > 0) {
           const qty = this.chargeQty ?? card.job_qty ?? null;
           if (qty && qty > 0) {
