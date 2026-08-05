@@ -15,6 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatInputModule } from '@angular/material/input';
+import { MatDialog } from '@angular/material/dialog';
 import { takeUntil, Subject, forkJoin, Observable } from 'rxjs';
 import { ApiService } from '../../../../core/services/api.service';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -29,10 +30,15 @@ import {
   JobCardFormPayload,
   createEmptyJobCardPayload,
   formPayloadToApi,
+  getAttachmentTypeLabel,
   jobCardToFormPayload,
 } from '../../models/job-card.model';
 import { JobCardPrintComponent } from '../../components/job-card-print/job-card-print.component';
 import { PageBackNavComponent } from '../../../../shared/components/page-back-nav/page-back-nav.component';
+import {
+  ConfirmDialogComponent,
+  ConfirmDialogData,
+} from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 type FormControlName =
   | 'customer_id'
@@ -152,6 +158,7 @@ export class JobCardFormComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
   private readonly jobCardService = inject(JobCardService);
+  private readonly dialog = inject(MatDialog);
   private readonly destroy$ = new Subject<void>();
 
   readonly gasTypes = GAS_TYPES;
@@ -758,6 +765,30 @@ export class JobCardFormComponent implements OnInit {
 
   removePendingAttachment(index: number): void {
     this.pendingAttachments.update((items) => items.filter((_, i) => i !== index));
+  }
+
+  confirmRemoveAttachment(attachment: JobCardAttachment): void {
+    const label = getAttachmentTypeLabel(attachment.attachment_type);
+    const fileName = attachment.filename || 'this file';
+
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        width: '420px',
+        disableClose: true,
+        data: {
+          title: 'Remove file?',
+          message: `Are you sure you want to delete ${label} "${fileName}"? This action cannot be undone.`,
+          confirmText: 'Delete',
+          cancelText: 'Cancel',
+          tone: 'danger',
+        } satisfies ConfirmDialogData,
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          this.removeAttachment(attachment);
+        }
+      });
   }
 
   removeAttachment(attachment: JobCardAttachment): void {

@@ -77,6 +77,23 @@ export interface JobCardDetail {
   charges_marked_at?: string | null;
   charges_marked_by?: number | null;
   chargesMarkedByUser?: { id: number; full_name?: string; username?: string } | null;
+  part_length_mm?: number | null;
+  part_width_mm?: number | null;
+  material_weight_kg?: number | null;
+  material_cost?: number | null;
+  cutting_cost?: number | null;
+  punch_cost?: number | null;
+  bending_cost?: number | null;
+  total_job_cost?: number | null;
+  cost_calculated_at?: string | null;
+  productionReport?: {
+    cut_length_m?: number | null;
+    punch_num?: number | null;
+    sheet_size?: string | null;
+    cutting_size?: string | null;
+    thickness?: string | number | null;
+    num_of_sheets?: number | null;
+  } | null;
   cutting_qc_actual_qty?: number | null;
   cutting_qc_qty_deviation_reason?: string | null;
   cutting_qc_quality_check_at?: string | null;
@@ -268,4 +285,23 @@ export function formPayloadToApi(payload: JobCardFormPayload) {
     customer_po_no: payload.with_po ? payload.customer_po_no : null,
     billing_date: payload.with_po ? (payload.billing_date || null) : null,
   };
+}
+
+/** Invoice subtotal from calculated total job cost (material + cutting + punch + bending). */
+export function resolveInvoiceSubtotal(job: {
+  total_job_cost?: number | null;
+  charges_amount?: number | null;
+  thickness_mm?: number | null;
+}): number {
+  const totalJobCost = job.total_job_cost != null ? Number(job.total_job_cost) : NaN;
+  if (Number.isFinite(totalJobCost) && totalJobCost > 0) {
+    return Math.round(totalJobCost * 100) / 100;
+  }
+
+  const chargesAmount = job.charges_amount != null ? Number(job.charges_amount) : NaN;
+  if (Number.isFinite(chargesAmount) && chargesAmount > 0) {
+    return Math.round(chargesAmount * 100) / 100;
+  }
+
+  return Math.round(Number(job.thickness_mm || 0) * 1200);
 }

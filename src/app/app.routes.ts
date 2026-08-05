@@ -68,6 +68,14 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/job-cards/job-card-detail/job-card-detail').then(m => m.JobCardDetailComponent)
       },
       {
+        path: 'job-cards/:id/production-report',
+        canActivate: [permissionGuard(['jobcards.create', 'jobcards.edit', 'production.charges.manage', 'production.cutting.manage'])],
+        loadComponent: () =>
+          import('./features/production-report/pages/production-report-upload/production-report-upload.component').then(
+            (m) => m.ProductionReportUploadComponent
+          ),
+      },
+      {
         path: 'production/pending',
         canActivate: [permissionGuard('production.pending.view')],
         loadComponent: () => import('./features/cutting-workflow/pages/cutting-workflow/cutting-workflow.component').then(m => m.CuttingWorkflowComponent),

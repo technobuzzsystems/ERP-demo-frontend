@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
-import { JobCardDetail } from '../../../job-card/models/job-card.model';
+import { JobCardDetail, resolveInvoiceSubtotal } from '../../../job-card/models/job-card.model';
 import { InvoicePrintComponent } from '../../components/invoice-print/invoice-print.component';
 import { INVOICING_TABS, InvoicingTab } from '../../constants/invoicing-workflow.config';
 import { InvoiceDetail } from '../../models/invoice.model';
@@ -173,9 +173,7 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
       next: (detail) => {
         this.actionLoading.set(false);
         this.invoiceTargetJob.set(detail);
-        this.invoiceSubtotal = detail.charges_amount != null
-          ? Number(detail.charges_amount)
-          : Math.round(Number(detail.thickness_mm || 0) * 1200);
+        this.invoiceSubtotal = resolveInvoiceSubtotal(detail);
         this.invoiceType = 'Tax Invoice';
         this.taxRatePct = 18;
         this.showInvoiceDialog.set(true);
@@ -298,7 +296,7 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
   private buildDraftInvoice(job: JobCardDetail): InvoiceDetail {
     const subtotal = this.showInvoiceDialog()
       ? this.invoiceSubtotal
-      : (job.charges_amount != null ? Number(job.charges_amount) : Math.round(Number(job.thickness_mm || 0) * 1200));
+      : resolveInvoiceSubtotal(job);
     const taxRate = this.showInvoiceDialog() ? this.taxRatePct : 18;
     const taxAmount = (subtotal * taxRate) / 100;
     const processes = job.processes || [];
