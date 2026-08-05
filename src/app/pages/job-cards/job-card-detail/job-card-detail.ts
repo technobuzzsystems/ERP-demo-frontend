@@ -1202,12 +1202,8 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   canUploadFiles(): boolean {
-    const job = this.jobCard();
-    if (!job) return false;
-    const userId = this.auth.currentUser()?.id;
-    const isAssignedDesigner = !!userId && job.programmer_user_id === userId;
-    const canEdit = this.auth.hasPermission('jobcards.create') || this.auth.hasPermission('jobcards.edit');
-    return canEdit && isAssignedDesigner && !job.is_locked && job.status === 'Pending';
+    // Same as Edit Job Card: any user with create/edit can add DXF/DWG/NC/NCEX/etc. while Pending.
+    return this.canEditJobCard();
   }
 
   canManageUploadedFiles(): boolean {
@@ -1218,6 +1214,7 @@ export class JobCardDetailComponent implements OnInit {
     if (this.canUploadFiles()) {
       return this.attachmentOptions;
     }
+    // After production starts, only Production Report can still be uploaded/replaced for costing.
     return this.attachmentOptions.filter((opt) => opt.value === 'PRODUCTION_REPORT');
   }
 
