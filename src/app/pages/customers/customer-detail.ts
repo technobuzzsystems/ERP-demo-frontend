@@ -6,6 +6,7 @@ import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { EmailAdminService } from '../../features/email/services/email-admin.service';
 import { CustomerLedgerModalComponent } from '../../shared/components/customer-ledger-modal/customer-ledger-modal.component';
 import { InvoiceDetailsModalComponent } from '../../shared/components/invoice-details-modal/invoice-details-modal.component';
 
@@ -141,6 +142,18 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
                 </svg>
                 <span>View Ledger</span>
               </button>
+
+              @if (canSendPaymentReminder()) {
+                <button type="button"
+                        (click)="sendPaymentReminder()"
+                        [disabled]="sendingReminder() || !hasOutstanding()"
+                        class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm shadow-amber-600/20 flex items-center gap-2 transition-all cursor-pointer">
+                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                  </svg>
+                  <span>{{ sendingReminder() ? 'Sending…' : 'Send Payment Reminder' }}</span>
+                </button>
+              }
             </div>
           }
         </div>
@@ -595,6 +608,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
+  private readonly emailService = inject(EmailAdminService);
   private readonly destroy$ = new Subject<void>();
   private readonly jobsReload$ = new Subject<void>();
   private readonly jobSearch$ = new Subject<void>();
@@ -634,9 +648,51 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
 
   showLedgerModal = signal(false);
   selectedInvoiceId = signal<number | null>(null);
+  sendingReminder = signal(false);
 
   canManageCustomerRate(): boolean {
     return this.auth.hasPermission('customers.rate.manage');
+  }
+
+  canSendPaymentReminder(): boolean {
+    return this.auth.hasPermission('email.settings.manage')
+      || this.auth.hasPermission('customers.view');
+  }
+
+  hasOutstanding(): boolean {
+    return Number(this.customer()?.outstanding_amount || 0) > 0;
+  }
+
+  sendPaymentReminder(): void {
+    if (!this.customerId || !this.hasOutstanding()) {
+      this.notification.error('No outstanding amount for this customer');
+      return;
+    }
+    if (!this.customer()?.email) {
+      this.notification.error('Customer has no email address');
+      return;
+    }
+
+    this.sendingReminder.set(true);
+    this.emailService.sendManualReminder({ customer_id: this.customerId }).subscribe({
+      next: (res) => {
+        this.sendingReminder.set(false);
+        if (res.success) {
+          const count = res.sent || 1;
+          this.notification.success(
+            count > 1
+              ? `Payment reminders sent (${count} invoices)`
+              : 'Payment reminder sent to customer'
+          );
+        } else {
+          this.notification.error(res.reason || res.error || 'Reminder was not sent');
+        }
+      },
+      error: (err) => {
+        this.sendingReminder.set(false);
+        this.notification.error(this.emailService.extractErrorMessage(err, 'Failed to send reminder'));
+      },
+    });
   }
 
   ngOnInit(): void {

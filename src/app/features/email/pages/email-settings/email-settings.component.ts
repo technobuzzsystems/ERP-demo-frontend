@@ -57,6 +57,9 @@ import { NotificationService } from '../../../../core/services/notification.serv
                    [placeholder]="reminderSubjectPlaceholder" />
             <p class="mt-1 text-[11px] text-gray-400">{{ reminderSubjectHelp }}</p>
           </div>
+          <p class="text-xs text-gray-500">
+            To send a reminder immediately, open the customer profile and use <strong>Send Payment Reminder</strong>.
+          </p>
         </section>
 
         <section class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-4">

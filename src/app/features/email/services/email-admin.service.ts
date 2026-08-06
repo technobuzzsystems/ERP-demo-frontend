@@ -70,6 +70,21 @@ export class EmailAdminService {
     return this.api.post('email/reminders/run', {});
   }
 
+  sendManualReminder(payload: {
+    invoice_number?: string;
+    job_number?: string;
+    customer_id?: number;
+  }): Observable<{
+    success: boolean;
+    sent?: number;
+    total?: number;
+    skipped?: boolean;
+    reason?: string;
+    error?: string;
+  }> {
+    return this.api.post('email/reminders/manual', payload);
+  }
+
   getHistory(params?: Record<string, string | number | undefined>): Observable<EmailHistoryResponse> {
     return this.api.get<EmailHistoryResponse>('email/history', params);
   }
