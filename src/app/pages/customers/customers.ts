@@ -21,6 +21,8 @@ interface CustomerItem {
   address?: string;
   outstanding_amount: number;
   cutting_rate?: string | null;
+  is_blocked?: boolean;
+  blocked_reason?: string | null;
 }
 
 interface LedgerInvoice {
@@ -102,6 +104,12 @@ interface CustomerListResponse {
             <option value="true">Outstanding only</option>
             <option value="false">Cleared only</option>
           </select>
+          <select [(ngModel)]="blockedFilter" (ngModelChange)="onFilterChange()"
+                  class="px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-sm outline-none">
+            <option value="">All status</option>
+            <option value="true">Blocked only</option>
+            <option value="false">Active only</option>
+          </select>
           <select [(ngModel)]="sortBy" (ngModelChange)="onFilterChange()"
                   class="px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-sm outline-none">
             <option value="created_at">Sort: Newest</option>
@@ -134,7 +142,13 @@ interface CustomerListResponse {
                   <div>{{ c.customer_code }}</div>
                 </td>
                 <td class="py-4 px-3">
-                  <div class="font-semibold text-gray-900">{{ c.company_name }}</div>
+                  <div class="font-semibold text-gray-900 flex items-center gap-2">
+                    <span>{{ c.company_name }}</span>
+                    <span *ngIf="c.is_blocked"
+                          class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold uppercase">
+                      Blocked
+                    </span>
+                  </div>
                   <div class="text-[10px] text-gray-500">{{ c.name }}</div>
                 </td>
                 <td class="py-4 px-3">{{ c.mobile }}</td>
@@ -292,6 +306,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
   selectedLedgerCustomerId = signal<number | null>(null);
   searchQuery = '';
   outstandingFilter = '';
+  blockedFilter = '';
   sortBy = 'created_at';
   readonly pageSizeOptions = [5, 10, 25, 50];
   showCreateModal = signal<boolean>(false);
@@ -378,6 +393,9 @@ export class CustomersComponent implements OnInit, OnDestroy {
     }
     if (this.outstandingFilter) {
       params['has_outstanding'] = this.outstandingFilter;
+    }
+    if (this.blockedFilter) {
+      params['is_blocked'] = this.blockedFilter;
     }
     return params;
   }

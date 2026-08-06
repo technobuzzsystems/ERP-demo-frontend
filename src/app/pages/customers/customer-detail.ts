@@ -6,6 +6,8 @@ import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { EmailAdminService } from '../../features/email/services/email-admin.service';
+import { isAdminRole } from '../../core/constants/role.constants';
 import { CustomerLedgerModalComponent } from '../../shared/components/customer-ledger-modal/customer-ledger-modal.component';
 import { InvoiceDetailsModalComponent } from '../../shared/components/invoice-details-modal/invoice-details-modal.component';
 
@@ -21,6 +23,9 @@ interface CustomerDetail {
   address?: string;
   outstanding_amount: number;
   cutting_rate?: string | null;
+  is_blocked?: boolean;
+  blocked_at?: string | null;
+  blocked_reason?: string | null;
   created_at?: string;
 }
 
@@ -110,6 +115,11 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
                     {{ customer()?.customer_code }}
                   </span>
                 }
+                @if (customer()?.is_blocked) {
+                  <span class="px-2 py-0.5 rounded-md bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold uppercase tracking-wide">
+                    Blocked
+                  </span>
+                }
               </div>
 
               <div class="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -141,10 +151,39 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
                 </svg>
                 <span>View Ledger</span>
               </button>
+
+              @if (canSendPaymentReminder()) {
+                <button type="button"
+                        (click)="sendPaymentReminder()"
+                        [disabled]="sendingReminder() || !hasOutstanding() || !!customer()?.is_blocked"
+                        class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm shadow-amber-600/20 flex items-center gap-2 transition-all cursor-pointer">
+                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                  </svg>
+                  <span>{{ sendingReminder() ? 'Sending…' : 'Send Payment Reminder' }}</span>
+                </button>
+              }
+
+              @if (customer()?.is_blocked && canUnblockCustomer()) {
+                <button type="button"
+                        (click)="unblockCustomer()"
+                        [disabled]="unblocking()"
+                        class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold shadow-sm flex items-center gap-2 transition-all cursor-pointer">
+                  <span>{{ unblocking() ? 'Unblocking…' : 'Unblock Customer' }}</span>
+                </button>
+              }
             </div>
           }
         </div>
       </div>
+
+      @if (customer()?.is_blocked) {
+        <div class="px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+          <strong>Customer blocked.</strong>
+          {{ customer()?.blocked_reason || 'Overdue unpaid invoice.' }}
+          Only Admin can unblock this account.
+        </div>
+      }
 
       <!-- Loading / Not Found States -->
       @if (loadingCustomer()) {
@@ -595,6 +634,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
+  private readonly emailService = inject(EmailAdminService);
   private readonly destroy$ = new Subject<void>();
   private readonly jobsReload$ = new Subject<void>();
   private readonly jobSearch$ = new Subject<void>();
@@ -634,9 +674,77 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
 
   showLedgerModal = signal(false);
   selectedInvoiceId = signal<number | null>(null);
+  sendingReminder = signal(false);
+  unblocking = signal(false);
 
   canManageCustomerRate(): boolean {
     return this.auth.hasPermission('customers.rate.manage');
+  }
+
+  canSendPaymentReminder(): boolean {
+    return this.auth.hasPermission('email.settings.manage')
+      || this.auth.hasPermission('customers.view');
+  }
+
+  canUnblockCustomer(): boolean {
+    return isAdminRole(this.auth.currentUser());
+  }
+
+  hasOutstanding(): boolean {
+    return Number(this.customer()?.outstanding_amount || 0) > 0;
+  }
+
+  sendPaymentReminder(): void {
+    if (!this.customerId || !this.hasOutstanding()) {
+      this.notification.error('No outstanding amount for this customer');
+      return;
+    }
+    if (this.customer()?.is_blocked) {
+      this.notification.error('Customer is blocked. Unblock first to send reminders.');
+      return;
+    }
+    if (!this.customer()?.email) {
+      this.notification.error('Customer has no email address');
+      return;
+    }
+
+    this.sendingReminder.set(true);
+    this.emailService.sendManualReminder({ customer_id: this.customerId }).subscribe({
+      next: (res) => {
+        this.sendingReminder.set(false);
+        if (res.success) {
+          const count = res.sent || 1;
+          this.notification.success(
+            count > 1
+              ? `Payment reminders sent (${count} invoices)`
+              : 'Payment reminder sent to customer'
+          );
+        } else {
+          this.notification.error(res.reason || res.error || 'Reminder was not sent');
+        }
+      },
+      error: (err) => {
+        this.sendingReminder.set(false);
+        this.notification.error(this.emailService.extractErrorMessage(err, 'Failed to send reminder'));
+      },
+    });
+  }
+
+  unblockCustomer(): void {
+    if (!this.customerId || !this.canUnblockCustomer()) return;
+    this.unblocking.set(true);
+    this.api.post<CustomerDetail>(`customers/${this.customerId}/unblock`, {}).subscribe({
+      next: (customer) => {
+        this.customer.set(customer);
+        this.unblocking.set(false);
+        this.notification.success('Customer unblocked successfully');
+      },
+      error: (err) => {
+        this.unblocking.set(false);
+        const msg = (err as { error?: { error?: string } })?.error?.error || 'Failed to unblock customer';
+        this.notification.error(msg);
+      },
+    });
   }
 
   ngOnInit(): void {

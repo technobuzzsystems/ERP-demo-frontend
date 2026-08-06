@@ -510,6 +510,12 @@ export class JobCardFormComponent implements OnInit {
       return;
     }
 
+    const selected = this.selectedCustomer();
+    if (selected?.is_blocked) {
+      this.notification.error('This customer is blocked due to overdue payment. Only Admin can unblock.');
+      return;
+    }
+
     const isUpdate = Boolean(this.jobCardId());
     if (this.form.controls.auto_card_drawing.value) {
       const hasUploaded = this.attachments().length > 0;
@@ -873,14 +879,24 @@ export class JobCardFormComponent implements OnInit {
   }
 
   displayCustomerFn(c: any): string {
-    return c ? `${c.company_name} (${c.name})` : '';
+    if (!c) return '';
+    const label = `${c.company_name} (${c.name})`;
+    return c.is_blocked ? `${label} [Blocked]` : label;
   }
 
   onCustomerAutoSelected(event: any): void {
     const c = event.option.value;
-    if (c) {
-      this.form.controls.customer_id.setValue(c.id);
+    if (!c) return;
+
+    if (c.is_blocked) {
+      this.notification.error('This customer is blocked due to overdue payment. Only Admin can unblock.');
+      this.customerSearchCtrl.setValue('');
+      this.form.controls.customer_id.setValue('');
+      this.filteredCustomers.set(this.customers());
+      return;
     }
+
+    this.form.controls.customer_id.setValue(c.id);
   }
 
   onCreateCustomer(): void {

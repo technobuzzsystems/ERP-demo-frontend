@@ -438,6 +438,22 @@ export const routes: Routes = [
         canActivate: [permissionGuard('users.view')],
         loadComponent: () =>
           import('./features/users/pages/user-view/user-view.component').then(m => m.UserViewComponent)
+      },
+      {
+        path: 'email-settings',
+        canActivate: [permissionGuard('email.settings.manage')],
+        loadComponent: () =>
+          import('./features/email/pages/email-settings/email-settings.component').then(
+            m => m.EmailSettingsComponent
+          )
+      },
+      {
+        path: 'email-history',
+        canActivate: [permissionGuard('email.history.view')],
+        loadComponent: () =>
+          import('./features/email/pages/email-history/email-history.component').then(
+            m => m.EmailHistoryComponent
+          )
       }
     ]
   },
