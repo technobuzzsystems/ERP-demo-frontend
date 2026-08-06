@@ -6,6 +6,8 @@ export interface EmailSettings {
   id: number;
   reminders_enabled: boolean;
   reminder_days: number[];
+  overdue_block_enabled: boolean;
+  overdue_block_days: number;
   dispatch_subject: string;
   reminder_subject: string;
   company_logo_url: string | null;

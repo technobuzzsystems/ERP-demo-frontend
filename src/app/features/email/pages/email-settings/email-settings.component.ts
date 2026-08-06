@@ -62,6 +62,24 @@ import { NotificationService } from '../../../../core/services/notification.serv
           </p>
         </section>
 
+        <section class="p-6 rounded-2xl bg-white border border-rose-200 shadow-sm space-y-4">
+          <h3 class="text-sm font-bold text-gray-900 uppercase tracking-wide">Overdue Customer Block</h3>
+          <label class="flex items-center gap-3 cursor-pointer">
+            <input type="checkbox" [(ngModel)]="form.overdue_block_enabled" name="overdue_block_enabled"
+                   class="w-4 h-4 rounded border-gray-300 text-rose-600 focus:ring-rose-500" />
+            <span class="text-sm text-gray-700">Auto-block customers with unpaid invoices after the overdue days</span>
+          </label>
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 mb-1.5">Block after (days from invoice date)</label>
+            <input type="number" min="1" max="3650" [(ngModel)]="form.overdue_block_days" name="overdue_block_days"
+                   class="w-full max-w-xs px-4 py-3 rounded-xl bg-white border border-gray-200 text-sm outline-none focus:border-emerald-500"
+                   placeholder="30" />
+            <p class="mt-1 text-[11px] text-gray-400">
+              Default 30. Only Admin can unblock a blocked customer from the customer profile.
+            </p>
+          </div>
+        </section>
+
         <section class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-4">
           <h3 class="text-sm font-bold text-gray-900 uppercase tracking-wide">Dispatch Email</h3>
           <div>

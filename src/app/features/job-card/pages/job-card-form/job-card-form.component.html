@@ -39,8 +39,17 @@
                            [formControl]="customerSearchCtrl"
                            [matAutocomplete]="auto">
                     <mat-autocomplete #auto="matAutocomplete" [displayWith]="displayCustomerFn" (optionSelected)="onCustomerAutoSelected($event)">
-                      <mat-option *ngFor="let c of filteredCustomers()" [value]="c">
-                        {{ c.company_name }} <span class="text-xs text-gray-500">({{ c.name }})</span>
+                      <mat-option *ngFor="let c of filteredCustomers()" [value]="c" [disabled]="!!c.is_blocked">
+                        <div class="flex items-center justify-between gap-3 w-full">
+                          <span>
+                            {{ c.company_name }}
+                            <span class="text-xs text-gray-500">({{ c.name }})</span>
+                          </span>
+                          <span *ngIf="c.is_blocked"
+                                class="shrink-0 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold uppercase tracking-wide">
+                            Blocked
+                          </span>
+                        </div>
                       </mat-option>
                     </mat-autocomplete>
                   </div>
