@@ -709,6 +709,8 @@ export class LayoutComponent implements OnInit, OnDestroy {
       { label: 'User Management', path: '/users', icon: '👤', iconClass: '', exact: false, permission: 'users.view' },
       { label: 'Role Management', path: '/roles', icon: '🛡️', iconClass: '', exact: false, permission: 'roles.view' },
       { label: 'Permission Management', path: '/permissions', icon: '🔐', iconClass: '', exact: false, permission: 'permissions.view' },
+      { label: 'Email Settings', path: '/email-settings', icon: '✉️', iconClass: '', exact: false, permission: 'email.settings.manage' },
+      { label: 'Email History', path: '/email-history', icon: '📨', iconClass: '', exact: false, permission: 'email.history.view' },
     ];
 
     const mainItems: MenuItem[] = [];
