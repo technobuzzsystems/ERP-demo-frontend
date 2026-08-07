@@ -1017,11 +1017,13 @@ export class JobCardDetailComponent implements OnInit {
           thickness_mm: job.thickness_mm,
         });
 
-        const qty = this.chargeQty ?? job.job_qty ?? null;
-        const total = Number(res.totalJobCost) || 0;
-        if (qty && qty > 0 && total > 0) {
-          this.chargeUnitPrice = Math.round((total / qty) * 100) / 100;
-        }
+        this.syncChargesFromTotalJobCost(Number(res.totalJobCost) || 0, {
+          ...job,
+          charge_qty: this.chargeQty,
+          job_qty: job.job_qty,
+          cutting_qc_actual_qty: job.cutting_qc_actual_qty,
+          processes: job.processes,
+        });
         if (showSuccess) {
           this.notification.success('Charge inputs saved. Job costs updated.');
         }
@@ -1143,6 +1145,41 @@ export class JobCardDetailComponent implements OnInit {
         this.notification.error(err?.error?.error || 'Failed to save production report values.');
       },
     });
+  }
+
+  private resolveChargeQuantity(card: any): number | null {
+    const processActual = (card?.processes || []).find((p: any) => p.particular === 'Job Qty')?.actual_qty;
+    const candidates = [
+      card?.charge_qty,
+      card?.job_qty,
+      card?.cutting_qc_actual_qty,
+      processActual,
+    ];
+    for (const value of candidates) {
+      const qty = value == null || value === '' ? NaN : Number(value);
+      if (!Number.isNaN(qty) && qty > 0) {
+        return qty;
+      }
+    }
+    return null;
+  }
+
+  private syncChargesFromTotalJobCost(totalJobCost: number, card: any = this.jobCard()): void {
+    const total = Number(totalJobCost) || 0;
+    if (total <= 0) return;
+
+    let qty = this.chargeQty != null && this.chargeQty > 0
+      ? this.chargeQty
+      : this.resolveChargeQuantity(card);
+
+    if (!qty || qty <= 0) {
+      qty = 1;
+    }
+
+    this.chargeQty = qty;
+    if (this.chargeUnitPrice == null || this.chargeUnitPrice <= 0) {
+      this.chargeUnitPrice = Math.round((total / qty) * 100) / 100;
+    }
   }
 
   chargesTotal(): number {
@@ -1546,10 +1583,16 @@ export class JobCardDetailComponent implements OnInit {
     this.api.get<any>(`job-cards/${id}`).subscribe({
       next: res => {
         this.jobCard.set(res);
-        this.chargeQty = res.charge_qty ?? res.job_qty ?? null;
+        this.chargeQty = this.resolveChargeQuantity(res);
         this.chargeUnitPrice = res.unit_price != null ? Number(res.unit_price) : null;
         this.initChargeInputs(res);
         this.applyStoredCostBreakdown(res);
+        if (res.status === 'Charges') {
+          const storedTotal = Number(res.total_job_cost) || Number(res.charges_amount) || 0;
+          if (storedTotal > 0) {
+            this.syncChargesFromTotalJobCost(storedTotal, res);
+          }
+        }
         if (this.hasProductionReportFile()) {
           this.loadCostBreakdown(Number(id), { forceReparse: false });
         } else {
@@ -1629,11 +1672,8 @@ export class JobCardDetailComponent implements OnInit {
           + (Number(res.punchCost) || 0)
           + (Number(res.bendingCost) || 0)
         );
-        if (card?.status === 'Charges' && this.chargeUnitPrice == null && autoTotal > 0) {
-          const qty = this.chargeQty ?? card.job_qty ?? null;
-          if (qty && qty > 0) {
-            this.chargeUnitPrice = Math.round((autoTotal / qty) * 100) / 100;
-          }
+        if (card?.status === 'Charges' && autoTotal > 0) {
+          this.syncChargesFromTotalJobCost(autoTotal, card);
         }
       },
       error: () => {
