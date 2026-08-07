@@ -24,6 +24,8 @@ export interface LedgerInvoice {
   subtotal?: number;
   tax_amount?: number;
   total_amount: number;
+  paid_amount?: number;
+  balance_due?: number;
   status: 'Paid' | 'Partially Paid' | 'Unpaid' | string;
   created_at?: string;
 }
@@ -365,10 +367,18 @@ type InvoiceFilterStatus = 'all' | 'unpaid' | 'paid';
                       <!-- Right: Amount & Action Buttons -->
                       <div class="flex items-center justify-between sm:justify-end gap-3.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                         <div class="text-left sm:text-right">
-                          <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block">Total Billed</span>
-                          <span class="font-extrabold text-base text-slate-900">
-                            ₹{{ inv.total_amount | number:'1.2-2' }}
+                          <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block">
+                            {{ inv.status === 'Paid' ? 'Total Billed' : (inv.status === 'Partially Paid' ? 'Balance Due' : 'Total Billed') }}
                           </span>
+                          <span class="font-extrabold text-base"
+                                [ngClass]="inv.status === 'Paid' ? 'text-slate-900' : (invoiceBalanceDue(inv) > 0 ? 'text-rose-600' : 'text-slate-900')">
+                            ₹{{ (inv.status === 'Paid' ? inv.total_amount : invoiceBalanceDue(inv)) | number:'1.2-2' }}
+                          </span>
+                          @if (inv.status === 'Partially Paid') {
+                            <span class="block text-[10px] text-slate-400 mt-0.5">
+                              of ₹{{ inv.total_amount | number:'1.2-2' }} billed
+                            </span>
+                          }
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
                           <button type="button" (click)="onViewInvoice(inv.id)"
@@ -558,7 +568,7 @@ type InvoiceFilterStatus = 'all' | 'unpaid' | 'paid';
                 <option [ngValue]="null">On Account / General Payment</option>
                 @for (inv of unpaidInvoicesList(); track inv.id) {
                   <option [ngValue]="inv.id">
-                    {{ inv.invoice_number }} (Due: ₹{{ inv.total_amount | number:'1.2-2' }})
+                    {{ inv.invoice_number }} (Due: ₹{{ invoiceBalanceDue(inv) | number:'1.2-2' }})
                   </option>
                 }
               </select>
@@ -670,7 +680,7 @@ export class CustomerLedgerModalComponent implements OnInit, OnChanges {
   });
 
   unpaidInvoicesAmount = computed(() => {
-    return this.unpaidInvoicesList().reduce((sum, inv) => sum + Number(inv.total_amount || 0), 0);
+    return this.unpaidInvoicesList().reduce((sum, inv) => sum + this.invoiceBalanceDue(inv), 0);
   });
 
   paidInvoicesCount = computed(() => {
@@ -812,6 +822,16 @@ export class CustomerLedgerModalComponent implements OnInit, OnChanges {
     this.close.emit();
   }
 
+  /** Remaining amount still due on an invoice after payments. */
+  invoiceBalanceDue(inv: LedgerInvoice): number {
+    if (inv.balance_due != null && !Number.isNaN(Number(inv.balance_due))) {
+      return Math.max(0, Number(inv.balance_due));
+    }
+    const total = Number(inv.total_amount || 0);
+    const paid = Number(inv.paid_amount || 0);
+    return Math.max(0, Math.round((total - paid) * 100) / 100);
+  }
+
   openPaymentModal(): void {
     this.selectedInvoiceId = null;
     this.paymentAmount = this.outstandingAmount() > 0 ? this.outstandingAmount() : '';
@@ -823,7 +843,7 @@ export class CustomerLedgerModalComponent implements OnInit, OnChanges {
 
   openPaymentForInvoice(inv: LedgerInvoice): void {
     this.selectedInvoiceId = inv.id;
-    this.paymentAmount = Number(inv.total_amount);
+    this.paymentAmount = this.invoiceBalanceDue(inv);
     this.paymentMode = 'UPI';
     this.paymentReference = '';
     this.paymentDate = new Date().toISOString().split('T')[0];
@@ -834,7 +854,7 @@ export class CustomerLedgerModalComponent implements OnInit, OnChanges {
     if (!invId) return;
     const inv = this.invoices().find(i => i.id === invId);
     if (inv) {
-      this.paymentAmount = Number(inv.total_amount);
+      this.paymentAmount = this.invoiceBalanceDue(inv);
     }
   }
 
@@ -842,7 +862,7 @@ export class CustomerLedgerModalComponent implements OnInit, OnChanges {
     if (!this.selectedInvoiceId) return;
     const inv = this.invoices().find(i => i.id === this.selectedInvoiceId);
     if (inv) {
-      this.paymentAmount = Number(inv.total_amount);
+      this.paymentAmount = this.invoiceBalanceDue(inv);
     }
   }
 

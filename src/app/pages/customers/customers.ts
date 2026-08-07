@@ -153,7 +153,7 @@ interface CustomerListResponse {
                 </td>
                 <td class="py-4 px-3">{{ c.mobile }}</td>
                 <td class="py-4 px-3 font-semibold" [ngClass]="c.outstanding_amount > 0 ? 'text-amber-500' : 'text-gray-500'">
-                  ₹{{ c.outstanding_amount }}
+                  ₹{{ c.outstanding_amount | number:'1.2-2' }}
                 </td>
                 <td class="py-4 px-3 text-right space-x-2">
                   <button type="button" title="Ledger"
