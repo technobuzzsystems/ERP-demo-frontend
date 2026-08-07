@@ -190,6 +190,11 @@
   gap: 1rem;
 }
 
+.qc-field--mismatch .qc-input {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+
 .qc-field-label {
   display: block;
   margin-bottom: 0.375rem;
@@ -402,6 +407,11 @@
   &--done {
     background: #d1fae5;
     color: #065f46;
+  }
+
+  &--blocked {
+    background: #fee2e2;
+    color: #991b1b;
   }
 }
 

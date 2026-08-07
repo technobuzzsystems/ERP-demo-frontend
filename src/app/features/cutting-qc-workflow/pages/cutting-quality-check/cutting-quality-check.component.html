@@ -62,7 +62,7 @@
           }
         </div>
         <div class="qc-form-grid">
-          <div class="qc-field">
+          <div class="qc-field" [class.qc-field--mismatch]="materialMismatch() && !completed()">
             <label class="qc-field-label">
               Material
               @if (!completed()) { <span class="qc-required">*</span> }
@@ -76,9 +76,10 @@
                   <option [value]="material.material_name">{{ material.material_name }}</option>
                 }
               </select>
+              <span class="qc-qty-note">Job card: {{ jobCard()?.material_name || '—' }}</span>
             }
           </div>
-          <div class="qc-field">
+          <div class="qc-field" [class.qc-field--mismatch]="thicknessMismatch() && !completed()">
             <label class="qc-field-label">
               Thickness (mm)
               @if (!completed()) { <span class="qc-required">*</span> }
@@ -92,6 +93,7 @@
                        class="qc-input" placeholder="1.50">
                 <span class="qc-input-suffix">mm</span>
               </div>
+              <span class="qc-qty-note">Job card: {{ jobCard()?.thickness_mm }} mm</span>
             }
           </div>
         </div>
@@ -127,18 +129,23 @@
           </div>
         </div>
 
-        @if (qtyMismatch() || (completed() && jobCard()?.cutting_qc_qty_deviation_reason)) {
+        @if (hasMismatch() || (completed() && jobCard()?.cutting_qc_qty_deviation_reason)) {
           <div class="qc-deviation-box">
             <label class="qc-field-label">
-              Reason for quantity difference
-              @if (qtyMismatch() && !completed()) { <span class="qc-required">*</span> }
+              Reason for difference
+              @if (hasMismatch() && !completed()) { <span class="qc-required">*</span> }
             </label>
+            @if (!completed() && hasMismatch()) {
+              <p class="qc-qty-note" style="margin-bottom: 0.5rem;">
+                Differs from job card: {{ mismatchSummary() }}. Job will be blocked until Admin activates it.
+              </p>
+            }
             @if (completed()) {
               <p class="qc-deviation-text">{{ deviationReason() || '—' }}</p>
             } @else {
               <textarea [ngModel]="deviationReason()" (ngModelChange)="deviationReason.set($event)" rows="3"
                         class="qc-textarea"
-                        placeholder="Explain why actual quantity differs from job quantity (shortage, extra pieces, rework, etc.)"></textarea>
+                        placeholder="Explain why material, thickness, or quantity differs from the job card..."></textarea>
             }
           </div>
         }
@@ -154,10 +161,18 @@
           <span class="qc-label">Date</span>
           <span class="qc-sign-line">{{ reportDate() | date:'dd MMM yyyy, h:mm a' }}</span>
         </div>
-        <div class="qc-status-pill" [class.qc-status-pill--done]="completed()">
-          {{ completed() ? 'Completed' : 'Draft' }}
+        <div class="qc-status-pill"
+             [class.qc-status-pill--done]="completed() && !jobCard()?.is_qc_blocked"
+             [class.qc-status-pill--blocked]="jobCard()?.is_qc_blocked">
+          {{ jobCard()?.is_qc_blocked ? 'Blocked' : (completed() ? 'Completed' : 'Draft') }}
         </div>
       </footer>
+      @if (completed() && jobCard()?.is_qc_blocked) {
+        <div class="qc-deviation-box" style="margin-top: 1rem;">
+          <p class="qc-field-label">Job blocked — awaiting Admin activation</p>
+          <p class="qc-deviation-text">{{ jobCard()?.qc_block_reason || deviationReason() || '—' }}</p>
+        </div>
+      }
     </article>
   </div>
 }

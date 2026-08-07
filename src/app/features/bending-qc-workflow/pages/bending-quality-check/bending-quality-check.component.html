@@ -82,9 +82,14 @@
         @if (strokeMismatch() || (completed() && jobCard()?.bending_qc_stroke_deviation_reason)) {
           <div class="bqc-deviation-box">
             <label class="bqc-field-label">
-              Reason for stroke difference
+              Reason for difference
               @if (strokeMismatch() && !completed()) { <span class="bqc-required">*</span> }
             </label>
+            @if (!completed() && strokeMismatch()) {
+              <p class="bqc-qty-note" style="margin-bottom: 0.5rem;">
+                Differs from job card strokes. Job will be blocked until Admin activates it.
+              </p>
+            }
             @if (completed()) {
               <p class="bqc-deviation-text">{{ deviationReason() || '—' }}</p>
             } @else {
@@ -105,10 +110,18 @@
           <span class="bqc-label">Date</span>
           <span class="bqc-sign-line">{{ reportDate() | date:'dd MMM yyyy, h:mm a' }}</span>
         </div>
-        <div class="bqc-status-pill" [class.bqc-status-pill--done]="completed()">
-          {{ completed() ? 'Completed' : 'Draft' }}
+        <div class="bqc-status-pill"
+             [class.bqc-status-pill--done]="completed() && !jobCard()?.is_qc_blocked"
+             [class.bqc-status-pill--blocked]="jobCard()?.is_qc_blocked">
+          {{ jobCard()?.is_qc_blocked ? 'Blocked' : (completed() ? 'Completed' : 'Draft') }}
         </div>
       </footer>
+      @if (completed() && jobCard()?.is_qc_blocked) {
+        <div class="bqc-deviation-box" style="margin-top: 1rem;">
+          <p class="bqc-field-label">Job blocked — awaiting Admin activation</p>
+          <p class="bqc-deviation-text">{{ jobCard()?.qc_block_reason || deviationReason() || '—' }}</p>
+        </div>
+      }
     </article>
   </div>
 }

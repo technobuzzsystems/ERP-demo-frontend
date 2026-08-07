@@ -57,6 +57,33 @@ export class CuttingQualityCheckComponent implements OnInit {
     return actual !== this.jobQty();
   });
 
+  materialMismatch = computed(() => {
+    const job = this.jobCard();
+    if (!job) return false;
+    const reported = this.materialName().trim().toLowerCase();
+    if (!reported) return false;
+    return reported !== String(job.material_name || '').trim().toLowerCase();
+  });
+
+  thicknessMismatch = computed(() => {
+    const job = this.jobCard();
+    const thickness = this.thicknessMm();
+    if (!job || thickness === null || Number.isNaN(thickness)) return false;
+    return Math.round(thickness * 100) !== Math.round(Number(job.thickness_mm) * 100);
+  });
+
+  hasMismatch = computed(() =>
+    this.qtyMismatch() || this.materialMismatch() || this.thicknessMismatch()
+  );
+
+  mismatchSummary = computed(() => {
+    const parts: string[] = [];
+    if (this.materialMismatch()) parts.push('material');
+    if (this.thicknessMismatch()) parts.push('thickness');
+    if (this.qtyMismatch()) parts.push('quantity');
+    return parts.join(', ');
+  });
+
   inspectedByName = computed(() => {
     if (this.completed()) {
       const inspector = this.jobCard()?.qualityCheckInspector;
@@ -177,8 +204,8 @@ export class CuttingQualityCheckComponent implements OnInit {
       return;
     }
 
-    if (this.qtyMismatch() && !this.deviationReason().trim()) {
-      this.notification.error('Please provide a reason when actual quantity differs from job quantity.');
+    if (this.hasMismatch() && !this.deviationReason().trim()) {
+      this.notification.error('Please provide a reason when material, thickness, or quantity differs from the job card.');
       return;
     }
 
@@ -195,7 +222,13 @@ export class CuttingQualityCheckComponent implements OnInit {
           this.jobCard.set(job);
           this.populateForm(job);
           this.completed.set(true);
-          this.notification.success('Quality check report completed.');
+          if (job.is_qc_blocked) {
+            this.notification.success(
+              'Quality check completed. Job is blocked due to mismatch — Admin must activate it before the next stage.'
+            );
+          } else {
+            this.notification.success('Quality check report completed.');
+          }
         },
         error: (err: { error?: { error?: string } }) => {
           this.notification.error(err?.error?.error || 'Failed to save quality check.');

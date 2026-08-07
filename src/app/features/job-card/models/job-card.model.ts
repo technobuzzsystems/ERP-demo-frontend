@@ -100,6 +100,13 @@ export interface JobCardDetail {
   cutting_qc_quality_check_by?: number | null;
   cutting_qc_material_name?: string | null;
   cutting_qc_thickness_mm?: number | null;
+  is_qc_blocked?: boolean;
+  qc_block_reason?: string | null;
+  qc_block_stage?: string | null;
+  qc_blocked_at?: string | null;
+  qc_blocked_by?: number | null;
+  qc_unblocked_at?: string | null;
+  qc_unblocked_by?: number | null;
   qualityCheckInspector?: { id: number; full_name?: string; username?: string } | null;
   fabrication_required: boolean;
   fabrication_qty?: number | null;
