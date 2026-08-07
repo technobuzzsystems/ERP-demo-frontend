@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { resolveLandingRoute } from '../../core/utils/navigation.helper';
 
@@ -177,6 +178,7 @@ import { resolveLandingRoute } from '../../core/utils/navigation.helper';
 })
 export class LoginComponent {
   private readonly auth = inject(AuthService);
+  private readonly api = inject(ApiService);
   private readonly notification = inject(NotificationService);
   private readonly router = inject(Router);
 
@@ -213,9 +215,16 @@ export class LoginComponent {
 
   forgotPassword() {
     if (!this.username) {
-      this.notification.error('Please enter your username/email first.');
+      this.notification.error('Please enter your username or registered email first.');
       return;
     }
-    this.notification.success('Simulated: Password reset link sent to registered email.');
+    this.api.post<any>('auth/forgot-password', { email: this.username }).subscribe({
+      next: (res: any) => {
+        this.notification.success(res?.message || 'If an account exists with this email/username, a password reset link has been sent.');
+      },
+      error: () => {
+        this.notification.success('If an account exists with this email/username, a password reset link has been sent.');
+      }
+    });
   }
 }

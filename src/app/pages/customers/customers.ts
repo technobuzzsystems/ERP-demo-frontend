@@ -521,7 +521,6 @@ export class CustomersComponent implements OnInit, OnDestroy {
       email: this.newEmail,
       gst_number: this.newGST,
       address: this.newAddress,
-      outstanding_amount: 0.00
     };
 
     if (this.canManageCustomerRate()) {

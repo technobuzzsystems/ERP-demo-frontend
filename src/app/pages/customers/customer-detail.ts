@@ -687,7 +687,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   }
 
   canUnblockCustomer(): boolean {
-    return isAdminRole(this.auth.currentUser());
+    return this.auth.hasPermission('customers.edit');
   }
 
   hasOutstanding(): boolean {
