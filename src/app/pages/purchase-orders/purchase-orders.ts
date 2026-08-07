@@ -9,6 +9,7 @@ interface POLineItem {
   item_id: number;
   item_name?: string;
   item_code?: string;
+  short_code?: string;
   unit_id: number;
   unit_short?: string;
   quantity: number;
@@ -38,7 +39,7 @@ interface POLineItem {
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold">Purchase Orders</h2>
-          <p class="text-xs text-gray-500">Select a vendor to load their items, adjust quantities and GST per line.</p>
+          <p class="text-xs text-gray-500">Select a vendor to load items from their price list, then adjust qty and price.</p>
         </div>
         <button *ngIf="canCreate()" (click)="openCreateModal()"
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center gap-2 self-start sm:self-auto transition-all">
@@ -114,7 +115,7 @@ interface POLineItem {
 
       <!-- Detail Modal -->
       <div *ngIf="selectedPODetails()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-4xl p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 bg-slate-950/95 space-y-6 max-h-[90vh] overflow-y-auto">
+        <div class="w-full max-w-4xl p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-6 max-h-[90vh] overflow-y-auto">
           <div class="flex items-center justify-between border-b border-gray-200 pb-3">
             <h3 class="font-bold text-lg text-gray-900 font-mono">{{ selectedPODetails().po_number }}</h3>
             <button (click)="selectedPODetails.set(null)" class="text-gray-500 hover:text-white text-lg">✕</button>
@@ -168,7 +169,9 @@ interface POLineItem {
 
       <!-- Create / Edit Modal -->
       <div *ngIf="showModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-5xl p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 bg-slate-950/95 space-y-6 max-h-[90vh] overflow-y-auto">
+        <div class="w-full max-w-5xl p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-6 max-h-[90vh]"
+             [class.overflow-y-auto]="openLineDropdownIndex() === null && !isDropdownOpen()"
+             [class.overflow-visible]="openLineDropdownIndex() !== null || isDropdownOpen()">
           <div class="flex items-center justify-between border-b border-gray-200 pb-3">
             <h3 class="font-bold text-lg text-gray-900">
               {{ isEditMode() ? 'Modify PO: ' + poNumber : 'Create Purchase Order' }}
@@ -202,7 +205,7 @@ interface POLineItem {
               <div class="border-b border-slate-900 pb-2 flex items-center justify-between">
                 <div>
                   <h4 class="font-bold text-gray-900">Vendor Items</h4>
-                  <p class="text-[10px] text-gray-500 mt-1">Items linked to the selected vendor appear below. Remove lines you don't need for this PO only.</p>
+                  <p class="text-[10px] text-gray-500 mt-1">Items from this vendor's price list appear below with default rates. Remove lines you don't need for this PO.</p>
                 </div>
                 <button *ngIf="vendorId" type="button" (click)="showAddRow.set(true)"
                         class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/45 text-emerald-450 font-bold text-xs flex items-center gap-1.5 transition-all border border-emerald-500/20">
@@ -212,38 +215,40 @@ interface POLineItem {
 
               <!-- Temporary New Item Row (Placed above the scrollable list container to avoid clipping) -->
               <div *ngIf="showAddRow()"
-                   class="p-4 rounded-xl border border-dashed border-emerald-500/35 bg-emerald-950/20 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end relative">
+                   class="p-4 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/50 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end relative">
                 <button type="button" (click)="showAddRow.set(false); resetNewItem()"
-                        class="absolute top-2 right-2 text-gray-500 hover:text-gray-500 text-base font-bold" title="Cancel">✕</button>
+                        class="absolute top-2 right-2 text-gray-500 hover:text-gray-700 text-base font-bold" title="Cancel">✕</button>
 
                 <div class="sm:col-span-3 relative item-dropdown-container">
                   <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Select Item</label>
                   <div class="relative">
-                    <button type="button" (click)="isDropdownOpen.set(!isDropdownOpen())"
-                            class="w-full p-2 rounded-lg bg-zinc-950 border border-gray-200 text-left text-xs text-gray-900 flex justify-between items-center outline-none focus:border-emerald-500 min-h-[38px]">
+                    <button type="button" (click)="toggleAddDropdown(); $event.stopPropagation()"
+                            class="w-full p-2 rounded-lg bg-white border border-gray-200 text-left text-xs text-gray-900 flex justify-between items-center outline-none focus:border-emerald-500 min-h-[38px]">
                       <span *ngIf="newItem().item_id">
                         <div class="font-semibold text-gray-900">{{ newItem().item_name }}</div>
-                        <div class="text-[9px] font-mono text-gray-500">{{ newItem().item_code }}</div>
+                        <div class="text-[9px] font-mono text-gray-500">{{ newItem().short_code || newItem().item_code }}</div>
                       </span>
                       <span *ngIf="!newItem().item_id" class="text-gray-500">Search & Select Item...</span>
                       <span class="text-gray-500 text-[10px]">▼</span>
                     </button>
 
-                    <div *ngIf="isDropdownOpen()" class="absolute z-50 left-0 right-0 mt-1 p-2 rounded-xl bg-gray-50 border border-gray-200 shadow-2xl space-y-2 max-h-60 overflow-y-auto">
+                    <div *ngIf="isDropdownOpen()"
+                         class="absolute z-[60] left-0 right-0 top-full mt-1 p-2 rounded-xl bg-white border border-gray-200 shadow-xl space-y-2 max-h-56 overflow-y-auto"
+                         (click)="$event.stopPropagation()">
                       <input type="text" 
                              [ngModel]="dropdownSearchQuery()" 
                              (ngModelChange)="dropdownSearchQuery.set($event)"
                              name="dropdownSearch"
                              placeholder="🔍 Search item by name/code..."
-                             class="w-full px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-gray-200 text-[11px] outline-none text-gray-900 focus:border-emerald-500"
+                             class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-[11px] outline-none text-gray-900 focus:border-emerald-500"
                              (click)="$event.stopPropagation()">
                       
-                      <div class="space-y-0.5 max-h-40 overflow-y-auto">
+                      <div class="space-y-0.5">
                         <button type="button" *ngFor="let item of filteredCatalogItems()" 
-                                (click)="selectDropdownItem(item)"
-                                class="w-full p-2 text-left hover:bg-zinc-800 rounded-lg text-[11px] text-gray-900 hover:text-white transition-all flex flex-col">
+                                (click)="selectDropdownItem(item); $event.stopPropagation()"
+                                class="w-full p-2 text-left hover:bg-emerald-50 rounded-lg text-[11px] text-gray-900 transition-all flex flex-col border border-transparent hover:border-emerald-100">
                           <span class="font-semibold">{{ item.item_name }}</span>
-                          <span class="text-[9px] font-mono text-gray-500">{{ item.item_code }}</span>
+                          <span class="text-[9px] font-mono text-gray-500">{{ item.short_code || item.item_code }}</span>
                         </button>
                         <div *ngIf="!filteredCatalogItems().length" class="text-center py-2 text-gray-500 text-[10px]">
                           No items found
@@ -256,7 +261,7 @@ interface POLineItem {
                 <div class="sm:col-span-1">
                   <label class="block text-gray-500 text-[10px] mb-1">Unit</label>
                   <input type="text" [value]="newItem().unit_short || 'N/A'" readonly
-                         class="w-full p-2 rounded-lg bg-zinc-950 border border-gray-200 text-gray-500 text-center text-xs">
+                         class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-500 text-center text-xs">
                 </div>
 
                 <div class="sm:col-span-1">
@@ -274,7 +279,7 @@ interface POLineItem {
                 </div>
 
                 <div class="sm:col-span-1.5">
-                  <label class="block text-gray-500 text-[10px] mb-1">Default Price</label>
+                  <label class="block text-gray-500 text-[10px] mb-1">Last Bought</label>
                   <div class="p-2 text-right font-mono text-gray-500 text-xs">₹{{ newItem().last_purchase_price | number:'1.2-2' }}</div>
                 </div>
 
@@ -306,24 +311,55 @@ interface POLineItem {
                 </div>
               </div>
 
-              <div class="space-y-3 max-h-72 overflow-y-auto pr-1">
+              <div class="space-y-3 pr-1">
                 <div *ngFor="let item of lineItems(); let i = index"
-                     class="p-4 rounded-xl border border-gray-200 bg-white/30 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end relative">
-                  <button type="button" (click)="removeLineItem(i)"
-                          class="absolute top-2 right-2 text-rose-500 hover:text-rose-400 text-base font-bold" title="Remove from this PO">✕</button>
+                     class="p-4 rounded-xl border border-gray-200 bg-white grid grid-cols-1 sm:grid-cols-12 gap-3 items-end relative overflow-visible">
+                  <button type="button" (click)="removeLineItem(i); $event.stopPropagation()"
+                          class="absolute top-2 right-2 z-30 w-7 h-7 flex items-center justify-center rounded-md bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white text-sm font-bold shadow-sm border border-rose-200"
+                          title="Remove from this PO">✕</button>
 
-                  <div class="sm:col-span-3">
+                  <div class="sm:col-span-3 relative item-dropdown-container z-20">
                     <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Item</label>
-                    <div class="p-2 rounded-lg bg-zinc-950 border border-gray-200 text-gray-900 text-xs">
-                      <div class="font-semibold">{{ item.item_name }}</div>
-                      <div class="text-[9px] font-mono text-gray-500">{{ item.item_code }}</div>
+                    <div class="relative">
+                      <button type="button" (click)="toggleLineDropdown(i); $event.stopPropagation()"
+                              class="w-full p-2 rounded-lg bg-white border border-gray-200 text-left text-xs text-gray-900 flex justify-between items-center outline-none focus:border-emerald-500 min-h-[38px]">
+                        <span>
+                          <div class="font-semibold text-gray-900">{{ item.item_name }}</div>
+                          <div class="text-[9px] font-mono text-gray-500">{{ item.short_code || item.item_code }}</div>
+                        </span>
+                        <span class="text-gray-500 text-[10px]">▼</span>
+                      </button>
+
+                      <div *ngIf="openLineDropdownIndex() === i"
+                           class="absolute z-[60] left-0 right-0 top-full mt-1 p-2 rounded-xl bg-white border border-gray-200 shadow-xl space-y-2 max-h-56 overflow-y-auto"
+                           (click)="$event.stopPropagation()">
+                        <input type="text"
+                               [ngModel]="lineDropdownSearchQuery()"
+                               (ngModelChange)="lineDropdownSearchQuery.set($event)"
+                               [name]="'lineDropdownSearch_' + i"
+                               placeholder="🔍 Search item by name/code..."
+                               class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-[11px] outline-none text-gray-900 focus:border-emerald-500"
+                               (click)="$event.stopPropagation()">
+
+                        <div class="space-y-0.5">
+                          <button type="button" *ngFor="let option of filteredLineCatalogItems(i)"
+                                  (click)="selectLineItem(i, option); $event.stopPropagation()"
+                                  class="w-full p-2 text-left hover:bg-emerald-50 rounded-lg text-[11px] text-gray-900 transition-all flex flex-col border border-transparent hover:border-emerald-100">
+                            <span class="font-semibold">{{ option.item_name }}</span>
+                            <span class="text-[9px] font-mono text-gray-500">{{ option.short_code || option.item_code }}</span>
+                          </button>
+                          <div *ngIf="!filteredLineCatalogItems(i).length" class="text-center py-2 text-gray-500 text-[10px]">
+                            No items found
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
                   <div class="sm:col-span-1">
                     <label class="block text-gray-500 text-[10px] mb-1">Unit</label>
                     <input type="text" [value]="item.unit_short || 'N/A'" readonly
-                           class="w-full p-2 rounded-lg bg-zinc-950 border border-gray-200 text-gray-500 text-center text-xs">
+                           class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-500 text-center text-xs">
                   </div>
 
                   <div class="sm:col-span-1.5">
@@ -341,7 +377,7 @@ interface POLineItem {
                   </div>
 
                   <div class="sm:col-span-1.5">
-                    <label class="block text-gray-500 text-[10px] mb-1">Last Price</label>
+                    <label class="block text-gray-500 text-[10px] mb-1">Last Bought</label>
                     <div class="p-2 text-right font-mono text-gray-500 text-xs">₹{{ item.last_purchase_price | number:'1.2-2' }}</div>
                   </div>
 
@@ -440,11 +476,14 @@ export class PurchaseOrdersComponent implements OnInit {
   showAddRow = signal<boolean>(false);
   dropdownSearchQuery = signal<string>('');
   isDropdownOpen = signal<boolean>(false);
+  openLineDropdownIndex = signal<number | null>(null);
+  lineDropdownSearchQuery = signal<string>('');
 
   newItem = signal<POLineItem>({
     item_id: 0,
     item_name: '',
     item_code: '',
+    short_code: '',
     unit_id: 0,
     unit_short: '',
     quantity: 1,
@@ -503,9 +542,21 @@ export class PurchaseOrdersComponent implements OnInit {
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent) {
     const target = event.target as HTMLElement;
-    if (this.isDropdownOpen() && !target.closest('.item-dropdown-container')) {
+    if (!target.closest('.item-dropdown-container')) {
       this.isDropdownOpen.set(false);
+      this.openLineDropdownIndex.set(null);
     }
+  }
+
+  toggleAddDropdown() {
+    this.openLineDropdownIndex.set(null);
+    this.isDropdownOpen.update((open) => !open);
+  }
+
+  toggleLineDropdown(index: number) {
+    this.isDropdownOpen.set(false);
+    this.lineDropdownSearchQuery.set('');
+    this.openLineDropdownIndex.update((current) => (current === index ? null : index));
   }
 
   filteredCatalogItems() {
@@ -519,11 +570,55 @@ export class PurchaseOrdersComponent implements OnInit {
         return true;
       }
       return (item.item_name || '').toLowerCase().includes(search) || 
-             (item.item_code || '').toLowerCase().includes(search);
+             (item.item_code || '').toLowerCase().includes(search) ||
+             (item.short_code || '').toLowerCase().includes(search);
     });
   }
 
+  filteredLineCatalogItems(lineIndex: number) {
+    const search = this.lineDropdownSearchQuery().toLowerCase().trim();
+    const currentLine = this.lineItems()[lineIndex];
+    const usedIds = this.lineItems()
+      .filter((_, i) => i !== lineIndex)
+      .map((item) => item.item_id);
+
+    return this.vendorCatalogItems().filter((item) => {
+      if (usedIds.includes(item.item_id)) {
+        return false;
+      }
+      // Always include the currently selected item in this line
+      if (currentLine && item.item_id === currentLine.item_id) {
+        return !search
+          || (item.item_name || '').toLowerCase().includes(search)
+          || (item.item_code || '').toLowerCase().includes(search)
+          || (item.short_code || '').toLowerCase().includes(search);
+      }
+      if (!search) {
+        return true;
+      }
+      return (item.item_name || '').toLowerCase().includes(search)
+        || (item.item_code || '').toLowerCase().includes(search)
+        || (item.short_code || '').toLowerCase().includes(search);
+    });
+  }
+
+  selectLineItem(lineIndex: number, catalogItem: any) {
+    const existing = this.lineItems()[lineIndex];
+    const qty = existing?.quantity > 0 ? existing.quantity : 1;
+    const updated = this.buildLineFromCatalog(catalogItem);
+    updated.quantity = qty;
+    this.calculateLineTotalsForLine(updated);
+
+    this.lineItems.update((items) =>
+      items.map((item, i) => (i === lineIndex ? updated : item))
+    );
+    this.recomputeHeaderTotals();
+    this.openLineDropdownIndex.set(null);
+    this.lineDropdownSearchQuery.set('');
+  }
+
   selectDropdownItem(item: any) {
+    const defaultPrice = this.resolveDefaultPrice(item);
     const last = parseFloat(item.last_purchase_price) || 0;
     this.newItem.update(current => {
       const updated = {
@@ -531,10 +626,11 @@ export class PurchaseOrdersComponent implements OnInit {
         item_id: item.item_id,
         item_name: item.item_name,
         item_code: item.item_code,
+        short_code: item.short_code,
         unit_id: item.unit_id,
         unit_short: item.unit?.short_name || '',
         last_purchase_price: last,
-        current_purchase_price: last > 0 ? last : 0,
+        current_purchase_price: defaultPrice,
         item_has_gst: item.gst_applicable,
         gst_applicable: item.gst_applicable,
         gst_type: item.gst_type,
@@ -547,6 +643,15 @@ export class PurchaseOrdersComponent implements OnInit {
       return updated;
     });
     this.isDropdownOpen.set(false);
+  }
+
+  resolveDefaultPrice(item: any): number {
+    const defaultPrice = parseFloat(item.default_purchase_price);
+    if (!Number.isNaN(defaultPrice) && defaultPrice > 0) return defaultPrice;
+    const listPrice = parseFloat(item.list_price);
+    if (!Number.isNaN(listPrice) && listPrice > 0) return listPrice;
+    const last = parseFloat(item.last_purchase_price);
+    return !Number.isNaN(last) && last > 0 ? last : 0;
   }
 
   calculateNewItemTotals() {
@@ -581,6 +686,7 @@ export class PurchaseOrdersComponent implements OnInit {
       item_id: 0,
       item_name: '',
       item_code: '',
+      short_code: '',
       unit_id: 0,
       unit_short: '',
       quantity: 1,
@@ -614,6 +720,8 @@ export class PurchaseOrdersComponent implements OnInit {
     this.vendorCatalogItems.set([]);
     this.resetNewItem();
     this.showAddRow.set(false);
+    this.openLineDropdownIndex.set(null);
+    this.lineDropdownSearchQuery.set('');
     this.recomputeHeaderTotals();
     this.showModal.set(true);
   }
@@ -641,6 +749,7 @@ export class PurchaseOrdersComponent implements OnInit {
                 item_id: itm.item_id,
                 item_name: itm.item_name,
                 item_code: cat?.item_code || itm.item?.item_code,
+                short_code: cat?.short_code || itm.item?.short_code,
                 unit_id: itm.unit_id,
                 unit_short: itm.unit?.short_name,
                 quantity: parseFloat(itm.quantity),
@@ -681,6 +790,7 @@ export class PurchaseOrdersComponent implements OnInit {
       this.vendorCatalogItems.set([]);
       this.resetNewItem();
       this.showAddRow.set(false);
+      this.openLineDropdownIndex.set(null);
       this.recomputeHeaderTotals();
       return;
     }
@@ -710,15 +820,17 @@ export class PurchaseOrdersComponent implements OnInit {
 
   buildLineFromCatalog(data: any): POLineItem {
     const last = parseFloat(data.last_purchase_price) || 0;
+    const defaultPrice = this.resolveDefaultPrice(data);
     const line: POLineItem = {
       item_id: data.item_id,
       item_name: data.item_name,
       item_code: data.item_code,
+      short_code: data.short_code,
       unit_id: data.unit_id,
       unit_short: data.unit?.short_name,
       quantity: 1,
       last_purchase_price: last,
-      current_purchase_price: last > 0 ? last : 0,
+      current_purchase_price: defaultPrice,
       item_has_gst: data.gst_applicable,
       gst_applicable: data.gst_applicable,
       gst_type: data.gst_type,
