@@ -33,11 +33,14 @@ export interface LedgerInvoice {
 export interface LedgerPayment {
   id: number;
   payment_code?: string;
+  invoice_id?: number | null;
   amount: number;
   payment_mode: string;
   reference_no?: string;
   payment_date?: string;
   created_at?: string;
+  is_advance?: boolean;
+  allocation?: string;
 }
 
 export interface CustomerLedgerData {
@@ -51,6 +54,7 @@ export interface CustomerLedgerData {
   gst_number?: string;
   address?: string;
   outstanding_amount: number;
+  credit_balance?: number;
 }
 
 export interface CustomerLedgerResponse {
@@ -58,6 +62,7 @@ export interface CustomerLedgerResponse {
   invoices: LedgerInvoice[];
   payments: LedgerPayment[];
   outstanding_amount?: number;
+  credit_balance?: number;
   pagination?: {
     invoices: { total: number; page: number; limit: number; totalPages: number };
     payments: { total: number; page: number; limit: number; totalPages: number };
@@ -170,9 +175,14 @@ type InvoiceFilterStatus = 'all' | 'unpaid' | 'paid';
                 <div class="flex items-center gap-1.5 mt-1">
                   <span class="w-2 h-2 rounded-full" [ngClass]="outstandingAmount() > 0 ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500'"></span>
                   <span class="text-[10px] font-medium" [ngClass]="outstandingAmount() > 0 ? 'text-rose-600' : 'text-emerald-600'">
-                    {{ outstandingAmount() > 0 ? 'Pending Debit Due' : 'All Dues Cleared' }}
+                    {{ outstandingAmount() > 0 ? 'Pending Debit Due' : (creditBalance() > 0 ? 'Advance credit available' : 'All Dues Cleared') }}
                   </span>
                 </div>
+                @if (creditBalance() > 0) {
+                  <p class="text-[10px] text-emerald-700 font-semibold mt-1.5">
+                    Advance Credit: ₹{{ creditBalance() | number:'1.2-2' }}
+                  </p>
+                }
               </div>
             </div>
 
@@ -431,6 +441,11 @@ type InvoiceFilterStatus = 'all' | 'unpaid' | 'paid';
                             <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                               {{ pay.payment_mode }}
                             </span>
+                            @if (pay.is_advance || pay.invoice_id == null) {
+                              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200">
+                                Advance
+                              </span>
+                            }
                             @if (pay.reference_no) {
                               <span class="text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
                                 Ref: {{ pay.reference_no }}
@@ -565,7 +580,7 @@ type InvoiceFilterStatus = 'all' | 'unpaid' | 'paid';
               <label class="font-semibold text-slate-700 block mb-1">Apply to Invoice</label>
               <select [(ngModel)]="selectedInvoiceId" (ngModelChange)="onPaymentInvoiceSelected($event)"
                       class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs outline-none focus:border-emerald-500">
-                <option [ngValue]="null">On Account / General Payment</option>
+                <option [ngValue]="null">Advance / Prepaid (no invoice yet)</option>
                 @for (inv of unpaidInvoicesList(); track inv.id) {
                   <option [ngValue]="inv.id">
                     {{ inv.invoice_number }} (Due: ₹{{ invoiceBalanceDue(inv) | number:'1.2-2' }})
@@ -656,6 +671,7 @@ export class CustomerLedgerModalComponent implements OnInit, OnChanges {
   invoices = signal<LedgerInvoice[]>([]);
   payments = signal<LedgerPayment[]>([]);
   outstandingAmount = signal(0);
+  creditBalance = signal(0);
 
   activeTab = signal<LedgerTab>('invoices');
   invoiceFilter = signal<InvoiceFilterStatus>('all');
@@ -736,11 +752,14 @@ export class CustomerLedgerModalComponent implements OnInit, OnChanges {
 
     // Add all payments
     for (const pay of this.payments()) {
+      const isAdvance = pay.is_advance || pay.invoice_id == null;
       rows.push({
         date: pay.payment_date || pay.created_at || new Date().toISOString(),
         refNo: pay.payment_code || (`RCP-${pay.id}`),
         type: 'Payment',
-        description: `Payment Received via ${pay.payment_mode}${pay.reference_no ? ' (Ref: ' + pay.reference_no + ')' : ''}`,
+        description: isAdvance
+          ? `Advance / Prepaid via ${pay.payment_mode}${pay.reference_no ? ' (Ref: ' + pay.reference_no + ')' : ''}`
+          : `Payment Received via ${pay.payment_mode}${pay.reference_no ? ' (Ref: ' + pay.reference_no + ')' : ''}`,
         debit: 0,
         credit: Number(pay.amount || 0),
         balance: 0,
@@ -765,6 +784,7 @@ export class CustomerLedgerModalComponent implements OnInit, OnChanges {
     if (this.customer) {
       this.customerData.set(this.customer);
       this.outstandingAmount.set(this.customer.outstanding_amount || 0);
+      this.creditBalance.set(this.customer.credit_balance || 0);
     }
     this.loadLedger();
   }
@@ -776,6 +796,7 @@ export class CustomerLedgerModalComponent implements OnInit, OnChanges {
     if (changes['customer'] && this.customer) {
       this.customerData.set(this.customer);
       this.outstandingAmount.set(this.customer.outstanding_amount || 0);
+      this.creditBalance.set(this.customer.credit_balance || 0);
     }
   }
 
@@ -797,6 +818,7 @@ export class CustomerLedgerModalComponent implements OnInit, OnChanges {
         this.invoices.set(res.invoices ?? []);
         this.payments.set(res.payments ?? []);
         this.outstandingAmount.set(res.outstanding_amount ?? res.customer?.outstanding_amount ?? 0);
+        this.creditBalance.set(res.credit_balance ?? res.customer?.credit_balance ?? 0);
         this.loading.set(false);
       },
       error: () => {
