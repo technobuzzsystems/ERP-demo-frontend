@@ -351,8 +351,15 @@ interface InquiryListResponse {
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-gray-500 mb-1">Mobile</label>
-                <input type="text" [(ngModel)]="newInquiryMobile" name="newInquiryMobile" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
+                <label class="block text-gray-500 mb-1">Mobile <span class="text-rose-500">*</span></label>
+                <input type="text" [(ngModel)]="newInquiryMobile" name="newInquiryMobile" required pattern="^[6-9][0-9]{9}$" maxlength="10" #inqMobileCtrl="ngModel"
+                       (input)="newInquiryMobile = newInquiryMobile.replace(/[^0-9]/g, '').slice(0, 10)"
+                       placeholder="10-digit mobile (e.g. 9876543210)"
+                       class="w-full p-2.5 rounded-lg bg-white border outline-none text-gray-900 transition-colors"
+                       [ngClass]="inqMobileCtrl.invalid && inqMobileCtrl.touched ? 'border-rose-500 focus:border-rose-500 ring-1 ring-rose-500/20' : 'border-gray-200 focus:border-emerald-500'">
+                <div *ngIf="inqMobileCtrl.invalid && inqMobileCtrl.touched" class="text-rose-500 mt-1 text-[10px] font-medium">
+                  Please enter a valid 10-digit mobile number starting with 6-9
+                </div>
               </div>
               <div>
                 <label class="block text-gray-500 mb-1">Email</label>
@@ -552,6 +559,11 @@ export class InquiriesComponent implements OnInit, OnDestroy {
     const mobile = this.newInquiryMobile.trim();
     if (!companyName || !customerName || !mobile) {
       this.notification.error('Please fill in customer company, name, and mobile.');
+      return;
+    }
+
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+      this.notification.error('Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.');
       return;
     }
 

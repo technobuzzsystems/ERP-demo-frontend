@@ -508,8 +508,15 @@ interface JobCardListResponse {
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
-                <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Mobile Number</label>
-                <input type="text" [(ngModel)]="newMobile" name="newMobile" required class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
+                <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Mobile Number <span class="text-rose-500">*</span></label>
+                <input type="text" [(ngModel)]="newMobile" name="newMobile" required pattern="^[6-9][0-9]{9}$" maxlength="10" #jobCustMobileCtrl="ngModel"
+                       (input)="newMobile = newMobile.replace(/[^0-9]/g, '').slice(0, 10)"
+                       placeholder="10-digit mobile (e.g. 9876543210)"
+                       class="w-full p-3 rounded-xl bg-gray-50 border outline-none font-semibold transition-all"
+                       [ngClass]="jobCustMobileCtrl.invalid && jobCustMobileCtrl.touched ? 'border-rose-500 focus:border-rose-500 ring-2 ring-rose-500/20' : 'border-gray-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'">
+                <div *ngIf="jobCustMobileCtrl.invalid && jobCustMobileCtrl.touched" class="text-rose-500 mt-1 text-[10px] font-medium">
+                  Please enter a valid 10-digit mobile number starting with 6-9
+                </div>
               </div>
               <div>
                 <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Email Address</label>
@@ -768,6 +775,11 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   onCreateCustomer() {
     if (!this.newCompany || !this.newName || !this.newMobile) {
       this.notification.error('Please fill in all required customer fields.');
+      return;
+    }
+
+    if (!/^[6-9]\d{9}$/.test(this.newMobile.trim())) {
+      this.notification.error('Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.');
       return;
     }
 
