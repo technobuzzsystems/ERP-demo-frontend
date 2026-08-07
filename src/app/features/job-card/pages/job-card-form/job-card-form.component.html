@@ -269,9 +269,13 @@
                 <label class="field-label">Machine</label>
                 <select formControlName="machine_no" class="erp-input">
                   <option [ngValue]="null">Unassigned</option>
-                  <option [ngValue]="1">Machine No. 1 (3kW)</option>
-                  <option [ngValue]="2">Machine No. 2 (6kW)</option>
+                  <option *ngFor="let m of laserMachines()" [ngValue]="m.id">
+                    {{ m.name }} {{ m.capacity ? '(' + m.capacity + ')' : '' }}
+                  </option>
                 </select>
+                <p *ngIf="!machines().length" class="text-[11px] text-amber-600 mt-1">
+                  No machines in master. Register machines under Production > Machines.
+                </p>
               </div>
               <div>
                 <label class="field-label">Cutting Operator</label>

@@ -6,6 +6,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { extractListItems } from '../../core/utils/api-response.helper';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 
 interface JobCardListResponse {
@@ -135,8 +136,7 @@ interface JobCardListResponse {
               <select [(ngModel)]="filterMachine" (ngModelChange)="onFilterChange()"
                       class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
                 <option value="">All Machines</option>
-                <option value="1">M/C No. 1</option>
-                <option value="2">M/C No. 2</option>
+                <option *ngFor="let m of machines()" [value]="m.id">{{ m.name }} {{ m.capacity ? '(' + m.capacity + ')' : '' }}</option>
               </select>
             </div>
             <div class="relative">
@@ -217,7 +217,7 @@ interface JobCardListResponse {
                   </td>
                   <td class="py-2 px-3 align-middle">
                     <div class="flex flex-col">
-                      <span class="font-medium text-gray-900">M/C No. {{ card.machine_no || 'N/A' }}</span>
+                      <span class="font-medium text-gray-900">{{ getMachineName(card.machine_no) }}</span>
                       <span class="text-[11px] text-gray-500 truncate max-w-[150px]">{{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }}</span>
                     </div>
                   </td>
@@ -360,9 +360,12 @@ interface JobCardListResponse {
               <div>
                 <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Machine Assign</label>
                 <select [(ngModel)]="formMachineNo" name="formMachineNo" class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 outline-none text-gray-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
-                  <option [value]="1">Machine No. 1 (3kW)</option>
-                  <option [value]="2">Machine No. 2 (6kW)</option>
+                  <option [ngValue]="null">Unassigned</option>
+                  <option *ngFor="let m of machines()" [ngValue]="m.id">{{ m.name }} {{ m.capacity ? '(' + m.capacity + ')' : '' }}</option>
                 </select>
+                <p *ngIf="!machines().length" class="text-[11px] text-amber-600 mt-1">
+                  No machines registered. Register machines under Production > Machines.
+                </p>
               </div>
               <div>
                 <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Cutting Operator</label>
@@ -549,6 +552,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   customers = signal<any[]>([]);
   materials = signal<{ id: number; material_name: string }[]>([]);
   drawings = signal<any[]>([]);
+  machines = signal<any[]>([]);
   machineOperators = signal<any[]>([]);
   bendingOperators = signal<any[]>([]);
 
@@ -568,7 +572,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   formMaterial = '';
   formThickness = 1.5;
   formGas = 'Nitrogen';
-  formMachineNo = 2;
+  formMachineNo: number | null = null;
   formMachineOperatorId: number | '' = '';
   formBendingRequired = false;
   formBendingDrawingAttached = false;
@@ -642,6 +646,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     this.loadCustomers();
     this.loadMaterials();
     this.loadOperators();
+    this.loadMachines();
   }
 
   canCreateJobCard(): boolean {
@@ -745,6 +750,19 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       },
       error: () => this.notification.error('Failed to load materials.'),
     });
+  }
+
+  loadMachines() {
+    this.api.get<any>('machines', { limit: 100 }).subscribe({
+      next: (res) => this.machines.set(extractListItems(res)),
+      error: (err) => console.error(err),
+    });
+  }
+
+  getMachineName(id: any): string {
+    if (!id) return 'N/A';
+    const m = this.machines().find(x => String(x.id) === String(id) || x.name === String(id));
+    return m ? m.name : `M/C No. ${id}`;
   }
 
   onCreateCustomer() {

@@ -4,6 +4,7 @@ import {
   ViewChild,
   inject,
   signal,
+  computed,
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -20,6 +21,7 @@ import { takeUntil, Subject, forkJoin, Observable } from 'rxjs';
 import { ApiService } from '../../../../core/services/api.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { extractListItems } from '../../../../core/utils/api-response.helper';
 import { JobCardService } from '../../services/job-card.service';
 import {
   ATTACHMENT_TYPE_OPTIONS,
@@ -175,6 +177,12 @@ export class JobCardFormComponent implements OnInit {
   readonly machineOperators = signal<any[]>([]);
   readonly bendingOperators = signal<any[]>([]);
   readonly designers = signal<any[]>([]);
+  readonly machines = signal<any[]>([]);
+  readonly laserMachines = computed(() => {
+    const list = this.machines();
+    const lasers = list.filter((m: any) => !m.type || m.type === 'Laser');
+    return lasers.length ? lasers : list;
+  });
   readonly materials = signal<{ id: number; material_name: string; material_rate?: number; density?: number }[]>([]);
   readonly attachments = signal<JobCardAttachment[]>([]);
   readonly pendingUploadType = signal<JobCardAttachmentType>('DXF');
@@ -234,6 +242,7 @@ export class JobCardFormComponent implements OnInit {
     this.loadCustomers();
     this.loadMaterials();
     this.loadOperators();
+    this.loadMachines();
 
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam && idParam !== 'new') {
@@ -415,6 +424,13 @@ export class JobCardFormComponent implements OnInit {
         );
         this.designers.set(designers);
       },
+    });
+  }
+
+  loadMachines(): void {
+    this.api.get<any>('machines', { limit: 100 }).subscribe({
+      next: (res) => this.machines.set(extractListItems(res)),
+      error: () => this.notification.error('Failed to load registered machines.'),
     });
   }
 
