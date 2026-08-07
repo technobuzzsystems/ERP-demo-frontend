@@ -144,8 +144,24 @@ import {
               Job Cost Breakdown
             </h3>
 
-            <div *ngIf="parsingProductionReport()" class="rounded-lg bg-blue-50 border border-blue-200 p-2 text-blue-700 text-[10px]">
-              Reading production report from uploaded file...
+            <div *ngIf="parsingProductionReport()"
+                 class="rounded-xl bg-gradient-to-b from-emerald-50 to-white border border-emerald-200 px-3 py-5 flex flex-col items-center justify-center gap-3">
+              <div class="relative h-11 w-11" role="status" aria-label="Loading">
+                <div class="absolute inset-0 rounded-full border-[3px] border-emerald-100"></div>
+                <div class="absolute inset-0 rounded-full border-[3px] border-transparent border-t-emerald-500 border-r-emerald-400 animate-spin"></div>
+                <div class="absolute inset-[7px] rounded-full bg-emerald-500/10 flex items-center justify-center">
+                  <span class="material-symbols-outlined text-emerald-600 text-[16px] animate-pulse">description</span>
+                </div>
+              </div>
+              <div class="text-center space-y-1">
+                <span class="block text-[11px] font-bold text-emerald-800">Loading production report</span>
+                <span class="block text-[10px] text-emerald-600/80">Extracting cost details from file…</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-bounce [animation-delay:-0.3s]"></span>
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-bounce [animation-delay:-0.15s]"></span>
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-bounce"></span>
+              </div>
             </div>
 
             <div *ngIf="customerRateErrors().length" class="rounded-lg bg-rose-50 border border-rose-200 p-2 text-rose-700 text-[10px] space-y-1">
