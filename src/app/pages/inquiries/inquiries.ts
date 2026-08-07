@@ -18,11 +18,28 @@ interface InquiryDrawing {
 interface InquiryItem {
   id: number;
   inquiry_code: string;
+  customer_id?: number | null;
+  company_name?: string | null;
+  customer_name?: string | null;
+  mobile?: string | null;
+  email?: string | null;
+  gst_number?: string | null;
+  address?: string | null;
   source: string;
   status: string;
   notes?: string;
   created_at: string;
-  customer?: { company_name?: string; name?: string };
+  customer?: {
+    id?: number | null;
+    customer_code?: string | null;
+    company_name?: string;
+    name?: string;
+    contact_person?: string;
+    mobile?: string;
+    email?: string;
+    gst_number?: string;
+    address?: string;
+  };
   drawings?: InquiryDrawing[];
 }
 
@@ -127,8 +144,19 @@ interface InquiryListResponse {
                   </div>
                 </div>
                 
-                <div class="font-semibold text-gray-800 text-[13px]">{{ inq.customer?.company_name || inq.customer?.name || 'Walk-In Customer' }}</div>
-                <div class="text-gray-500 text-[10px] mt-1">{{ inq.source }} • {{ inq.created_at | date:'dd MMM yyyy, h:mm a' }}</div>
+                <div class="flex items-center gap-2">
+                  <div class="font-semibold text-gray-800 text-[13px]">{{ inq.customer?.company_name || inq.company_name || inq.customer?.name || inq.customer_name || 'Walk-In Customer' }}</div>
+                  <span *ngIf="inq.customer?.customer_code" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {{ inq.customer?.customer_code }}
+                  </span>
+                  <span *ngIf="!inq.customer?.customer_code && !inq.customer_id" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                    Prospect Lead
+                  </span>
+                </div>
+                <div class="text-gray-500 text-[10px] mt-1 flex items-center gap-2">
+                  <span>{{ inq.source }} • {{ inq.created_at | date:'dd MMM yyyy, h:mm a' }}</span>
+                  <span *ngIf="inq.customer?.mobile || inq.mobile">• 📞 {{ inq.customer?.mobile || inq.mobile }}</span>
+                </div>
               </div>
               
               <!-- Needs Action / Primary Contextual Action -->
@@ -143,8 +171,14 @@ interface InquiryListResponse {
                 </div>
                 <div *ngIf="inq.status === 'Approved'" class="flex items-center gap-1.5 text-emerald-500 font-bold text-[9px] uppercase tracking-wider">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                  Ready For Estimation
+                  Approved & Customer Registered
                 </div>
+
+                <button *ngIf="inq.status !== 'Approved'"
+                        (click)="approveInquiry(inq.id)"
+                        class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] shadow-sm transition-all flex items-center gap-1">
+                  <span>✓ Approve Inquiry</span>
+                </button>
               </div>
             </div>
 
@@ -567,50 +601,35 @@ export class InquiriesComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const customerPayload = {
-      name: customerName,
+    const inquiryPayload = {
       company_name: companyName,
+      customer_name: customerName,
       mobile,
-      email: this.newInquiryEmail,
-      gst_number: this.newInquiryGST,
-      address: this.newInquiryAddress,
-      outstanding_amount: 0.00
+      email: this.newInquiryEmail?.trim() || null,
+      gst_number: this.newInquiryGST?.trim() || null,
+      address: this.newInquiryAddress?.trim() || null,
+      source: this.newInquirySource,
+      notes: this.newInquiryNotes?.trim() || null,
     };
 
-    this.api.post<any>('customers', customerPayload).pipe(
-      switchMap(customerResponse => {
-        const customerId = customerResponse?.id ?? customerResponse?.customer?.id;
-        if (customerId) {
-          return this.api.post<any>('inquiries', {
-            customer_id: customerId,
-            source: this.newInquirySource,
-            notes: this.newInquiryNotes
-          });
-        }
-
-        return this.api.get<any>('customers', { search: mobile }).pipe(
-          switchMap(customersResponse => {
-            const createdCustomer = customersResponse?.customers?.find((c: any) => c.mobile === mobile || c.name === customerName || c.company_name === companyName);
-            if (!createdCustomer?.id) {
-              throw new Error('Customer created without an id.');
-            }
-
-            return this.api.post<any>('inquiries', {
-              customer_id: createdCustomer.id,
-              source: this.newInquirySource,
-              notes: this.newInquiryNotes
-            });
-          })
-        );
-      })
-    ).subscribe({
+    this.api.post<any>('inquiries', inquiryPayload).subscribe({
       next: () => {
-        this.notification.success('Customer created and inquiry registered successfully!');
+        this.notification.success('Inquiry registered successfully!');
         this.showCreateInquiryModal.set(false);
         this.loadInquiries();
         this.resetInquiryForm();
       },
-      error: err => this.notification.error(err?.error?.message || 'Failed to create customer or register inquiry.')
+      error: err => this.notification.error(err?.error?.error || err?.error?.message || 'Failed to register inquiry.')
+    });
+  }
+
+  approveInquiry(inquiryId: number) {
+    this.api.post<any>(`inquiries/${inquiryId}/approve`, {}).subscribe({
+      next: () => {
+        this.notification.success('Inquiry approved & customer added to customers directory!');
+        this.loadInquiries();
+      },
+      error: err => this.notification.error(err?.error?.error || err?.error?.message || 'Failed to approve inquiry.')
     });
   }
 
