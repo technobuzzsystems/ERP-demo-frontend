@@ -96,6 +96,7 @@ interface InquiryListResponse {
             <option value="Quoted">Quoted</option>
             <option value="Approved">Approved</option>
             <option value="Rejected">Rejected</option>
+            <option value="Closed">🔒 Closed</option>
           </select>
         </div>
 
@@ -151,7 +152,8 @@ interface InquiryListResponse {
                           'bg-emerald-50 text-emerald-600 border-emerald-100': inq.status === 'Approved',
                           'bg-amber-50 text-amber-600 border-amber-100': inq.status === 'Estimated' || inq.status === 'Quoted',
                           'bg-blue-50 text-blue-600 border-blue-100': inq.status === 'Received',
-                          'bg-rose-50 text-rose-600 border-rose-100': inq.status === 'Rejected'
+                          'bg-rose-50 text-rose-600 border-rose-100': inq.status === 'Rejected',
+                          'bg-slate-100 text-slate-500 border-slate-200': inq.status === 'Closed'
                         }">
                     {{ inq.status }}
                   </span>
@@ -183,24 +185,48 @@ interface InquiryListResponse {
               
               <!-- Needs Action / Primary Contextual Action -->
               <div class="flex flex-col items-end gap-2">
-                <div *ngIf="!inq.drawings?.length" class="flex items-center gap-1.5 text-rose-500 font-bold text-[9px] uppercase tracking-wider">
+                <!-- Closed badge -->
+                <div *ngIf="inq.status === 'Closed'" class="flex items-center gap-1.5 text-slate-500 font-bold text-[9px] uppercase tracking-wider">
+                  <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                  Closed — No Auto Emails
+                </div>
+
+                <div *ngIf="inq.status !== 'Closed' && !inq.drawings?.length" class="flex items-center gap-1.5 text-rose-500 font-bold text-[9px] uppercase tracking-wider">
                   <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
                   Drawing Required
                 </div>
-                <div *ngIf="inq.drawings?.length && inq.status !== 'Approved'" class="flex items-center gap-1.5 text-amber-500 font-bold text-[9px] uppercase tracking-wider">
+                <div *ngIf="inq.status !== 'Closed' && inq.drawings?.length && inq.status !== 'Approved'" class="flex items-center gap-1.5 text-amber-500 font-bold text-[9px] uppercase tracking-wider">
                   <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                   Approval Pending
                 </div>
                 <div *ngIf="inq.status === 'Approved'" class="flex items-center gap-1.5 text-emerald-500 font-bold text-[9px] uppercase tracking-wider">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                  Approved & Customer Registered
+                  Approved &amp; Customer Registered
                 </div>
 
-                <button *ngIf="inq.status !== 'Approved'"
-                        (click)="approveInquiry(inq.id)"
-                        class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] shadow-sm transition-all flex items-center gap-1">
-                  <span>✓ Approve Inquiry</span>
-                </button>
+                <div class="flex items-center gap-1.5">
+                  <!-- Approve button -->
+                  <button *ngIf="inq.status !== 'Approved' && inq.status !== 'Closed'"
+                          (click)="approveInquiry(inq.id)"
+                          class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] shadow-sm transition-all flex items-center gap-1">
+                    <span>✓ Approve</span>
+                  </button>
+
+                  <!-- Close button -->
+                  <button *ngIf="inq.status !== 'Approved' && inq.status !== 'Closed'"
+                          (click)="closeInquiry(inq.id)"
+                          class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 font-bold text-[10px] shadow-sm transition-all flex items-center gap-1"
+                          title="Close inquiry — stops auto reminder emails">
+                    <span>🔒 Close</span>
+                  </button>
+
+                  <!-- Re-open button if Closed -->
+                  <button *ngIf="inq.status === 'Closed'"
+                          (click)="reopenInquiry(inq.id)"
+                          class="px-2.5 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 font-bold text-[10px] shadow-sm transition-all flex items-center gap-1">
+                    <span>🔓 Re-Open</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -253,6 +279,14 @@ interface InquiryListResponse {
                               class="px-2.5 py-1.5 rounded-md bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px] transition-all shadow-sm flex items-center gap-1">
                         <span>📄 View Quote</span>
                       </button>
+                      <!-- Send Quotation Email button -->
+                      <button *ngIf="draw.latest_estimation && (inq.email || inq.customer?.email)"
+                              (click)="sendQuotationEmail(inq, draw)"
+                              [disabled]="sendingQuotationEmail()"
+                              class="px-2.5 py-1.5 rounded-md bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-700 font-bold text-[10px] transition-all shadow-sm flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <span *ngIf="!sendingQuotationEmail()"> 📧 Send Quote</span>
+                        <span *ngIf="sendingQuotationEmail()">Sending...</span>
+                      </button>
                       <button *ngIf="!draw.is_approved" 
                               (click)="approveDrawing(draw.id)" 
                               class="px-3 py-1.5 rounded-md bg-white border border-gray-200 hover:border-emerald-500 hover:text-emerald-600 font-semibold text-[10px] transition-all shadow-sm">
@@ -299,9 +333,9 @@ interface InquiryListResponse {
           </div>
         </div>
 
-        <!-- Right: Contextual Cost Estimator Panel (Sticky on large screens) -->
-        <div class="w-full xl:w-[28%] shrink-0 sticky top-24">
-          <div class="rounded-xl bg-white border border-gray-200 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] text-xs overflow-hidden flex flex-col">
+        <!-- Right: Contextual Cost Estimator Panel (Sticky on large screens, independently scrollable) -->
+        <div class="w-full xl:w-[28%] shrink-0 sticky top-24" style="max-height: calc(100vh - 7rem);">
+          <div class="rounded-xl bg-white border border-gray-200 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] text-xs flex flex-col overflow-hidden" style="max-height: calc(100vh - 7rem);">
             
             <div class="px-4 py-3 bg-gray-50/80 border-b border-gray-200 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2">
@@ -681,6 +715,7 @@ export class InquiriesComponent implements OnInit, OnDestroy {
   selectedQuotationInquiry = signal<InquiryItem | null>(null);
   selectedQuotationDrawing = signal<InquiryDrawing | null>(null);
   selectedQuotationData = signal<any | null>(null);
+  sendingQuotationEmail = signal<boolean>(false);
   today = new Date();
 
   // Inquiry form variables
@@ -859,6 +894,53 @@ export class InquiriesComponent implements OnInit, OnDestroy {
         this.loadInquiries();
       },
       error: err => this.notification.error(err?.error?.error || err?.error?.message || 'Failed to approve inquiry.')
+    });
+  }
+
+  closeInquiry(inquiryId: number) {
+    if (!confirm('Close this inquiry? Auto reminder emails will be stopped.')) return;
+    this.api.post<any>(`inquiries/${inquiryId}/close`, {}).subscribe({
+      next: () => {
+        this.notification.success('Inquiry closed. No further auto emails will be sent.');
+        this.loadInquiries();
+      },
+      error: err => this.notification.error(err?.error?.error || 'Failed to close inquiry.')
+    });
+  }
+
+  reopenInquiry(inquiryId: number) {
+    this.api.patch<any>(`inquiries/${inquiryId}/status`, { status: 'Received' }).subscribe({
+      next: () => {
+        this.notification.success('Inquiry re-opened.');
+        this.loadInquiries();
+      },
+      error: err => this.notification.error(err?.error?.error || 'Failed to re-open inquiry.')
+    });
+  }
+
+  sendQuotationEmail(inquiry: InquiryItem, drawing: InquiryDrawing) {
+    const recipientEmail = inquiry.customer?.email || inquiry.email;
+    if (!recipientEmail) {
+      this.notification.error('No email address found. Add an email to the customer record first.');
+      return;
+    }
+
+    if (!confirm(`Send quotation email to ${recipientEmail}?`)) return;
+
+    this.sendingQuotationEmail.set(true);
+    this.api.post<any>(`inquiries/${inquiry.id}/send-quotation`, {
+      drawing_id:    drawing.id,
+      estimation_id: drawing.latest_estimation?.id ?? null,
+    }).subscribe({
+      next: res => {
+        this.sendingQuotationEmail.set(false);
+        this.notification.success(`✅ Quotation email sent to ${res.recipientEmail}`);
+        this.loadInquiries();
+      },
+      error: err => {
+        this.sendingQuotationEmail.set(false);
+        this.notification.error(err?.error?.error || 'Failed to send quotation email.');
+      }
     });
   }
 
