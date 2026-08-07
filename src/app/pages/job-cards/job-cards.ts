@@ -6,6 +6,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { extractListItems } from '../../core/utils/api-response.helper';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 
 interface JobCardListResponse {
@@ -135,8 +136,7 @@ interface JobCardListResponse {
               <select [(ngModel)]="filterMachine" (ngModelChange)="onFilterChange()"
                       class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
                 <option value="">All Machines</option>
-                <option value="1">M/C No. 1</option>
-                <option value="2">M/C No. 2</option>
+                <option *ngFor="let m of machines()" [value]="m.id">{{ m.name }} {{ m.capacity ? '(' + m.capacity + ')' : '' }}</option>
               </select>
             </div>
             <div class="relative">
@@ -217,7 +217,7 @@ interface JobCardListResponse {
                   </td>
                   <td class="py-2 px-3 align-middle">
                     <div class="flex flex-col">
-                      <span class="font-medium text-gray-900">M/C No. {{ card.machine_no || 'N/A' }}</span>
+                      <span class="font-medium text-gray-900">{{ getMachineName(card.machine_no) }}</span>
                       <span class="text-[11px] text-gray-500 truncate max-w-[150px]">{{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }}</span>
                     </div>
                   </td>
@@ -360,9 +360,12 @@ interface JobCardListResponse {
               <div>
                 <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Machine Assign</label>
                 <select [(ngModel)]="formMachineNo" name="formMachineNo" class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 outline-none text-gray-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
-                  <option [value]="1">Machine No. 1 (3kW)</option>
-                  <option [value]="2">Machine No. 2 (6kW)</option>
+                  <option [ngValue]="null">Unassigned</option>
+                  <option *ngFor="let m of machines()" [ngValue]="m.id">{{ m.name }} {{ m.capacity ? '(' + m.capacity + ')' : '' }}</option>
                 </select>
+                <p *ngIf="!machines().length" class="text-[11px] text-amber-600 mt-1">
+                  No machines registered. Register machines under Production > Machines.
+                </p>
               </div>
               <div>
                 <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Cutting Operator</label>
@@ -505,8 +508,15 @@ interface JobCardListResponse {
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
-                <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Mobile Number</label>
-                <input type="text" [(ngModel)]="newMobile" name="newMobile" required class="w-full p-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all font-semibold">
+                <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Mobile Number <span class="text-rose-500">*</span></label>
+                <input type="text" [(ngModel)]="newMobile" name="newMobile" required pattern="^[6-9][0-9]{9}$" maxlength="10" #jobCustMobileCtrl="ngModel"
+                       (input)="newMobile = newMobile.replace(/[^0-9]/g, '').slice(0, 10)"
+                       placeholder="10-digit mobile (e.g. 9876543210)"
+                       class="w-full p-3 rounded-xl bg-gray-50 border outline-none font-semibold transition-all"
+                       [ngClass]="jobCustMobileCtrl.invalid && jobCustMobileCtrl.touched ? 'border-rose-500 focus:border-rose-500 ring-2 ring-rose-500/20' : 'border-gray-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'">
+                <div *ngIf="jobCustMobileCtrl.invalid && jobCustMobileCtrl.touched" class="text-rose-500 mt-1 text-[10px] font-medium">
+                  Please enter a valid 10-digit mobile number starting with 6-9
+                </div>
               </div>
               <div>
                 <label class="block text-gray-600 mb-1.5 text-xs font-bold uppercase tracking-wider">Email Address</label>
@@ -549,6 +559,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   customers = signal<any[]>([]);
   materials = signal<{ id: number; material_name: string }[]>([]);
   drawings = signal<any[]>([]);
+  machines = signal<any[]>([]);
   machineOperators = signal<any[]>([]);
   bendingOperators = signal<any[]>([]);
 
@@ -568,7 +579,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   formMaterial = '';
   formThickness = 1.5;
   formGas = 'Nitrogen';
-  formMachineNo = 2;
+  formMachineNo: number | null = null;
   formMachineOperatorId: number | '' = '';
   formBendingRequired = false;
   formBendingDrawingAttached = false;
@@ -642,6 +653,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     this.loadCustomers();
     this.loadMaterials();
     this.loadOperators();
+    this.loadMachines();
   }
 
   canCreateJobCard(): boolean {
@@ -747,9 +759,27 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     });
   }
 
+  loadMachines() {
+    this.api.get<any>('machines', { limit: 100 }).subscribe({
+      next: (res) => this.machines.set(extractListItems(res)),
+      error: (err) => console.error(err),
+    });
+  }
+
+  getMachineName(id: any): string {
+    if (!id) return 'N/A';
+    const m = this.machines().find(x => String(x.id) === String(id) || x.name === String(id));
+    return m ? m.name : `M/C No. ${id}`;
+  }
+
   onCreateCustomer() {
     if (!this.newCompany || !this.newName || !this.newMobile) {
       this.notification.error('Please fill in all required customer fields.');
+      return;
+    }
+
+    if (!/^[6-9]\d{9}$/.test(this.newMobile.trim())) {
+      this.notification.error('Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.');
       return;
     }
 

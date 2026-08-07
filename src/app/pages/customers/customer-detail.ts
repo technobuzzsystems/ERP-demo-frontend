@@ -22,6 +22,7 @@ interface CustomerDetail {
   gst_number?: string;
   address?: string;
   outstanding_amount: number;
+  credit_balance?: number;
   cutting_rate?: string | null;
   is_blocked?: boolean;
   blocked_at?: string | null;
@@ -71,6 +72,9 @@ interface LedgerPayment {
 interface CustomerLedgerResponse {
   invoices: LedgerInvoice[];
   payments: LedgerPayment[];
+  outstanding_amount?: number;
+  credit_balance?: number;
+  customer?: { credit_balance?: number; outstanding_amount?: number };
   pagination?: {
     invoices: { total: number; page: number; limit: number; totalPages: number };
     payments: { total: number; page: number; limit: number; totalPages: number };
@@ -407,6 +411,14 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
                         ₹{{ (customer()?.outstanding_amount || 0) | number:'1.2-2' }}
                       </span>
                     </div>
+                    @if ((customer()?.credit_balance || 0) > 0) {
+                      <div class="flex justify-between items-center text-xs">
+                        <span class="text-slate-500">Advance Credit:</span>
+                        <span class="font-bold text-emerald-700 text-sm">
+                          ₹{{ (customer()?.credit_balance || 0) | number:'1.2-2' }}
+                        </span>
+                      </div>
+                    }
                     <div class="flex justify-between items-center text-xs pt-2 border-t border-slate-200/60">
                       <span class="text-slate-500">Total Invoices:</span>
                       <span class="font-semibold text-slate-800">{{ invoiceTotal() }}</span>
@@ -687,7 +699,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
   }
 
   canUnblockCustomer(): boolean {
-    return isAdminRole(this.auth.currentUser());
+    return this.auth.hasPermission('customers.edit');
   }
 
   hasOutstanding(): boolean {
@@ -760,6 +772,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
     this.setupInvoicesLoader();
     this.loadRecentPayments();
     this.jobsReload$.next();
+    this.invoicesReload$.next();
   }
 
   ngOnDestroy(): void {
@@ -769,7 +782,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
 
   setActiveTab(tab: CustomerTab): void {
     this.activeTab.set(tab);
-    if (tab === 'invoices' && !this.invoices().length && !this.loadingInvoices()) {
+    if (tab === 'invoices' && !this.loadingInvoices() && !this.invoices().length && this.invoiceTotal() === 0) {
       this.invoicesReload$.next();
     }
   }
@@ -794,7 +807,17 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
       invoice_page: 1,
       limit: 5,
     }).subscribe({
-      next: (res) => this.payments.set(res.payments ?? []),
+      next: (res) => {
+        this.payments.set(res.payments ?? []);
+        // Keep tab/account summary badge accurate even before Invoices tab is opened
+        if (res.pagination?.invoices?.total != null) {
+          this.invoiceTotal.set(res.pagination.invoices.total);
+        }
+        const credit = res.credit_balance ?? res.customer?.credit_balance;
+        if (credit != null && this.customer()) {
+          this.customer.update((c) => c ? { ...c, credit_balance: credit } : c);
+        }
+      },
       error: () => {},
     });
   }

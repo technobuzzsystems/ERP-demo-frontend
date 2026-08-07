@@ -4,6 +4,7 @@ import {
   ViewChild,
   inject,
   signal,
+  computed,
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -20,6 +21,7 @@ import { takeUntil, Subject, forkJoin, Observable } from 'rxjs';
 import { ApiService } from '../../../../core/services/api.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { extractListItems } from '../../../../core/utils/api-response.helper';
 import { JobCardService } from '../../services/job-card.service';
 import {
   ATTACHMENT_TYPE_OPTIONS,
@@ -175,6 +177,12 @@ export class JobCardFormComponent implements OnInit {
   readonly machineOperators = signal<any[]>([]);
   readonly bendingOperators = signal<any[]>([]);
   readonly designers = signal<any[]>([]);
+  readonly machines = signal<any[]>([]);
+  readonly laserMachines = computed(() => {
+    const list = this.machines();
+    const lasers = list.filter((m: any) => !m.type || m.type === 'Laser');
+    return lasers.length ? lasers : list;
+  });
   readonly materials = signal<{ id: number; material_name: string; material_rate?: number; density?: number }[]>([]);
   readonly attachments = signal<JobCardAttachment[]>([]);
   readonly pendingUploadType = signal<JobCardAttachmentType>('DXF');
@@ -234,6 +242,7 @@ export class JobCardFormComponent implements OnInit {
     this.loadCustomers();
     this.loadMaterials();
     this.loadOperators();
+    this.loadMachines();
 
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam && idParam !== 'new') {
@@ -294,30 +303,60 @@ export class JobCardFormComponent implements OnInit {
           this.onCustomerSelected(Number(customerId));
           
           // Sync search control if not already matched
-          if (!this.customerSearchCtrl.value || this.customerSearchCtrl.value.id !== customerId) {
+          const currentSearchVal = this.customerSearchCtrl.value;
+          if (!currentSearchVal || (typeof currentSearchVal === 'object' && currentSearchVal.id !== Number(customerId))) {
             const c = this.customers().find(x => x.id === Number(customerId));
             if (c) {
                this.customerSearchCtrl.setValue(c, { emitEvent: false });
             }
           }
+        } else {
+          this.onCustomerCleared();
         }
       });
 
     this.customerSearchCtrl.valueChanges
       .pipe(takeUntil(this.destroy$))
       .subscribe((val) => {
-        const search = typeof val === 'string' ? val.toLowerCase() : val?.company_name?.toLowerCase() || '';
-        if (!search) {
+        if (!val) {
           this.filteredCustomers.set(this.customers());
-          this.form.controls.customer_id.setValue('');
+          if (this.form.controls.customer_id.value) {
+            this.form.controls.customer_id.setValue('');
+          } else {
+            this.onCustomerCleared();
+          }
+          return;
+        }
+
+        if (typeof val === 'string') {
+          const search = val.trim().toLowerCase();
+          if (!search) {
+            this.filteredCustomers.set(this.customers());
+            if (this.form.controls.customer_id.value) {
+              this.form.controls.customer_id.setValue('');
+            } else {
+              this.onCustomerCleared();
+            }
+          } else {
+            const currentCust = this.selectedCustomer();
+            if (currentCust) {
+              const displayName = this.displayCustomerFn(currentCust).toLowerCase();
+              const companyName = (currentCust.company_name || '').toLowerCase();
+              const custName = (currentCust.name || '').toLowerCase();
+              if (search !== displayName && search !== companyName && search !== custName) {
+                this.form.controls.customer_id.setValue('');
+              }
+            }
+            this.filteredCustomers.set(
+              this.customers().filter(c => 
+                c.company_name?.toLowerCase().includes(search) || 
+                c.name?.toLowerCase().includes(search) ||
+                c.mobile?.includes(search)
+              )
+            );
+          }
         } else {
-          this.filteredCustomers.set(
-            this.customers().filter(c => 
-              c.company_name?.toLowerCase().includes(search) || 
-              c.name?.toLowerCase().includes(search) ||
-              c.mobile?.includes(search)
-            )
-          );
+          this.filteredCustomers.set(this.customers());
         }
       });
   }
@@ -418,6 +457,13 @@ export class JobCardFormComponent implements OnInit {
     });
   }
 
+  loadMachines(): void {
+    this.api.get<any>('machines', { limit: 100 }).subscribe({
+      next: (res) => this.machines.set(extractListItems(res)),
+      error: () => this.notification.error('Failed to load registered machines.'),
+    });
+  }
+
   loadJobCard(id: number): void {
     this.jobCardService.getById(id).subscribe({
       next: (job) => {
@@ -453,14 +499,10 @@ export class JobCardFormComponent implements OnInit {
 
   onCustomerSelected(customerId: number): void {
     const customer = this.customers().find((c) => c.id === customerId);
-    if (customer?.email && !this.form.controls.customer_email.value) {
-      this.form.controls.customer_email.setValue(customer.email);
-    }
-    if (customer?.mobile && !this.form.controls.customer_mobile.value) {
-      this.form.controls.customer_mobile.setValue(customer.mobile);
-    }
-    if (customer?.address && !this.form.controls.customer_address.value) {
-      this.form.controls.customer_address.setValue(customer.address);
+    if (customer) {
+      this.form.controls.customer_email.setValue(customer.email || '');
+      this.form.controls.customer_mobile.setValue(customer.mobile || '');
+      this.form.controls.customer_address.setValue(customer.address || '');
     }
 
     this.api.get<any>('inquiries', { customer_id: customerId, limit: 100 }).subscribe({
@@ -473,6 +515,20 @@ export class JobCardFormComponent implements OnInit {
         this.drawings.set(list);
       },
     });
+  }
+
+  onCustomerCleared(): void {
+    this.form.controls.customer_email.setValue('');
+    this.form.controls.customer_mobile.setValue('');
+    this.form.controls.customer_address.setValue('');
+    this.drawings.set([]);
+  }
+
+  clearCustomerSelection(): void {
+    this.customerSearchCtrl.setValue('');
+    this.form.controls.customer_id.setValue('');
+    this.onCustomerCleared();
+    this.filteredCustomers.set(this.customers());
   }
 
   buildPayload() {
@@ -902,6 +958,11 @@ export class JobCardFormComponent implements OnInit {
   onCreateCustomer(): void {
     if (!this.newCustomer.company_name || !this.newCustomer.name || !this.newCustomer.mobile) {
       this.notification.error('Company Name, Contact Person, and Mobile are required.');
+      return;
+    }
+
+    if (!/^[6-9]\d{9}$/.test(this.newCustomer.mobile.trim())) {
+      this.notification.error('Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.');
       return;
     }
     

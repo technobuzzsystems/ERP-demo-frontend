@@ -102,14 +102,9 @@
   </div>
 
   <div class="flex border-x border-b border-slate-400 text-xs">
-    <div class="p-2 border-r border-slate-400 font-bold items-center flex w-1/6">Machine No</div>
-    <div class="p-2 border-r border-slate-400 flex gap-2 items-center justify-center w-1/6">
-      <span class="px-2 py-0.5 border border-slate-400 font-bold min-w-[24px] text-center"
-            [class.bg-black]="jobCard.machine_no === 1"
-            [class.text-white]="jobCard.machine_no === 1">1</span>
-      <span class="px-2 py-0.5 border border-slate-400 font-bold min-w-[24px] text-center"
-            [class.bg-black]="jobCard.machine_no === 2"
-            [class.text-white]="jobCard.machine_no === 2">2</span>
+    <div class="p-2 border-r border-slate-400 font-bold items-center flex w-1/6">Machine</div>
+    <div class="p-2 border-r border-slate-400 flex items-center justify-center w-1/6 font-semibold">
+      {{ jobCard.machine_no ? 'M/C ' + jobCard.machine_no : 'N/A' }}
     </div>
     <div class="p-2 border-r border-slate-400 font-bold items-center flex w-1/6">Machine Operator</div>
     <div class="p-2 flex-1 items-center flex truncate">{{ jobCard.machine_operator || 'N/A' }}</div>

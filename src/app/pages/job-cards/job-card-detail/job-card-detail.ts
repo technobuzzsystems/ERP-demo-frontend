@@ -13,6 +13,7 @@ import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasC
 import { JobCardService } from '../../../features/job-card/services/job-card.service';
 import { hasOperationalPermissions, isAdminRole, isDispatchSupervisorRole, canViewJobCharges } from '../../../core/constants/role.constants';
 import { resolveFileUrl } from '../../../core/utils/file-url.util';
+import { extractListItems } from '../../../core/utils/api-response.helper';
 import { JobCostBreakdown, parseSheetSize } from '../../../core/services/job-cost-calculation.service';
 import {
   ConfirmDialogComponent,
@@ -295,7 +296,7 @@ import {
                 <h4 class="text-xs font-semibold text-gray-800 mb-1">Cutting</h4>
                 <div class="text-[11px] text-gray-600 mb-1">
                   <div>Operator: {{ card.machineOperatorUser?.full_name || card.machine_operator || 'Not Assigned' }}</div>
-                  <div>Machine: {{ card.machine_no ? 'M/C No. ' + card.machine_no : 'N/A' }}</div>
+                  <div>Machine: {{ getMachineName(card.machine_no) }}</div>
                 </div>
                 <div class="text-[11px] font-medium" [ngClass]="{
                     'text-emerald-500': getStageStatus('Cutting') === 'Completed',
@@ -635,6 +636,7 @@ export class JobCardDetailComponent implements OnInit {
   releasingToCutting = false;
 
   jobCard = signal<any | null>(null);
+  machines = signal<any[]>([]);
   machineOperators = signal<any[]>([]);
   bendingOperators = signal<any[]>([]);
   designers = signal<any[]>([]);
@@ -715,6 +717,7 @@ export class JobCardDetailComponent implements OnInit {
     const idParam = this.route.snapshot.paramMap.get('id');
     this.loadJobCard();
     this.loadDesigners();
+    this.loadMachines();
   }
 
   // --- Production Status Helpers ---
@@ -1505,6 +1508,19 @@ export class JobCardDetailComponent implements OnInit {
       next: (res) => this.designers.set(res.operators || []),
       error: () => this.notification.error('Failed to load designers.'),
     });
+  }
+
+  loadMachines(): void {
+    this.api.get<any>('machines', { limit: 100 }).subscribe({
+      next: (res) => this.machines.set(extractListItems(res)),
+      error: (err) => console.error(err),
+    });
+  }
+
+  getMachineName(id: any): string {
+    if (!id) return 'N/A';
+    const m = this.machines().find((x) => String(x.id) === String(id) || x.name === String(id));
+    return m ? `${m.name}${m.capacity ? ' (' + m.capacity + ')' : ''}` : `M/C No. ${id}`;
   }
 
   loadOperatorOptions(): void {

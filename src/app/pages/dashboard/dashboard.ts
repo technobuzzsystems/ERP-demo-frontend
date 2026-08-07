@@ -38,11 +38,23 @@ interface Workstation {
   type: string;
   capacity: string;
   status: string;
+  activeJobsCount?: number;
+  inProgressCount?: number;
+  pendingCount?: number;
   runningJobNumber: string | null;
   runningJobId: number | null;
   clientName: string | null;
   material: string | null;
   operator: string;
+  assignedJobs?: {
+    id: number;
+    job_number: string;
+    status: string;
+    customer_name: string;
+    material: string;
+    priority: string;
+    created_at?: string;
+  }[];
 }
 
 interface MaterialStat {
@@ -54,6 +66,7 @@ interface MaterialStat {
 interface DashboardData {
   totalRevenue: number;
   paidRevenue: number;
+  totalOutstanding?: number;
   activeJobCards: number;
   pendingChargesCount: number;
   pendingInquiries: number;
@@ -171,25 +184,28 @@ interface DashboardData {
             </a>
           }
 
-          <!-- Card 2: Total Revenue -->
+          <!-- Card 2: Customer Outstanding Remaining Balance -->
           @if (hasPermission('invoices.view') || isAdmin()) {
-            <div class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+            <a routerLink="/customers"
+               class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-blue-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Invoiced</span>
-                <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center border border-blue-100">
-                  <span class="material-symbols-outlined text-[20px]">payments</span>
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Customer Outstanding</span>
+                <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center border border-blue-100 group-hover:bg-blue-100 transition-colors">
+                  <span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
                 </div>
               </div>
 
               <div class="mt-3">
                 <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                  ₹{{ (dashboardData()?.totalRevenue || 0) | number:'1.0-0' }}
+                  ₹{{ ((dashboardData()?.totalOutstanding ?? ((dashboardData()?.totalRevenue || 0) - (dashboardData()?.paidRevenue || 0)))) | number:'1.0-0' }}
                 </div>
-                <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500">
-                  <span class="text-emerald-700 font-semibold">₹{{ (dashboardData()?.paidRevenue || 0) | number:'1.0-0' }}</span> collected
+                <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500 flex-wrap">
+                  <span>₹{{ (dashboardData()?.totalRevenue || 0) | number:'1.0-0' }} invoiced</span>
+                  <span>•</span>
+                  <span class="text-emerald-700 font-semibold">₹{{ (dashboardData()?.paidRevenue || 0) | number:'1.0-0' }} collected</span>
                 </div>
               </div>
-            </div>
+            </a>
           }
 
           <!-- Card 3: Pending Inquiries -->
@@ -327,14 +343,14 @@ interface DashboardData {
                         }
                       </h3>
                       <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
-                        {{ displayedJobs().length }}
+                        {{ totalMatchingJobsCount() }}
                       </span>
                     </div>
                     <p class="text-xs text-slate-400 mt-0.5">
                       @if (selectedStage()) {
-                        Showing job cards currently at the <strong>{{ selectedStage()?.label }}</strong> stage.
+                        Showing top 10 job cards at the <strong>{{ selectedStage()?.label }}</strong> stage.
                       } @else {
-                        Real-time status of all jobs currently on the shop floor.
+                        Real-time status of jobs currently on the shop floor (showing top 10).
                       }
                     </p>
                   </div>
@@ -364,7 +380,6 @@ interface DashboardData {
                         <th class="py-3 px-4">Material</th>
                         <th class="py-3 px-4 text-center">Status</th>
                         <th class="py-3 px-4">Progress</th>
-                        <th class="py-3 px-4 text-right">Target Date</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -399,13 +414,10 @@ interface DashboardData {
                               <span class="text-[11px] font-semibold text-slate-600">{{ job.progress }}%</span>
                             </div>
                           </td>
-                          <td class="py-3 px-4 text-right text-slate-500">
-                            {{ formatDate(job.deadline) }}
-                          </td>
                         </tr>
                       } @empty {
                         <tr>
-                          <td colspan="6" class="py-10 text-center text-slate-400 text-xs">
+                          <td colspan="5" class="py-10 text-center text-slate-400 text-xs">
                             @if (selectedStage()) {
                               No active jobs in <strong>{{ selectedStage()?.label }}</strong> stage right now.
                             } @else {
@@ -416,6 +428,16 @@ interface DashboardData {
                       }
                     </tbody>
                   </table>
+
+                  @if (totalMatchingJobsCount() > 10) {
+                    <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                      <span>Showing top <strong>10</strong> of <strong>{{ totalMatchingJobsCount() }}</strong> active jobs</span>
+                      <a routerLink="/job-cards" class="font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
+                        <span>View all {{ totalMatchingJobsCount() }} in register</span>
+                        <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+                      </a>
+                    </div>
+                  }
                 </div>
               </div>
             }
@@ -438,10 +460,10 @@ interface DashboardData {
                     <div class="p-4 rounded-xl border border-slate-200/70 bg-slate-50/40 hover:border-emerald-300 transition-all flex flex-col justify-between">
                       <div class="flex items-start justify-between gap-2 mb-3">
                         <div class="flex items-center gap-2.5">
-                          <div class="w-8 h-8 rounded-lg flex items-center justify-center border"
+                          <div class="w-8 h-8 rounded-lg flex items-center justify-center border shrink-0"
                                [ngClass]="{
-                                 'bg-emerald-50 text-emerald-700 border-emerald-200': machine.status === 'Active',
-                                 'bg-slate-100 text-slate-600 border-slate-200': machine.status !== 'Active'
+                                 'bg-emerald-50 text-emerald-700 border-emerald-200': machine.status === 'Active' && (machine.activeJobsCount || 0) > 0,
+                                 'bg-slate-100 text-slate-600 border-slate-200': (machine.activeJobsCount || 0) === 0
                                }">
                             <span class="material-symbols-outlined text-[18px]">
                               {{ machine.type === 'Laser' ? 'precision_manufacturing' : 'hardware' }}
@@ -453,40 +475,70 @@ interface DashboardData {
                           </div>
                         </div>
 
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
-                              [ngClass]="{
-                                'bg-emerald-100 text-emerald-800 border border-emerald-200': machine.status === 'Active',
-                                'bg-slate-100 text-slate-700 border border-slate-200': machine.status !== 'Active'
-                              }">
-                          <span class="w-1.5 h-1.5 rounded-full"
-                                [ngClass]="machine.status === 'Active' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'"></span>
-                          {{ machine.status }}
-                        </span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          <button *ngIf="(machine.activeJobsCount || 0) > 0"
+                                  type="button"
+                                  (click)="viewWorkstationJobs(machine)"
+                                  title="View Assigned Jobs"
+                                  class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 hover:border-blue-300 transition-colors flex items-center gap-1 cursor-pointer">
+                            <span class="material-symbols-outlined text-[12px]">tune</span>
+                            <span>Load: {{ machine.activeJobsCount }}</span>
+                          </button>
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                [ngClass]="{
+                                  'bg-emerald-100 text-emerald-800 border border-emerald-200': machine.status === 'Active',
+                                  'bg-slate-100 text-slate-700 border border-slate-200': machine.status !== 'Active'
+                                }">
+                            <span class="w-1.5 h-1.5 rounded-full"
+                                  [ngClass]="machine.status === 'Active' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'"></span>
+                            {{ machine.status }}
+                          </span>
+                        </div>
                       </div>
 
-                      <!-- Current Running Job or Idle -->
+                      <!-- Current Assigned Load & Running Job or Idle -->
                       <div class="pt-2.5 border-t border-slate-200/60 text-xs">
-                        @if (machine.runningJobNumber) {
-                          <div class="flex items-center justify-between text-[11px] mb-1">
-                            <span class="text-slate-400">Running Job:</span>
+                        @if ((machine.activeJobsCount || 0) > 0) {
+                          <div class="flex items-center justify-between text-[11px] font-medium text-slate-700 mb-2 pb-1.5 border-b border-slate-100">
+                            <span class="flex items-center gap-1 text-slate-500 text-[10px]">
+                              <span class="material-symbols-outlined text-[13px] text-blue-600">tune</span>
+                              <span>Machine Load:</span>
+                            </span>
                             <button type="button"
-                                    (click)="openJobCard(machine.runningJobId || 0)"
-                                    class="font-bold text-emerald-700 hover:underline cursor-pointer">
-                              {{ machine.runningJobNumber }}
+                                    (click)="viewWorkstationJobs(machine)"
+                                    class="text-blue-700 hover:text-blue-900 font-bold text-[11px] inline-flex items-center gap-1 hover:underline cursor-pointer group">
+                              <span>{{ machine.activeJobsCount }} {{ machine.activeJobsCount === 1 ? 'Job' : 'Jobs' }}</span>
+                              <span class="text-[10px] text-slate-400 font-normal">
+                                ({{ machine.inProgressCount || 0 }} cutting, {{ machine.pendingCount || 0 }} queued)
+                              </span>
+                              <span class="material-symbols-outlined text-[13px] text-blue-600 group-hover:translate-x-0.5 transition-transform">open_in_new</span>
                             </button>
                           </div>
-                          <div class="flex items-center justify-between text-[11px] text-slate-600">
-                            <span class="truncate max-w-[140px] font-medium">{{ machine.clientName || 'Customer' }}</span>
-                            <span class="text-slate-500 text-[10px]">{{ machine.material }}</span>
-                          </div>
-                          <div class="mt-1.5 text-[10px] text-slate-400 flex items-center gap-1">
-                            <span class="material-symbols-outlined text-[13px]">person</span>
-                            <span>Operator: {{ machine.operator }}</span>
-                          </div>
+
+                          @if (machine.runningJobNumber) {
+                            <div class="flex items-center justify-between text-[11px] mb-1">
+                              <span class="text-slate-400">
+                                {{ (machine.inProgressCount || 0) > 0 ? 'Cutting Job:' : 'Next in Queue:' }}
+                              </span>
+                              <button type="button"
+                                      (click)="openJobCard(machine.runningJobId || 0)"
+                                      class="font-bold text-emerald-700 hover:underline cursor-pointer">
+                                {{ machine.runningJobNumber }}
+                              </button>
+                            </div>
+                            <div class="flex items-center justify-between text-[11px] text-slate-600">
+                              <span class="truncate max-w-[140px] font-medium">{{ machine.clientName || 'Customer' }}</span>
+                              <span class="text-slate-500 text-[10px]">{{ machine.material }}</span>
+                            </div>
+                            <div class="mt-1.5 text-[10px] text-slate-400 flex items-center gap-1">
+                              <span class="material-symbols-outlined text-[13px]">person</span>
+                              <span>Operator: {{ machine.operator }}</span>
+                            </div>
+                          }
                         } @else {
-                          <div class="py-2 text-center text-slate-400 text-xs flex items-center justify-center gap-1">
-                            <span class="material-symbols-outlined text-[14px]">done_all</span>
-                            <span>Idle • Ready for next job queue</span>
+                          <div class="py-2.5 text-center text-slate-400 text-xs flex items-center justify-center gap-1.5">
+                            <span class="material-symbols-outlined text-[15px] text-emerald-500">check_circle</span>
+                            <span>0 Active Jobs • Machine Idle</span>
                           </div>
                         }
                       </div>
@@ -572,6 +624,139 @@ interface DashboardData {
 
         </div>
 
+        <!-- Workstation Assigned Jobs Modal -->
+        <div *ngIf="selectedWorkstationForJobs()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
+          <div class="w-full max-w-3xl max-h-[85vh] rounded-2xl bg-white border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
+            
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center border border-blue-200">
+                  <span class="material-symbols-outlined text-[22px]">
+                    {{ selectedWorkstationForJobs()?.type === 'Laser' ? 'precision_manufacturing' : 'hardware' }}
+                  </span>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="font-bold text-base text-slate-900">{{ selectedWorkstationForJobs()?.name }}</h3>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                      {{ selectedWorkstationForJobs()?.assignedJobs?.length || selectedWorkstationForJobs()?.activeJobsCount || 0 }} Active Jobs
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    {{ selectedWorkstationForJobs()?.code }} • 
+                    {{ selectedWorkstationForJobs()?.capacity }} • 
+                    {{ selectedWorkstationForJobs()?.type }} Workstation
+                  </p>
+                </div>
+              </div>
+
+              <button type="button" 
+                      (click)="selectedWorkstationForJobs.set(null)" 
+                      class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+
+            <!-- Modal Content: Jobs Table -->
+            <div class="p-6 overflow-y-auto flex-1 space-y-4">
+              @if (selectedWorkstationForJobs()?.assignedJobs && (selectedWorkstationForJobs()?.assignedJobs?.length || 0) > 0) {
+                <div class="rounded-xl border border-slate-200/80 overflow-hidden shadow-2xs">
+                  <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50/90 text-slate-500 font-semibold border-b border-slate-200/80">
+                      <tr>
+                        <th class="py-3 px-4">Job Number</th>
+                        <th class="py-3 px-4">Customer</th>
+                        <th class="py-3 px-4">Material / Spec</th>
+                        <th class="py-3 px-4">Status</th>
+                        <th class="py-3 px-4">Priority</th>
+                        <th class="py-3 px-4 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-slate-700">
+                      @for (job of selectedWorkstationForJobs()?.assignedJobs; track job.id) {
+                        <tr class="hover:bg-blue-50/40 transition-colors">
+                          <td class="py-3 px-4 font-bold">
+                            <button type="button"
+                                    (click)="openJobCard(job.id); selectedWorkstationForJobs.set(null)"
+                                    class="text-blue-700 hover:text-blue-900 hover:underline flex items-center gap-1.5 cursor-pointer">
+                              <span class="material-symbols-outlined text-[15px] text-blue-600">receipt_long</span>
+                              <span>{{ job.job_number }}</span>
+                            </button>
+                          </td>
+                          <td class="py-3 px-4 font-medium text-slate-800">
+                            {{ job.customer_name }}
+                          </td>
+                          <td class="py-3 px-4 text-slate-600">
+                            {{ job.material }}
+                          </td>
+                          <td class="py-3 px-4">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                                  [ngClass]="{
+                                    'bg-emerald-50 text-emerald-700 border-emerald-200': job.status === 'Cutting' || job.status === 'Bending',
+                                    'bg-amber-50 text-amber-700 border-amber-200': job.status === 'Pending',
+                                    'bg-blue-50 text-blue-700 border-blue-200': job.status === 'In Progress'
+                                  }">
+                              <span class="w-1.5 h-1.5 rounded-full mr-1"
+                                    [ngClass]="{
+                                      'bg-emerald-500 animate-pulse': job.status === 'Cutting' || job.status === 'Bending',
+                                      'bg-amber-400': job.status === 'Pending',
+                                      'bg-blue-500': job.status === 'In Progress'
+                                    }"></span>
+                              {{ job.status }}
+                            </span>
+                          </td>
+                          <td class="py-3 px-4">
+                            <span class="text-[11px] font-medium"
+                                  [ngClass]="{
+                                    'text-rose-600 font-bold': job.priority === 'Urgent',
+                                    'text-amber-600 font-semibold': job.priority === 'High',
+                                    'text-slate-500': job.priority === 'Normal' || !job.priority
+                                  }">
+                              {{ job.priority || 'Normal' }}
+                            </span>
+                          </td>
+                          <td class="py-3 px-4 text-right">
+                            <button type="button"
+                                    (click)="openJobCard(job.id); selectedWorkstationForJobs.set(null)"
+                                    class="px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 hover:border-blue-300 rounded-lg text-slate-700 hover:text-blue-700 font-semibold text-[11px] inline-flex items-center gap-1 shadow-2xs transition-all cursor-pointer">
+                              <span>Open</span>
+                              <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <div class="py-12 text-center bg-slate-50 rounded-xl border border-slate-200/60 p-6">
+                  <div class="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-2">
+                    <span class="material-symbols-outlined text-2xl">check_circle</span>
+                  </div>
+                  <h4 class="text-sm font-bold text-slate-800">Workstation is Idle</h4>
+                  <p class="text-xs text-slate-500 mt-1">No active cutting or bending jobs currently assigned to this machine.</p>
+                </div>
+              }
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-6 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between">
+              <span class="text-xs text-slate-500">
+                Showing {{ selectedWorkstationForJobs()?.assignedJobs?.length || 0 }} assigned jobs
+              </span>
+              <div class="flex items-center gap-2.5">
+                <button type="button" 
+                        (click)="selectedWorkstationForJobs.set(null)"
+                        class="px-4 py-2 border border-slate-200 bg-white hover:bg-slate-100 rounded-xl text-xs font-semibold text-slate-700 transition-colors cursor-pointer">
+                  Close
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
       </div>
     }
   `
@@ -592,12 +777,18 @@ export class DashboardComponent implements OnInit {
     return stages.find(s => s.key === key) || null;
   });
 
-  public displayedJobs = computed(() => {
+  public totalMatchingJobsCount = computed(() => {
     const stage = this.selectedStage();
     if (stage && stage.jobs) {
-      return stage.jobs;
+      return stage.count || stage.jobs.length;
     }
-    return this.dashboardData()?.criticalJobs || [];
+    return this.dashboardData()?.activeJobCards || this.dashboardData()?.criticalJobs?.length || 0;
+  });
+
+  public displayedJobs = computed(() => {
+    const stage = this.selectedStage();
+    const list = (stage && stage.jobs) ? stage.jobs : (this.dashboardData()?.criticalJobs || []);
+    return list.slice(0, 10);
   });
 
   get todayFormatted(): string {
@@ -701,6 +892,12 @@ export class DashboardComponent implements OnInit {
       month: 'short',
       day: 'numeric'
     });
+  }
+
+  selectedWorkstationForJobs = signal<Workstation | null>(null);
+
+  viewWorkstationJobs(ws: Workstation) {
+    this.selectedWorkstationForJobs.set(ws);
   }
 
   fetchPendingChargesCount() {

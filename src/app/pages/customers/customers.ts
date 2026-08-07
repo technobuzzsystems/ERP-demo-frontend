@@ -153,7 +153,7 @@ interface CustomerListResponse {
                 </td>
                 <td class="py-4 px-3">{{ c.mobile }}</td>
                 <td class="py-4 px-3 font-semibold" [ngClass]="c.outstanding_amount > 0 ? 'text-amber-500' : 'text-gray-500'">
-                  ₹{{ c.outstanding_amount }}
+                  ₹{{ c.outstanding_amount | number:'1.2-2' }}
                 </td>
                 <td class="py-4 px-3 text-right space-x-2">
                   <button type="button" title="Ledger"
@@ -220,12 +220,13 @@ interface CustomerListResponse {
             <div class="grid grid-cols-2 gap-4">
               <div>
                 <label class="block text-gray-500 mb-1">Mobile <span class="text-rose-500">*</span></label>
-                <input type="text" [(ngModel)]="newMobile" name="newMobile" required pattern="^[0-9]{10}$" maxlength="10" #mobileCtrl="ngModel"
+                <input type="text" [(ngModel)]="newMobile" name="newMobile" required pattern="^[6-9][0-9]{9}$" maxlength="10" #mobileCtrl="ngModel"
                        (input)="newMobile = newMobile.replace(/[^0-9]/g, '').slice(0, 10)"
-                       class="w-full p-2.5 rounded-lg bg-white border outline-none"
-                       [ngClass]="mobileCtrl.invalid && mobileCtrl.touched ? 'border-rose-500' : 'border-gray-200 focus:border-emerald-500'">
-                <div *ngIf="mobileCtrl.invalid && mobileCtrl.touched" class="text-rose-500 mt-1 text-[10px]">
-                  Enter 10 digit number
+                       placeholder="10-digit mobile (e.g. 9876543210)"
+                       class="w-full p-2.5 rounded-lg bg-white border outline-none transition-colors"
+                       [ngClass]="mobileCtrl.invalid && mobileCtrl.touched ? 'border-rose-500 focus:border-rose-500 ring-1 ring-rose-500/20' : 'border-gray-200 focus:border-emerald-500'">
+                <div *ngIf="mobileCtrl.invalid && mobileCtrl.touched" class="text-rose-500 mt-1 text-[10px] font-medium">
+                  Please enter a valid 10-digit mobile number starting with 6-9
                 </div>
               </div>
               <div>
@@ -504,8 +505,8 @@ export class CustomersComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.newMobile.length !== 10 || !/^[0-9]{10}$/.test(this.newMobile)) {
-      this.notification.error('Enter 10 digit number.');
+    if (!/^[6-9]\d{9}$/.test(this.newMobile)) {
+      this.notification.error('Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.');
       return;
     }
 
@@ -521,7 +522,6 @@ export class CustomersComponent implements OnInit, OnDestroy {
       email: this.newEmail,
       gst_number: this.newGST,
       address: this.newAddress,
-      outstanding_amount: 0.00
     };
 
     if (this.canManageCustomerRate()) {
