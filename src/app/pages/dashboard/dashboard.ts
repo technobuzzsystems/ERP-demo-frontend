@@ -2,6 +2,7 @@ import { Component, inject, signal, computed, OnInit, ChangeDetectionStrategy } 
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { isDesignerRole, hasOperationalPermissions, canViewJobCharges } from '../../core/constants/role.constants';
 import { Router, RouterLink } from '@angular/router';
 import { DesignerDashboardComponent } from './designer-dashboard';
@@ -17,6 +18,23 @@ interface JobCardItem {
   operator: string;
   priority: string;
   deadline: string;
+}
+
+interface BlockedJobItem {
+  id: number;
+  job_id: string;
+  client: string;
+  status: string;
+  stage: string;
+  reason: string;
+  material: string;
+  reported_material?: string | null;
+  reported_thickness?: number | null;
+  reported_qty?: number | null;
+  reported_strokes?: number | null;
+  blocked_at?: string | null;
+  blocked_by?: string;
+  priority: string;
 }
 
 interface PipelineStage {
@@ -81,6 +99,8 @@ interface DashboardData {
   workstations: Workstation[];
   materialDistribution: MaterialStat[];
   criticalJobs: JobCardItem[];
+  blockedJobs?: BlockedJobItem[];
+  blockedJobsCount?: number;
   recentActivities: Array<{
     id: string;
     title: string;
@@ -253,6 +273,75 @@ interface DashboardData {
           }
 
         </div>
+
+        <!-- QC Blocked Jobs (Admin activation required) -->
+        @if (isAdmin() && (dashboardData()?.blockedJobsCount || 0) > 0) {
+          <div class="bg-white border border-rose-200/80 rounded-2xl p-6 shadow-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-sm sm:text-base font-bold text-slate-900">QC Blocked Jobs</h2>
+                  <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">
+                    {{ dashboardData()?.blockedJobsCount }}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  Material / thickness / quantity mismatch at QC. Activate to allow the job to proceed.
+                </p>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left">
+                <thead>
+                  <tr class="border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-400">
+                    <th class="pb-2 pr-3 font-semibold">Job</th>
+                    <th class="pb-2 pr-3 font-semibold">Customer</th>
+                    <th class="pb-2 pr-3 font-semibold">Stage</th>
+                    <th class="pb-2 pr-3 font-semibold">Reason</th>
+                    <th class="pb-2 pr-3 font-semibold">Blocked</th>
+                    <th class="pb-2 font-semibold text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (job of dashboardData()?.blockedJobs || []; track job.id) {
+                    <tr class="border-b border-slate-50 last:border-0">
+                      <td class="py-3 pr-3">
+                        <button type="button" (click)="openJobCard(job.id)"
+                                class="text-xs font-bold text-emerald-700 hover:underline cursor-pointer">
+                          {{ job.job_id }}
+                        </button>
+                        <div class="text-[10px] text-slate-400 mt-0.5">{{ job.material }}</div>
+                      </td>
+                      <td class="py-3 pr-3 text-xs text-slate-700 font-medium">{{ job.client }}</td>
+                      <td class="py-3 pr-3">
+                        <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold border border-rose-100">
+                          {{ job.stage }}
+                        </span>
+                      </td>
+                      <td class="py-3 pr-3 text-xs text-slate-600 max-w-[220px]">
+                        <span class="line-clamp-2" [title]="job.reason">{{ job.reason }}</span>
+                      </td>
+                      <td class="py-3 pr-3 text-[11px] text-slate-500">
+                        {{ formatDate(job.blocked_at) }}
+                        <div class="text-[10px] text-slate-400">{{ job.blocked_by }}</div>
+                      </td>
+                      <td class="py-3 text-right">
+                        <button type="button"
+                                (click)="activateBlockedJob(job)"
+                                [disabled]="unblockingJobId() === job.id"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-[11px] font-semibold cursor-pointer transition-colors">
+                          <span class="material-symbols-outlined text-[14px]">lock_open</span>
+                          {{ unblockingJobId() === job.id ? 'Activating...' : 'Activate' }}
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
 
         <!-- Production Workflow Pipeline with Direct Navigation to Job Cards -->
         @if (hasPermission('production.view') || isAdmin()) {
@@ -765,10 +854,12 @@ export class DashboardComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly notification = inject(NotificationService);
 
   public dashboardData = signal<DashboardData | null>(null);
   public pendingChargesCount = signal(0);
   public selectedStageKey = signal<string | null>(null);
+  public unblockingJobId = signal<number | null>(null);
 
   public selectedStage = computed(() => {
     const key = this.selectedStageKey();
@@ -917,6 +1008,22 @@ export class DashboardComponent implements OnInit {
         this.dashboardData.set(data);
       },
       error: (err) => console.error('Failed to load admin dashboard:', err)
+    });
+  }
+
+  activateBlockedJob(job: BlockedJobItem) {
+    if (!job?.id || this.unblockingJobId()) return;
+    this.unblockingJobId.set(job.id);
+    this.api.post(`job-cards/${job.id}/unblock-qc`, {}).subscribe({
+      next: () => {
+        this.notification.success(`Job ${job.job_id} activated. It can now proceed to the next stage.`);
+        this.unblockingJobId.set(null);
+        this.fetchAdminDashboard();
+      },
+      error: (err: { error?: { error?: string } }) => {
+        this.unblockingJobId.set(null);
+        this.notification.error(err?.error?.error || 'Failed to activate job card.');
+      },
     });
   }
 }

@@ -133,7 +133,13 @@ export class BendingQualityCheckComponent implements OnInit {
           this.jobCard.set(job);
           this.populateForm(job);
           this.completed.set(true);
-          this.notification.success('Bending quality check report completed.');
+          if (job.is_qc_blocked) {
+            this.notification.success(
+              'Bending quality check completed. Job is blocked due to mismatch — Admin must activate it before the next stage.'
+            );
+          } else {
+            this.notification.success('Bending quality check report completed.');
+          }
         },
         error: (err: { error?: { error?: string } }) => {
           this.notification.error(err?.error?.error || 'Failed to save quality check.');

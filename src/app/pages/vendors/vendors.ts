@@ -111,13 +111,13 @@ import { NotificationService } from '../../core/services/notification.service';
             <div class="grid grid-cols-2 gap-4">
               <div>
                 <label class="block text-gray-500 mb-1">Mobile</label>
-                <input type="text" [(ngModel)]="mobile" name="mobile" pattern="^[6-9][0-9]{9}$" maxlength="10" #vendorMobileCtrl="ngModel"
+                <input type="text" [(ngModel)]="mobile" name="mobile" pattern="^[0-9]{10}$" maxlength="10" #vendorMobileCtrl="ngModel"
                        (input)="mobile = mobile.replace(/[^0-9]/g, '').slice(0, 10)"
-                       placeholder="10-digit mobile (e.g. 9876543210)"
+                       placeholder="10-digit mobile number"
                        class="w-full p-2.5 rounded-lg bg-white border outline-none text-gray-900 transition-colors"
                        [ngClass]="vendorMobileCtrl.invalid && vendorMobileCtrl.touched ? 'border-rose-500 focus:border-rose-500 ring-1 ring-rose-500/20' : 'border-gray-200 focus:border-emerald-500'">
                 <div *ngIf="vendorMobileCtrl.invalid && vendorMobileCtrl.touched" class="text-rose-500 mt-1 text-[10px] font-medium">
-                  Please enter a valid 10-digit mobile number starting with 6-9
+                  Please enter a valid 10-digit mobile number
                 </div>
               </div>
               <div>
@@ -267,8 +267,8 @@ export class VendorsComponent implements OnInit {
       return;
     }
 
-    if (this.mobile && !/^[6-9]\d{9}$/.test(this.mobile.trim())) {
-      this.notification.error('Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.');
+    if (this.mobile && !/^\d{10}$/.test(this.mobile.trim())) {
+      this.notification.error('Please enter a valid 10-digit mobile number.');
       return;
     }
 

@@ -284,9 +284,26 @@ interface CustomerListResponse {
           <h3 class="font-bold text-gray-900 text-xl mb-2">Delete Customer</h3>
           <p class="text-gray-500 text-sm mb-6">Are you sure you want to delete this customer? This action cannot be undone.</p>
           <div class="flex gap-3 w-full">
-            <button (click)="deleteConfirmId.set(null)" class="flex-1 px-4 py-2.5 border border-gray-200 text-gray-700 hover:bg-gray-50 rounded-lg font-semibold transition-all text-sm">Cancel</button>
-            <button (click)="confirmDelete()" class="flex-1 px-4 py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg font-bold shadow-lg shadow-rose-600/20 transition-all text-sm">Delete</button>
+            <button type="button" (click)="closeDeleteModals()" [disabled]="deleting()" class="flex-1 px-4 py-2.5 border border-gray-200 text-gray-700 hover:bg-gray-50 rounded-lg font-semibold transition-all text-sm disabled:opacity-50">Cancel</button>
+            <button type="button" (click)="confirmDelete()" [disabled]="deleting()" class="flex-1 px-4 py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg font-bold shadow-lg shadow-rose-600/20 transition-all text-sm disabled:opacity-50">
+              {{ deleting() ? 'Deleting...' : 'Delete' }}
+            </button>
           </div>
+        </div>
+      </div>
+
+      <!-- Cannot Delete Modal -->
+      <div *ngIf="deleteBlockedMessage()" class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div class="w-full max-w-md p-6 bg-white border border-gray-200 shadow-sm rounded-2xl flex flex-col items-center text-center">
+          <div class="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mb-4">
+            <span class="material-symbols-outlined text-[32px]">link_off</span>
+          </div>
+          <h3 class="font-bold text-gray-900 text-xl mb-2">Cannot Delete Customer</h3>
+          <p class="text-gray-600 text-sm mb-6 leading-relaxed">{{ deleteBlockedMessage() }}</p>
+          <button type="button" (click)="closeDeleteModals()"
+                  class="w-full px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-bold transition-all text-sm">
+            OK
+          </button>
         </div>
       </div>
 
@@ -312,6 +329,8 @@ export class CustomersComponent implements OnInit, OnDestroy {
   readonly pageSizeOptions = [5, 10, 25, 50];
   showCreateModal = signal<boolean>(false);
   deleteConfirmId = signal<number | null>(null);
+  deleteBlockedMessage = signal<string | null>(null);
+  deleting = signal(false);
   loading = signal(false);
   total = signal(0);
   pageIndex = signal(0);
@@ -478,23 +497,33 @@ export class CustomersComponent implements OnInit, OnDestroy {
   }
 
   promptDeleteCustomer(id: number) {
+    this.deleteBlockedMessage.set(null);
     this.deleteConfirmId.set(id);
+  }
+
+  closeDeleteModals() {
+    this.deleteConfirmId.set(null);
+    this.deleteBlockedMessage.set(null);
+    this.deleting.set(false);
   }
 
   confirmDelete() {
     const id = this.deleteConfirmId();
-    if (!id) return;
-    
+    if (!id || this.deleting()) return;
+
+    this.deleting.set(true);
     this.api.delete(`customers/${id}`).subscribe({
       next: () => {
+        this.deleting.set(false);
+        this.closeDeleteModals();
         this.notification.success('Customer deleted successfully!');
-        this.deleteConfirmId.set(null);
         this.loadCustomers();
       },
       error: (err: any) => {
+        this.deleting.set(false);
         this.deleteConfirmId.set(null);
-        const msg = err?.error?.error || 'Error deleting customer.';
-        this.notification.error(msg);
+        const msg = err?.error?.error || 'Unable to delete this customer.';
+        this.deleteBlockedMessage.set(msg);
       }
     });
   }

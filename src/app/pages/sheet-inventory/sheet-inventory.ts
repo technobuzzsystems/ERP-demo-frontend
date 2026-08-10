@@ -291,9 +291,13 @@ interface LedgerEntry {
                      class="w-full p-2.5 rounded-lg border border-gray-200 outline-none focus:border-emerald-500" />
             </div>
             <div>
-              <label class="block text-gray-500 mb-1">Remarks</label>
-              <input type="text" [(ngModel)]="adjustRemarks" name="adjustRemarks"
-                     class="w-full p-2.5 rounded-lg border border-gray-200 outline-none focus:border-emerald-500" />
+              <label class="block text-gray-500 mb-1">
+                Reason for adjustment <span class="text-rose-500">*</span>
+              </label>
+              <textarea [(ngModel)]="adjustRemarks" name="adjustRemarks" required rows="3"
+                        placeholder="Explain why stock is being adjusted (damage, recount, wastage, etc.)"
+                        class="w-full p-2.5 rounded-lg border border-gray-200 outline-none focus:border-amber-500 resize-none"></textarea>
+              <p class="text-[10px] text-gray-400 mt-1">Required. This reason will appear in Stock History.</p>
             </div>
             <div class="flex justify-end gap-3 pt-3 border-t border-gray-200">
               <button type="button" (click)="closeAdjustModal()" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold">Cancel</button>
@@ -592,10 +596,19 @@ export class SheetInventoryComponent implements OnInit {
       return;
     }
 
+    const reason = this.adjustRemarks?.trim() || '';
+    const originalQty = stock.current_quantity ?? stock.quantity_on_hand;
+    const quantityChanged = Number(this.adjustQuantity) !== Number(originalQty);
+
+    if (quantityChanged && !reason) {
+      this.notification.error('Please enter a reason for adjusting the stock quantity.');
+      return;
+    }
+
     this.api.put<{ stock: SheetStockItem }>(`sheet-inventory/${stock.id}/adjust`, {
       current_quantity: this.adjustQuantity,
       minimum_stock: this.adjustMinLevel,
-      remarks: this.adjustRemarks?.trim() || undefined,
+      remarks: reason || undefined,
     }).subscribe({
       next: () => {
         this.notification.success('Stock updated.');

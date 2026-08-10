@@ -358,6 +358,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/items/items').then(m => m.ItemsComponent)
       },
       {
+        path: 'vendor-item-prices',
+        canActivate: [permissionGuard('vendor_item_prices.view')],
+        loadComponent: () =>
+          import('./pages/vendor-item-prices/vendor-item-prices').then(m => m.VendorItemPricesComponent)
+      },
+      {
         path: 'purchase-orders',
         canActivate: [permissionGuard('purchase_orders.view')],
         loadComponent: () => import('./pages/purchase-orders/purchase-orders').then(m => m.PurchaseOrdersComponent)

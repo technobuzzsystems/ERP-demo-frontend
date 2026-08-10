@@ -19,6 +19,14 @@
     </div>
   } @else {
 
+    @if (jobCard()?.is_qc_blocked) {
+      <div class="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4">
+        <p class="text-sm font-bold text-rose-800">Job blocked — awaiting Admin activation</p>
+        <p class="text-sm text-rose-700 mt-1">{{ jobCard()?.qc_block_reason || 'QC values differ from the job card.' }}</p>
+        <p class="text-xs text-rose-600 mt-2">Pass / Skip is disabled until an Admin activates this job on the dashboard.</p>
+      </div>
+    }
+
     <!-- Dimensional Inspection -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
       <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50/50">

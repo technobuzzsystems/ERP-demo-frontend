@@ -488,6 +488,14 @@ export class LayoutComponent implements OnInit, OnDestroy {
         exact: false,
         permission: 'items.view',
       },
+      {
+        label: 'Vendor Item Prices',
+        path: '/vendor-item-prices',
+        icon: '💰',
+        iconClass: '',
+        exact: false,
+        permission: 'vendor_item_prices.view',
+      },
     ].filter(item => this.canShowMenuItem(item));
 
     if (!children.length) {

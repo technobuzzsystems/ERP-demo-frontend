@@ -199,6 +199,13 @@ export class BendingQcInspectionComponent implements OnInit {
   }
 
   submitAction(action: 'pass' | 'rework' | 'reject' | 'skip') {
+    if ((action === 'pass' || action === 'skip') && this.jobCard()?.is_qc_blocked) {
+      this.notification.error(
+        'Job is blocked due to QC mismatch. Admin must activate the job before it can proceed.'
+      );
+      return;
+    }
+
     if (action === 'reject') {
       this.showRejectDialog.set(true);
       return;

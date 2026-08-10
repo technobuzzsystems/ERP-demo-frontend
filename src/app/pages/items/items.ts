@@ -14,7 +14,7 @@ import { NotificationService } from '../../core/services/notification.service';
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold">Item Master</h2>
-          <p class="text-xs text-gray-500">Register items linked to vendors with unit and GST configuration.</p>
+          <p class="text-xs text-gray-500">Register shared items with unit and GST. Link a material so PO receive can update sheet inventory.</p>
         </div>
         <button *ngIf="canCreate()" (click)="openCreateModal()"
                 class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center gap-2 self-start sm:self-auto transition-all">
@@ -27,7 +27,7 @@ import { NotificationService } from '../../core/services/notification.service';
           <div class="flex-1 max-w-md">
             <input type="text" [(ngModel)]="searchQuery" (ngModelChange)="loadItems()"
                    class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-sm outline-none focus:border-emerald-500 transition-colors"
-                   placeholder="🔍 Search items by name, category or code...">
+                   placeholder="🔍 Search by name, short code, category or code...">
           </div>
           <div class="w-full md:w-48">
             <select [(ngModel)]="categoryFilter" (ngModelChange)="loadItems()"
@@ -43,8 +43,9 @@ import { NotificationService } from '../../core/services/notification.service';
             <thead>
               <tr class="text-gray-500 border-b border-gray-200 dark:border-gray-200 ">
                 <th class="py-3 px-3">Item Code</th>
+                <th class="py-3 px-3">Short Code</th>
                 <th class="py-3 px-3">Item Name</th>
-                <th class="py-3 px-3">Vendor</th>
+                <th class="py-3 px-3">Material</th>
                 <th class="py-3 px-3">Category</th>
                 <th class="py-3 px-3">Unit</th>
                 <th class="py-3 px-3">GST</th>
@@ -55,11 +56,12 @@ import { NotificationService } from '../../core/services/notification.service';
             <tbody>
               <tr *ngFor="let item of items()" class="border-b border-gray-200 dark:border-gray-200 hover:bg-gray-50/50 dark:hover:bg-gray-100/50 transition-all">
                 <td class="py-4 px-3 font-mono font-semibold text-emerald-400">{{ item.item_code }}</td>
+                <td class="py-4 px-3 font-mono font-bold text-gray-900">{{ item.short_code }}</td>
                 <td class="py-4 px-3">
                   <div class="font-semibold text-gray-900">{{ item.item_name }}</div>
                   <div class="text-[10px] text-gray-500 truncate max-w-[200px]">{{ item.description || '—' }}</div>
                 </td>
-                <td class="py-4 px-3 text-gray-900">{{ item.vendor?.vendor_name || '—' }}</td>
+                <td class="py-4 px-3 text-gray-900">{{ item.material?.material_name || '—' }}</td>
                 <td class="py-4 px-3 text-gray-900">{{ item.category || '—' }}</td>
                 <td class="py-4 px-3">{{ item.unit?.unit_name }} ({{ item.unit?.short_name }})</td>
                 <td class="py-4 px-3">
@@ -82,7 +84,7 @@ import { NotificationService } from '../../core/services/notification.service';
                 </td>
               </tr>
               <tr *ngIf="!items().length">
-                <td colspan="8" class="text-center py-6 text-gray-500">No items registered yet.</td>
+                <td colspan="9" class="text-center py-6 text-gray-500">No items registered yet.</td>
               </tr>
             </tbody>
           </table>
@@ -100,23 +102,27 @@ import { NotificationService } from '../../core/services/notification.service';
               <div>
                 <label class="block text-gray-500 mb-1">Item Name</label>
                 <input type="text" [(ngModel)]="itemName" name="itemName" required
+                       placeholder="e.g. Stainless Steel"
                        class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
               </div>
               <div>
-                <label class="block text-gray-500 mb-1">Category</label>
-                <input type="text" [(ngModel)]="category" name="category" placeholder="e.g. Raw Material"
-                       class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
+                <label class="block text-gray-500 mb-1">Unique Short Code</label>
+                <input type="text" [(ngModel)]="shortCode" name="shortCode" required
+                       placeholder="e.g. SS"
+                       class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 font-mono uppercase focus:border-emerald-500">
+                <p class="text-[10px] text-gray-500 mt-1">Short unique code (SS = Stainless Steel)</p>
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-gray-500 mb-1">Vendor</label>
-                <select [(ngModel)]="vendorId" name="vendorId" required
+                <label class="block text-gray-500 mb-1">Inventory Material</label>
+                <select [(ngModel)]="materialId" name="materialId"
                         class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
-                  <option value="">Select Vendor</option>
-                  <option *ngFor="let v of vendorsList()" [value]="v.id">{{ v.vendor_name }} ({{ v.vendor_code }})</option>
+                  <option value="">Not linked</option>
+                  <option *ngFor="let m of materialsList()" [value]="m.id">{{ m.material_name }}</option>
                 </select>
+                <p class="text-[10px] text-gray-500 mt-1">Used when receiving PO into Sheet Inventory</p>
               </div>
               <div>
                 <label class="block text-gray-500 mb-1">Measurement Unit</label>
@@ -127,6 +133,12 @@ import { NotificationService } from '../../core/services/notification.service';
                 </select>
               </div>
             </div>
+            <div>
+              <label class="block text-gray-500 mb-1">Category</label>
+              <input type="text" [(ngModel)]="category" name="category" placeholder="e.g. Raw Material"
+                     class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
+            </div>
+            <p class="text-[10px] text-gray-500 -mt-2">Vendor rates are managed in Vendor Item Prices.</p>
 
             <div>
               <label class="block text-gray-500 mb-1">Description</label>
@@ -204,7 +216,7 @@ export class ItemsComponent implements OnInit {
 
   items = signal<any[]>([]);
   unitsList = signal<any[]>([]);
-  vendorsList = signal<any[]>([]);
+  materialsList = signal<any[]>([]);
   categories = signal<string[]>([]);
   searchQuery = '';
   categoryFilter = '';
@@ -214,10 +226,11 @@ export class ItemsComponent implements OnInit {
   selectedItemId: number | null = null;
 
   itemName = '';
+  shortCode = '';
   description = '';
   category = '';
-  vendorId = '';
   unitId = '';
+  materialId = '';
   gstApplicable = false;
   gstType: 'CGST_SGST' | 'IGST' = 'CGST_SGST';
   gstPercentage = 18;
@@ -228,20 +241,20 @@ export class ItemsComponent implements OnInit {
   ngOnInit() {
     this.loadItems();
     this.loadUnits();
-    this.loadVendors();
-  }
-
-  loadVendors() {
-    this.api.get<any>('vendors', { limit: 200 }).subscribe({
-      next: (res) => this.vendorsList.set(res.vendors || []),
-      error: (err) => console.error('Failed to load vendors', err)
-    });
+    this.loadMaterials();
   }
 
   loadUnits() {
     this.api.get<any>('units', { limit: 100 }).subscribe({
       next: (res) => this.unitsList.set(res.units || []),
       error: (err) => console.error('Failed to load units', err)
+    });
+  }
+
+  loadMaterials() {
+    this.api.get<any>('materials', { limit: 200 }).subscribe({
+      next: (res) => this.materialsList.set(res.materials || []),
+      error: (err) => console.error('Failed to load materials', err)
     });
   }
 
@@ -266,10 +279,11 @@ export class ItemsComponent implements OnInit {
     this.isEditMode.set(false);
     this.selectedItemId = null;
     this.itemName = '';
+    this.shortCode = '';
     this.description = '';
     this.category = '';
-    this.vendorId = '';
     this.unitId = '';
+    this.materialId = '';
     this.gstApplicable = false;
     this.gstType = 'CGST_SGST';
     this.gstPercentage = 18;
@@ -281,10 +295,11 @@ export class ItemsComponent implements OnInit {
     this.isEditMode.set(true);
     this.selectedItemId = item.id;
     this.itemName = item.item_name;
+    this.shortCode = item.short_code || '';
     this.description = item.description || '';
     this.category = item.category || '';
-    this.vendorId = item.vendor_id || '';
     this.unitId = item.unit_id;
+    this.materialId = item.material_id || '';
     this.gstApplicable = item.gst_applicable;
     this.gstType = item.gst_type === 'IGST' ? 'IGST' : 'CGST_SGST';
     this.gstPercentage = parseFloat(item.gst_percentage) || 0;
@@ -328,17 +343,18 @@ export class ItemsComponent implements OnInit {
   }
 
   onSubmit() {
-    if (!this.itemName || !this.unitId || !this.vendorId) {
-      this.notification.error('Item Name, Vendor, and Unit are required.');
+    if (!this.itemName || !this.shortCode || !this.unitId) {
+      this.notification.error('Item Name, Short Code, and Unit are required.');
       return;
     }
 
     const payload: any = {
       item_name: this.itemName,
+      short_code: this.shortCode.trim().toUpperCase(),
       description: this.description || null,
       category: this.category || null,
-      vendor_id: this.vendorId,
       unit_id: this.unitId,
+      material_id: this.materialId || null,
       gst_applicable: this.gstApplicable,
     };
 
