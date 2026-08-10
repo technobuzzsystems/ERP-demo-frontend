@@ -16,6 +16,7 @@ import { INVOICING_PRODUCTION_MENU } from '../../../features/invoicing-workflow/
 import { CHARGES_PRODUCTION_MENU } from '../../../features/charges-workflow/constants/charges-workflow.config';
 import { JOB_CARD_REGISTER_PERMISSION, isDesignerRole, isAdminRole, isDispatchSupervisorRole } from '../../../core/constants/role.constants';
 import { DesignerDashboardService, DesignerNotification } from '../../../core/services/designer-dashboard.service';
+import { AdminNotificationService, AdminNotification } from '../../../core/services/admin-notification.service';
 
 import {
   LucideLayoutDashboard, LucideInbox, LucideUsers, LucideClipboardList, LucideSettings, LucideTrendingUp, LucideUserCog, LucideShield, LucideLock, 
@@ -269,41 +270,22 @@ export class SidebarIconComponent {
             <div class="flex items-center gap-6">
               
               <div class="hidden lg:flex items-center gap-4 text-xs font-semibold text-gray-500 border-r border-gray-200 pr-6">
-                <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-green-500"></span> Shift A</div>
                 <div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">calendar_today</span> {{ currentDate | date:'MMM dd, yyyy' }}</div>
-                <div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">factory</span> Plant 1</div>
               </div>
 
               <!-- Notifications -->
-              <div class="relative">
+              <div *ngIf="isDesignerUser() || isAdminUser()">
                 <button type="button"
                         (click)="toggleNotifications()"
                         class="relative p-2 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition-colors"
                         title="Notifications">
                   <app-sidebar-icon icon="bell" customClass="w-5 h-5"></app-sidebar-icon>
-                  @if (designerNotificationCount() > 0) {
+                  @if (notificationCount() > 0) {
                     <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
-                      {{ designerNotificationCount() > 9 ? '9+' : designerNotificationCount() }}
+                      {{ notificationCount() > 9 ? '9+' : notificationCount() }}
                     </span>
                   }
                 </button>
-                @if (notificationsOpen()) {
-                  <div class="absolute right-0 top-full mt-3 w-80 max-h-96 overflow-y-auto bg-white rounded-xl border border-gray-200 shadow-xl z-50">
-                    <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-                      <span class="text-xs font-bold text-gray-900 uppercase tracking-wider">Notifications</span>
-                    </div>
-                    @if (!designerNotifications().length) {
-                      <p class="px-4 py-6 text-sm text-gray-500 text-center">No notifications</p>
-                    }
-                    @for (n of designerNotifications(); track n.id) {
-                      <button type="button" (click)="openNotification(n)"
-                              class="w-full text-left px-4 py-3 border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                        <p class="text-xs font-bold text-primary-600">{{ n.title }}</p>
-                        <p class="text-[12px] text-gray-700 mt-1">{{ n.message }}</p>
-                      </button>
-                    }
-                  </div>
-                }
               </div>
 
               <!-- Profile Info Mini -->
@@ -321,6 +303,58 @@ export class SidebarIconComponent {
           <router-outlet></router-outlet>
         </main>
       </div>
+
+      <!-- Notifications Side Panel -->
+      @if (notificationsOpen()) {
+        <div class="fixed inset-0 z-[60] flex justify-end" (click)="notificationsOpen.set(false)">
+          <!-- Backdrop -->
+          <div class="absolute inset-0 bg-gray-900/40 backdrop-blur-sm transition-opacity"></div>
+          
+          <!-- Panel -->
+          <div class="relative w-full md:w-1/2 max-w-xl h-full bg-white shadow-2xl flex flex-col" (click)="$event.stopPropagation()">
+            <!-- Header -->
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white shrink-0">
+              <span class="text-lg font-bold text-gray-900 uppercase tracking-wider">Notifications</span>
+              <div class="flex items-center gap-3">
+                @if (isAdminUser() && notificationCount() > 0) {
+                  <button (click)="adminNotificationService.markAllAsRead()" class="text-sm font-semibold text-primary-600 hover:text-primary-800 transition-colors">
+                    Mark all as read
+                  </button>
+                }
+                <button (click)="notificationsOpen.set(false)" class="p-2 text-gray-500 hover:text-gray-900 rounded-full hover:bg-gray-100 transition-colors">
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+              </div>
+            </div>
+            
+            <!-- Content -->
+            <div class="flex-1 overflow-y-auto p-4 bg-gray-50/50">
+              @if (!notifications().length) {
+                <div class="flex flex-col items-center justify-center h-full text-gray-500">
+                  <span class="material-symbols-outlined text-4xl mb-3 text-gray-300">notifications_off</span>
+                  <p class="text-base font-medium">No new notifications</p>
+                </div>
+              }
+              @for (n of notifications(); track n.id) {
+                <button type="button" (click)="openNotification(n)"
+                        class="w-full text-left px-5 py-4 mb-3 border rounded-xl transition-all hover:shadow-md hover:border-gray-200"
+                        [ngClass]="(isAdminUser() && !$any(n).is_read) ? 'bg-primary-50 border-primary-100' : 'bg-white border-gray-100 hover:bg-gray-50'">
+                  <div class="flex justify-between items-start mb-1">
+                    <p class="text-sm font-bold text-primary-600">{{ n.title }}</p>
+                    @if (isAdminUser() && !$any(n).is_read) {
+                      <span class="w-2 h-2 rounded-full bg-primary-600 shrink-0"></span>
+                    }
+                  </div>
+                  <p class="text-sm text-gray-700 leading-relaxed">{{ n.message }}</p>
+                  @if (isAdminUser()) {
+                    <p class="text-xs text-gray-400 mt-2">{{ $any(n).created_at | date:'MMM dd, yyyy h:mm a' }}</p>
+                  }
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      }
 
       <!-- Backdrop for mobile sidebar -->
       <div *ngIf="sidebarOpen()" (click)="sidebarOpen.set(false)" 
@@ -345,12 +379,20 @@ export class LayoutComponent implements OnInit, OnDestroy {
   private readonly pageTitleService = inject(PageTitleService);
   private readonly router = inject(Router);
   private readonly designerDashboard = inject(DesignerDashboardService);
+  readonly adminNotificationService = inject(AdminNotificationService);
   private routerSub?: Subscription;
 
   currentDate = new Date();
   notificationsOpen = signal(false);
+  
   designerNotificationCount = this.designerDashboard.notificationCount;
   designerNotifications = this.designerDashboard.notifications;
+
+  adminNotificationCount = this.adminNotificationService.unreadCount;
+  adminNotifications = this.adminNotificationService.notifications;
+
+  notificationCount = computed(() => this.isDesignerUser() ? this.designerNotificationCount() : (this.isAdminUser() ? this.adminNotificationCount() : 0));
+  notifications = computed(() => this.isDesignerUser() ? this.designerNotifications() : (this.isAdminUser() ? this.adminNotifications() : []));
 
   isJobCardDetailView(): boolean {
     return this.router.url.match(/\/job-cards\/\d+(?:\/edit)?$/) !== null;
@@ -405,6 +447,9 @@ export class LayoutComponent implements OnInit, OnDestroy {
     if (isDesignerRole(this.auth)) {
       this.designerDashboard.load();
     }
+    if (this.isAdminUser()) {
+      this.adminNotificationService.load();
+    }
   }
 
   toggleNotifications(): void {
@@ -412,12 +457,25 @@ export class LayoutComponent implements OnInit, OnDestroy {
     if (isDesignerRole(this.auth) && !this.designerDashboard.data()) {
       this.designerDashboard.load();
     }
+    if (this.isAdminUser() && !this.adminNotifications().length) {
+      this.adminNotificationService.load();
+    }
   }
 
-  openNotification(notification: DesignerNotification): void {
+  openNotification(notification: any): void {
     this.notificationsOpen.set(false);
+    
+    // If it's an admin notification, mark it as read
+    if (this.isAdminUser() && !notification.is_read) {
+      this.adminNotificationService.markAsRead(notification.id);
+    }
+
     if (notification.link_type === 'job_card') {
       this.router.navigate(['/job-cards', notification.link_id]);
+      return;
+    }
+    if (notification.link_type === 'customer') {
+      this.router.navigate(['/customers', notification.link_id]);
       return;
     }
     this.router.navigate(['/inquiries']);
