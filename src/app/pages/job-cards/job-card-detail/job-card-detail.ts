@@ -293,10 +293,12 @@ import {
                   <span [ngClass]="{
                     'text-emerald-500': getStageStatus(stage) === 'Completed',
                     'text-amber-500': getStageStatus(stage) === 'In Progress',
+                    'text-red-500': getStageStatus(stage) === 'Paused',
                     'text-gray-400': getStageStatus(stage) === 'Pending'
                   }">
                     {{ getStageStatus(stage) === 'Completed' ? '✓ Completed' : 
-                       getStageStatus(stage) === 'In Progress' ? '● In Progress' : '— Pending' }}
+                       getStageStatus(stage) === 'In Progress' ? '● In Progress' : 
+                       getStageStatus(stage) === 'Paused' ? '⏸ Paused' : '— Pending' }}
                   </span>
                 </div>
               </ng-container>
@@ -317,10 +319,12 @@ import {
                 <div class="text-[11px] font-medium" [ngClass]="{
                     'text-emerald-500': getStageStatus('Cutting') === 'Completed',
                     'text-amber-500': getStageStatus('Cutting') === 'In Progress',
+                    'text-red-500': getStageStatus('Cutting') === 'Paused',
                     'text-gray-400': getStageStatus('Cutting') === 'Pending'
                   }">
                     {{ getStageStatus('Cutting') === 'Completed' ? '✓ Completed' : 
-                       getStageStatus('Cutting') === 'In Progress' ? '● In Progress' : '— Pending' }}
+                       getStageStatus('Cutting') === 'In Progress' ? '● In Progress' : 
+                       getStageStatus('Cutting') === 'Paused' ? '⏸ Paused' : '— Pending' }}
                 </div>
               </div>
               
@@ -334,10 +338,12 @@ import {
                   <div class="text-[11px] font-medium" [ngClass]="{
                       'text-emerald-500': getStageStatus('Bending') === 'Completed',
                       'text-amber-500': getStageStatus('Bending') === 'In Progress',
+                      'text-red-500': getStageStatus('Bending') === 'Paused',
                       'text-gray-400': getStageStatus('Bending') === 'Pending'
                     }">
                       {{ getStageStatus('Bending') === 'Completed' ? '✓ Completed' : 
-                         getStageStatus('Bending') === 'In Progress' ? '● In Progress' : '— Pending' }}
+                         getStageStatus('Bending') === 'In Progress' ? '● In Progress' : 
+                         getStageStatus('Bending') === 'Paused' ? '⏸ Paused' : '— Pending' }}
                   </div>
                 </ng-container>
                 <div *ngIf="!card.bending_required" class="text-[11px] text-gray-400 font-medium">Not Required</div>
@@ -524,6 +530,24 @@ import {
               </div>
             </div>
 
+            <div *ngIf="stopLogs().length > 0" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+              <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Production Pauses</h3>
+              <div class="space-y-2 text-[11px]">
+                <div *ngFor="let log of stopLogs()" class="flex flex-col border border-gray-100 rounded-lg p-2 bg-gray-50/50 gap-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-gray-900">{{ log.stage }} Stopped: {{ log.stop_reason }}</span>
+                    <span class="text-gray-500">{{ displayDate(log.stopped_at) }}</span>
+                  </div>
+                  <div *ngIf="log.stop_reason_note" class="text-gray-600 text-[10px]">{{ log.stop_reason_note }}</div>
+                  <div class="flex items-center justify-between border-t border-gray-100 pt-1 mt-1">
+                    <span class="text-gray-500">By: {{ log.stoppedByUser?.name || 'Unknown' }}</span>
+                    <span *ngIf="log.resumed_at" class="text-emerald-600 font-semibold">Resumed: {{ displayDate(log.resumed_at) }} ({{ log.resumedByUser?.name || 'Unknown' }})</span>
+                    <span *ngIf="!log.resumed_at" class="text-amber-600 font-semibold">Currently Paused</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div *ngIf="sortedInvoices().length > 0 && canViewInvoices()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
               <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Generated Invoices</h3>
               <div class="space-y-2 text-[11px]">
@@ -657,6 +681,7 @@ export class JobCardDetailComponent implements OnInit {
   bendingOperators = signal<any[]>([]);
   designers = signal<any[]>([]);
   qcInspections = signal<any[]>([]);
+  stopLogs = signal<any[]>([]);
   invoices = signal<any[]>([]);
   printTarget = signal<'job-card' | 'invoice' | 'challan' | null>(null);
 
@@ -737,7 +762,7 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   // --- Production Status Helpers ---
-  getStageStatus(stage: string): 'Completed' | 'In Progress' | 'Pending' | 'Not Required' {
+  getStageStatus(stage: string): 'Completed' | 'In Progress' | 'Paused' | 'Pending' | 'Not Required' {
     const card = this.jobCard();
     if (!card) return 'Pending';
     
@@ -749,7 +774,7 @@ export class JobCardDetailComponent implements OnInit {
     }
     if (stage === 'Cutting') {
       if (currentIndex >= statuses.indexOf('Cutting QC')) return 'Completed';
-      if (currentIndex === statuses.indexOf('Cutting')) return 'In Progress';
+      if (currentIndex === statuses.indexOf('Cutting')) return card.is_paused ? 'Paused' : 'In Progress';
       return 'Pending';
     }
     if (stage === 'Cutting QC') {
@@ -763,7 +788,7 @@ export class JobCardDetailComponent implements OnInit {
     if (stage === 'Bending') {
       if (!card.bending_required) return 'Not Required';
       if (currentIndex >= statuses.indexOf('Bending QC')) return 'Completed';
-      if (currentIndex === statuses.indexOf('Bending')) return 'In Progress';
+      if (currentIndex === statuses.indexOf('Bending')) return card.is_paused ? 'Paused' : 'In Progress';
       return 'Pending';
     }
     if (stage === 'Bending QC') {
@@ -1622,6 +1647,10 @@ export class JobCardDetailComponent implements OnInit {
         this.loadOperatorOptions();
         this.loadQcInspections(Number(id));
         this.loadInvoices(Number(id));
+        this.api.get<any>(`job-cards/${id}/stop-logs`).subscribe({
+          next: (logs) => this.stopLogs.set(logs),
+          error: (err) => console.error('Failed to load stop logs', err),
+        });
       },
       error: () => this.notification.error('Failed to load Job Card details.')
     });

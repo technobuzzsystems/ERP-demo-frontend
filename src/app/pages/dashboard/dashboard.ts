@@ -102,6 +102,8 @@ interface DashboardData {
   criticalJobs: JobCardItem[];
   blockedJobs?: BlockedJobItem[];
   blockedJobsCount?: number;
+  pausedJobs?: any[];
+  pausedJobsCount?: number;
   recentActivities: Array<{
     id: string;
     title: string;
@@ -354,6 +356,72 @@ interface DashboardData {
                                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-[11px] font-semibold cursor-pointer transition-colors">
                           <span class="material-symbols-outlined text-[14px]">lock_open</span>
                           {{ unblockingJobId() === job.id ? 'Activating...' : 'Activate' }}
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+
+        <!-- Paused Jobs (Admin view) -->
+        @if (isAdmin() && (dashboardData()?.pausedJobsCount || 0) > 0) {
+          <div class="bg-white border border-amber-200/80 rounded-2xl p-6 shadow-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-sm sm:text-base font-bold text-slate-900">Paused Jobs</h2>
+                  <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
+                    {{ dashboardData()?.pausedJobsCount }}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  Jobs stopped by operators during production.
+                </p>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left">
+                <thead>
+                  <tr class="border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-400">
+                    <th class="pb-2 pr-3 font-semibold">Job</th>
+                    <th class="pb-2 pr-3 font-semibold">Customer</th>
+                    <th class="pb-2 pr-3 font-semibold">Stage</th>
+                    <th class="pb-2 pr-3 font-semibold">Reason</th>
+                    <th class="pb-2 pr-3 font-semibold">Operator</th>
+                    <th class="pb-2 font-semibold text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (job of dashboardData()?.pausedJobs || []; track job.id) {
+                    <tr class="border-b border-slate-50 last:border-0">
+                      <td class="py-3 pr-3">
+                        <button type="button" (click)="openJobCard(job.id)"
+                                class="text-xs font-bold text-emerald-700 hover:underline cursor-pointer">
+                          {{ job.job_id }}
+                        </button>
+                        <div class="text-[10px] text-slate-400 mt-0.5">{{ job.material }}</div>
+                      </td>
+                      <td class="py-3 pr-3 text-xs text-slate-700 font-medium">{{ job.client }}</td>
+                      <td class="py-3 pr-3">
+                        <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold border border-amber-100">
+                          {{ job.stage }}
+                        </span>
+                      </td>
+                      <td class="py-3 pr-3 text-xs text-slate-600 max-w-[220px]">
+                        <span class="font-semibold">{{ job.reason }}</span>
+                        <div class="text-[10px] text-slate-500 mt-0.5" *ngIf="job.note">{{ job.note }}</div>
+                      </td>
+                      <td class="py-3 pr-3 text-[11px] text-slate-500">
+                        {{ job.paused_by }}
+                      </td>
+                      <td class="py-3 text-right">
+                        <button type="button" (click)="openJobCard(job.id)"
+                                class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-bold shadow-sm transition-colors">
+                          View
                         </button>
                       </td>
                     </tr>

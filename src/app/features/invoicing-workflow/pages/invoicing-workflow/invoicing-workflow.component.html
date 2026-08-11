@@ -162,17 +162,48 @@
   }
 
   @if (!loading() && (jobCards().length || invoices().length)) {
-    <div class="flex items-center justify-between pt-2 text-xs text-gray-500">
-      <span>
-        Showing {{ activeTab() === 'pending' ? jobCards().length : invoices().length }} of {{ total() }}
-        {{ activeTab() === 'pending' ? 'jobs' : 'invoices' }}
-      </span>
-      <div class="flex items-center gap-2">
-        <button type="button" [disabled]="page() <= 1 || loading()" (click)="goToPage(page() - 1)"
-                class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">Previous</button>
-        <span>Page {{ page() }} / {{ totalPages() }}</span>
-        <button type="button" [disabled]="page() >= totalPages() || loading()" (click)="goToPage(page() + 1)"
-                class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">Next</button>
+        <div class="flex flex-col sm:flex-row items-center justify-between pt-4 pb-2 text-xs text-gray-500 border-t border-gray-100 mt-4 gap-4">
+      <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
+        <div class="flex items-center gap-2">
+          <span>Items per page:</span>
+          <select [ngModel]="limit()" (ngModelChange)="onLimitChange($event)"
+                  class="px-2 py-1.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-white transition-colors text-xs font-medium text-gray-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 cursor-pointer">
+            @for (opt of limitOptions; track opt) {
+              <option [value]="opt">{{ opt }}</option>
+            }
+          </select>
+        </div>
+        <span class="font-medium text-gray-600 hidden sm:inline">
+          Showing {{ total() === 0 ? 0 : (page() - 1) * limit() + 1 }} - {{ Math.min(page() * limit(), total()) }} of {{ total() }}
+        </span>
+        <!-- Mobile only showing -->
+        <span class="font-medium text-gray-600 sm:hidden">
+          {{ total() === 0 ? 0 : (page() - 1) * limit() + 1 }}-{{ Math.min(page() * limit(), total()) }} / {{ total() }}
+        </span>
+      </div>
+      
+      <div class="flex items-center gap-1.5 w-full sm:w-auto justify-between sm:justify-end bg-gray-50/50 p-1 rounded-xl border border-gray-100">
+        <button type="button" [disabled]="page() <= 1 || loading()" (click)="goToPage(1)" title="First Page"
+                class="flex items-center justify-center w-8 h-8 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-white hover:shadow-sm disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:shadow-none transition-all">
+          <span class="material-symbols-outlined text-[18px]">keyboard_double_arrow_left</span>
+        </button>
+        <button type="button" [disabled]="page() <= 1 || loading()" (click)="goToPage(page() - 1)" title="Previous Page"
+                class="flex items-center justify-center w-8 h-8 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-white hover:shadow-sm disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:shadow-none transition-all">
+          <span class="material-symbols-outlined text-[18px]">chevron_left</span>
+        </button>
+        
+        <div class="flex items-center justify-center px-2 min-w-[3rem] font-semibold text-gray-700">
+          {{ page() }} / {{ totalPages() || 1 }}
+        </div>
+        
+        <button type="button" [disabled]="page() >= totalPages() || loading()" (click)="goToPage(page() + 1)" title="Next Page"
+                class="flex items-center justify-center w-8 h-8 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-white hover:shadow-sm disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:shadow-none transition-all">
+          <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+        </button>
+        <button type="button" [disabled]="page() >= totalPages() || loading()" (click)="goToPage(totalPages())" title="Last Page"
+                class="flex items-center justify-center w-8 h-8 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-white hover:shadow-sm disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:shadow-none transition-all">
+          <span class="material-symbols-outlined text-[18px]">keyboard_double_arrow_right</span>
+        </button>
       </div>
     </div>
   }

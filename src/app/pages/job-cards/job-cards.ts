@@ -224,14 +224,15 @@ interface JobCardListResponse {
                   <td class="py-2 px-3 align-middle">
                     <span class="px-2 py-0.5 text-[10px] font-semibold uppercase rounded-full tracking-wider border whitespace-nowrap inline-block"
                           [ngClass]="{
-                            'bg-orange-50 text-orange-600 border-orange-200': card.status === 'Pending',
-                            'bg-blue-50 text-blue-600 border-blue-200': card.status === 'Cutting' || card.status === 'Bending',
-                            'bg-purple-50 text-purple-600 border-purple-200': card.status === 'Cutting QC' || card.status === 'Bending QC',
-                            'bg-cyan-50 text-cyan-600 border-cyan-200': card.status === 'Dispatch' || card.status === 'Invoicing',
-                            'bg-emerald-50 text-emerald-600 border-emerald-200': card.status === 'Completed',
-                            'bg-red-50 text-red-600 border-red-200': card.status === 'Cancelled'
+                            'bg-amber-50 text-amber-600 border-amber-200': card.is_paused,
+                            'bg-orange-50 text-orange-600 border-orange-200': !card.is_paused && card.status === 'Pending',
+                            'bg-blue-50 text-blue-600 border-blue-200': !card.is_paused && (card.status === 'Cutting' || card.status === 'Bending'),
+                            'bg-purple-50 text-purple-600 border-purple-200': !card.is_paused && (card.status === 'Cutting QC' || card.status === 'Bending QC'),
+                            'bg-cyan-50 text-cyan-600 border-cyan-200': !card.is_paused && (card.status === 'Dispatch' || card.status === 'Invoicing'),
+                            'bg-emerald-50 text-emerald-600 border-emerald-200': !card.is_paused && card.status === 'Completed',
+                            'bg-red-50 text-red-600 border-red-200': !card.is_paused && card.status === 'Cancelled'
                           }">
-                      {{ card.status }}
+                      {{ card.is_paused ? 'PAUSED' : card.status }}
                     </span>
                   </td>
                   <td class="py-2 px-3 align-middle text-right">

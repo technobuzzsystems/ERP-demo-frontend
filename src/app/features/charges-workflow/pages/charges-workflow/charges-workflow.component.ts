@@ -28,7 +28,15 @@ export class ChargesWorkflowComponent implements OnInit, OnDestroy {
   loading = signal(false);
   total = signal(0);
   page = signal(1);
-  limit = signal(12);
+  limit = signal(25);
+  limitOptions = [5, 10, 25, 50];
+  Math = Math;
+
+  onLimitChange(newLimit: number | string): void {
+    this.limit.set(Number(newLimit));
+    this.page.set(1);
+    this.reload$.next();
+  }
   totalPages = signal(1);
   searchQuery = '';
 
@@ -47,7 +55,7 @@ export class ChargesWorkflowComponent implements OnInit, OnDestroy {
           this.total.set(res.total ?? 0);
           this.page.set(res.page ?? 1);
           this.limit.set(res.limit ?? 12);
-          this.totalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 12))));
+          this.totalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 25))));
           this.loading.set(false);
         },
         error: () => {
