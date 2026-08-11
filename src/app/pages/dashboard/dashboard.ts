@@ -89,6 +89,7 @@ interface DashboardData {
   pendingChargesCount: number;
   pendingInquiries: number;
   totalCustomers: number;
+  blockedCustomersCount?: number;
   activeMachines: number;
   oeePercentage: number;
   jobsInCutting: number;
@@ -177,6 +178,26 @@ interface DashboardData {
             </div>
           </div>
         </div>
+
+        <!-- Blocked Customers Alert -->
+        @if (dashboardData()?.blockedCustomersCount) {
+          <a routerLink="/customers" [queryParams]="{ is_blocked: 'true' }"
+             class="flex items-center justify-between bg-red-50 border border-red-200 rounded-xl p-4 shadow-sm hover:shadow-md transition-all group cursor-pointer animate-in slide-in-from-top-2 duration-300">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center text-red-600 border border-red-200">
+                <span class="material-symbols-outlined text-[22px]">block</span>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-red-800 tracking-tight">Attention Required: Blocked Customers</h3>
+                <p class="text-xs text-red-600 mt-0.5">There {{ dashboardData()?.blockedCustomersCount === 1 ? 'is' : 'are' }} <strong class="font-extrabold">{{ dashboardData()?.blockedCustomersCount }}</strong> blocked customer{{ dashboardData()?.blockedCustomersCount === 1 ? '' : 's' }} that require review to be unlocked.</p>
+              </div>
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-red-100 rounded-lg text-red-700 text-xs font-semibold group-hover:bg-red-200 transition-colors">
+              <span>View Customers</span>
+              <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+            </div>
+          </a>
+        }
 
         <!-- Core KPI Statistics Grid -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">

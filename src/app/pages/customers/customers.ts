@@ -220,13 +220,13 @@ interface CustomerListResponse {
             <div class="grid grid-cols-2 gap-4">
               <div>
                 <label class="block text-gray-500 mb-1">Mobile <span class="text-rose-500">*</span></label>
-                <input type="text" [(ngModel)]="newMobile" name="newMobile" required pattern="^[6-9][0-9]{9}$" maxlength="10" #mobileCtrl="ngModel"
+                <input type="text" [(ngModel)]="newMobile" name="newMobile" required pattern="^[0-9]{10}$" maxlength="10" #mobileCtrl="ngModel"
                        (input)="newMobile = newMobile.replace(/[^0-9]/g, '').slice(0, 10)"
                        placeholder="10-digit mobile (e.g. 9876543210)"
                        class="w-full p-2.5 rounded-lg bg-white border outline-none transition-colors"
                        [ngClass]="mobileCtrl.invalid && mobileCtrl.touched ? 'border-rose-500 focus:border-rose-500 ring-1 ring-rose-500/20' : 'border-gray-200 focus:border-emerald-500'">
                 <div *ngIf="mobileCtrl.invalid && mobileCtrl.touched" class="text-rose-500 mt-1 text-[10px] font-medium">
-                  Please enter a valid 10-digit mobile number starting with 6-9
+                  Please enter a valid 10-digit mobile number
                 </div>
               </div>
               <div>
@@ -373,6 +373,12 @@ export class CustomersComponent implements OnInit, OnDestroy {
       .subscribe(this.handleCustomerResponse());
 
     this.loadCustomers();
+
+    const isBlocked = this.route.snapshot.queryParamMap.get('is_blocked');
+    if (isBlocked === 'true') {
+      this.blockedFilter = 'true';
+      this.onFilterChange();
+    }
 
     const ledgerId = this.route.snapshot.queryParamMap.get('ledger');
     if (ledgerId) {
@@ -534,8 +540,8 @@ export class CustomersComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (!/^[6-9]\d{9}$/.test(this.newMobile)) {
-      this.notification.error('Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.');
+    if (!/^\d{10}$/.test(this.newMobile)) {
+      this.notification.error('Please enter a valid 10-digit mobile number.');
       return;
     }
 
