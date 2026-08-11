@@ -87,6 +87,18 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
           this.limit.set(res.limit ?? 12);
           this.totalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 25))));
           this.loading.set(false);
+          
+          // Check for auto-open inspection modal
+          const inspectJobId = this.route.snapshot.queryParamMap.get('inspectJob');
+          if (inspectJobId) {
+            const job = (res.jobCards ?? []).find((j: any) => j.id == inspectJobId);
+            if (job) {
+              // Defer to allow UI to render first
+              setTimeout(() => this.openInspectionMenu(job), 100);
+            }
+            // Clear the query parameter so it doesn't trigger again on reload
+            this.router.navigate([], { queryParams: { inspectJob: null }, queryParamsHandling: 'merge', replaceUrl: true });
+          }
         },
         error: (err: { error?: { error?: string } }) => {
           this.loading.set(false);
