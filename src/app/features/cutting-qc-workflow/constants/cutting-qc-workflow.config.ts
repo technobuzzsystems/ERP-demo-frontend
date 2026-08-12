@@ -77,7 +77,10 @@ export function operatorLabel(job: { machineOperatorUser?: { full_name?: string 
   return job.machineOperatorUser?.full_name || job.machine_operator || 'Unassigned';
 }
 
-export function rejectReasonLabel(job: { cutting_qc_reject_reason?: string | null; cutting_qc_reject_note?: string | null }): string {
+export function rejectReasonLabel(job: any): string {
+  if (job.is_qc_blocked) {
+    return job.qc_block_reason || job.cutting_qc_qty_deviation_reason || 'N/A';
+  }
   if (!job.cutting_qc_reject_reason) return 'N/A';
   if (job.cutting_qc_reject_reason === 'Other' && job.cutting_qc_reject_note) {
     return job.cutting_qc_reject_note;

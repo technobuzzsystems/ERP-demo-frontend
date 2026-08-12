@@ -55,7 +55,7 @@
                       <span class="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded border bg-emerald-500/10 border-emerald-500/20 text-emerald-600 truncate max-w-[120px]" [title]="passedStatusLabel(job)">Passed: {{ passedStatusLabel(job) }}</span>
                     }
                     @if (activeTab() === 'rejected') {
-                      <span class="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded border bg-rose-500/10 border-rose-500/20 text-rose-600 truncate max-w-[120px]" [title]="rejectReasonLabel(job)">Rejected: {{ rejectReasonLabel(job) }}</span>
+                      <span class="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded border bg-rose-500/10 border-rose-500/20 text-rose-600 truncate max-w-[150px]" [title]="rejectReasonLabel(job)">{{ job.is_qc_blocked ? 'Blocked' : 'Rejected' }}: {{ rejectReasonLabel(job) }}</span>
                     }
                   </div>
                 </div>
