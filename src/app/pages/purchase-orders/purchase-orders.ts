@@ -314,32 +314,47 @@ interface POLineItem {
           </div>
 
           <div *ngFor="let line of logsData()?.lines || []" class="p-4 rounded-xl border border-gray-200 bg-gray-50/40 space-y-3">
-            <div class="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <div class="font-semibold text-gray-900 text-sm">{{ line.item_name }}</div>
-                <div class="text-[10px] text-gray-500 font-mono mt-1">
-                  Ordered {{ line.ordered?.quantity }}
-                  · {{ line.ordered?.thickness }}{{ line.ordered?.thickness_unit || 'mm' }}
-                  · {{ line.ordered?.length_mm }}×{{ line.ordered?.width_mm }} mm
-                </div>
-              </div>
-              <div class="text-right text-xs">
-                <div class="font-mono text-gray-700">Received {{ line.received?.quantity || 0 }}</div>
-                <span class="inline-block mt-1 px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase"
-                      [ngClass]="{
-                        'bg-slate-500/10 text-gray-600 border border-slate-500/20': line.variance_type === 'NONE',
-                        'bg-amber-500/10 text-amber-600 border border-amber-500/20': line.variance_type === 'LESS',
-                        'bg-rose-500/10 text-rose-600 border border-rose-500/20': line.variance_type === 'MORE'
-                      }">
-                  {{ line.variance_type === 'NONE' ? 'Match' : (line.variance_type === 'MORE' ? 'More' : 'Less') }}
-                  <span *ngIf="line.variance_qty"> ({{ line.variance_qty > 0 ? '+' : '' }}{{ line.variance_qty }})</span>
-                </span>
-              </div>
+            <div class="font-semibold text-gray-900 text-sm">{{ line.item_name }}</div>
+            <div class="text-[10px] text-gray-500 font-mono">
+              {{ line.ordered?.thickness }}{{ line.ordered?.thickness_unit || 'mm' }}
+              · {{ line.ordered?.length_mm }}×{{ line.ordered?.width_mm }} mm
             </div>
 
-            <div *ngIf="line.discrepancy_reasons?.length" class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
-              <span class="font-semibold">Reason(s):</span>
-              {{ line.discrepancy_reasons.join(' · ') }}
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div class="p-3 rounded-xl bg-white border border-gray-200">
+                <div class="text-[10px] text-gray-500 uppercase font-semibold mb-1">Ordered Qty</div>
+                <div class="font-mono font-bold text-gray-900 text-sm">{{ line.ordered?.quantity }}</div>
+              </div>
+              <div class="p-3 rounded-xl bg-white border border-gray-200">
+                <div class="text-[10px] text-gray-500 uppercase font-semibold mb-1">Received Qty</div>
+                <div class="font-mono font-bold text-sky-700 text-sm">{{ line.received?.quantity || 0 }}</div>
+              </div>
+              <div class="p-3 rounded-xl bg-white border border-gray-200">
+                <div class="text-[10px] text-gray-500 uppercase font-semibold mb-1">Difference</div>
+                <div class="font-mono font-bold text-sm"
+                     [class.text-gray-700]="line.variance_type === 'NONE'"
+                     [class.text-amber-600]="line.variance_type === 'LESS'"
+                     [class.text-rose-600]="line.variance_type === 'MORE'">
+                  {{ line.variance_qty > 0 ? '+' : '' }}{{ line.variance_qty || 0 }}
+                  <span class="text-[9px] ml-1 uppercase">{{ line.variance_type === 'NONE' ? 'Match' : line.variance_type }}</span>
+                </div>
+              </div>
+              <div class="p-3 rounded-xl border"
+                   [class.bg-white]="line.variance_type === 'NONE'"
+                   [class.border-gray-200]="line.variance_type === 'NONE'"
+                   [class.bg-amber-50]="line.variance_type !== 'NONE'"
+                   [class.border-amber-200]="line.variance_type !== 'NONE'">
+                <div class="text-[10px] uppercase font-semibold mb-1"
+                     [class.text-gray-500]="line.variance_type === 'NONE'"
+                     [class.text-amber-700]="line.variance_type !== 'NONE'">
+                  Why not same
+                </div>
+                <div class="text-xs font-semibold"
+                     [class.text-gray-500]="!line.discrepancy_reasons?.length"
+                     [class.text-amber-800]="line.discrepancy_reasons?.length">
+                  {{ line.discrepancy_reasons?.length ? line.discrepancy_reasons.join(' · ') : (line.variance_type === 'NONE' ? 'Same as ordered' : '—') }}
+                </div>
+              </div>
             </div>
 
             <div class="overflow-x-auto" *ngIf="line.receipts?.length">
@@ -347,30 +362,25 @@ interface POLineItem {
                 <thead>
                   <tr class="text-gray-500 border-b border-gray-200">
                     <th class="py-2 px-2">When</th>
-                    <th class="py-2 px-2 text-right">Qty</th>
+                    <th class="py-2 px-2 text-right">Ordered</th>
+                    <th class="py-2 px-2 text-right">Received</th>
                     <th class="py-2 px-2">Thickness</th>
                     <th class="py-2 px-2">Size</th>
-                    <th class="py-2 px-2">Variance</th>
-                    <th class="py-2 px-2">Reason</th>
+                    <th class="py-2 px-2">Why not same</th>
                     <th class="py-2 px-2">By</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr *ngFor="let receipt of line.receipts" class="border-b border-gray-100">
                     <td class="py-2 px-2 font-mono text-gray-700">{{ receipt.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
+                    <td class="py-2 px-2 text-right font-mono">{{ receipt.quantity_ordered }}</td>
                     <td class="py-2 px-2 text-right font-mono font-semibold">{{ receipt.quantity_received_now }}</td>
                     <td class="py-2 px-2 font-mono">{{ receipt.thickness }} {{ receipt.thickness_unit }}</td>
                     <td class="py-2 px-2 font-mono">{{ receipt.length_mm }} × {{ receipt.width_mm }}</td>
-                    <td class="py-2 px-2">
-                      <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase"
-                            [ngClass]="{
-                              'bg-slate-100 text-gray-600': receipt.variance_type === 'NONE',
-                              'bg-amber-100 text-amber-700': receipt.variance_type === 'LESS',
-                              'bg-rose-100 text-rose-700': receipt.variance_type === 'MORE',
-                              'bg-indigo-100 text-indigo-700': receipt.variance_type === 'SIZE_CHANGE'
-                            }">{{ receipt.variance_type }}</span>
+                    <td class="py-2 px-2 text-gray-700 max-w-[240px]">
+                      <span *ngIf="receipt.discrepancy_reason" class="text-amber-700 font-semibold">{{ receipt.discrepancy_reason }}</span>
+                      <span *ngIf="!receipt.discrepancy_reason" class="text-gray-400">—</span>
                     </td>
-                    <td class="py-2 px-2 text-gray-700 max-w-[220px]">{{ receipt.discrepancy_reason || '—' }}</td>
                     <td class="py-2 px-2 text-gray-500">{{ receipt.createdByUser?.full_name || '—' }}</td>
                   </tr>
                 </tbody>
