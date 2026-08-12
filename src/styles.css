@@ -82,6 +82,38 @@ body:has(.fixed.inset-0) {
     print-color-adjust: exact;
   }
 
+  /* Specific Print Rules for PO Modal */
+  body:has(#printable-po) * {
+    visibility: hidden;
+  }
+  
+  body:has(#printable-po) #printable-po,
+  body:has(#printable-po) #printable-po * {
+    visibility: visible;
+  }
+  
+  body:has(#printable-po) #printable-po {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+  
+  body:has(#printable-po) #printable-po > div {
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+  }
+
   /* Hide app shell: sidebar, header, mobile backdrop */
   app-layout aside,
   app-layout .app-header,
