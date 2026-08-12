@@ -204,10 +204,11 @@ interface DashboardData {
 
           <!-- Card 4: Jobs Ready / Dispatch -->
           @if (hasPermission('production.view') || isAdmin()) {
-            <div class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+            <a routerLink="/job-cards" [queryParams]="{ status: 'Dispatch' }"
+               class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-teal-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Ready for Dispatch</span>
-                <div class="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center border border-teal-100">
+                <div class="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center border border-teal-100 group-hover:bg-teal-100 transition-colors">
                   <span class="material-symbols-outlined text-[20px]">local_shipping</span>
                 </div>
               </div>
@@ -221,7 +222,7 @@ interface DashboardData {
                   <span class="font-bold text-emerald-700">{{ dashboardData()?.oeePercentage || 92 }}%</span>
                 </div>
               </div>
-            </div>
+            </a>
           }
 
           <!-- Card 5: Blocked Customers -->
