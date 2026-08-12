@@ -244,7 +244,7 @@
           Approve & Pass QC
         </button>
       } @else {
-        <button (click)="saveDraft()" [disabled]="saving()" class="px-8 py-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-500 transition-colors shadow-sm disabled:opacity-50">
+        <button (click)="submitAction('save')" [disabled]="saving()" class="px-8 py-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-500 transition-colors shadow-sm disabled:opacity-50">
           Save Inspection Report
         </button>
       }

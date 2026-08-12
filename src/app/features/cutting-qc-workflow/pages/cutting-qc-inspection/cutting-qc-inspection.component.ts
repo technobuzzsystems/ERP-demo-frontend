@@ -194,7 +194,7 @@ export class CuttingQcInspectionComponent implements OnInit {
       });
   }
 
-  submitAction(action: 'pass' | 'rework' | 'reject' | 'skip') {
+  submitAction(action: 'pass' | 'rework' | 'reject' | 'skip' | 'save') {
     if ((action === 'pass' || action === 'skip') && this.jobCard()?.is_qc_blocked) {
       this.notification.error(
         'Job is blocked due to QC mismatch. Admin must activate the job before it can proceed.'
@@ -233,7 +233,7 @@ export class CuttingQcInspectionComponent implements OnInit {
     this.saveAndSubmit('reject');
   }
 
-  saveAndSubmit(action: 'pass' | 'rework' | 'reject' | 'skip') {
+  saveAndSubmit(action: 'pass' | 'rework' | 'reject' | 'skip' | 'save') {
     if (!this.inspectionId()) return;
     this.saving.set(true);
 
@@ -261,7 +261,9 @@ export class CuttingQcInspectionComponent implements OnInit {
         next: () => {
           const message = action === 'skip'
             ? 'Cutting inspection skipped. Job moved to next stage.'
-            : `QC Inspection ${action === 'pass' ? 'Passed' : (action === 'rework' ? 'Sent to Rework' : 'Rejected')} successfully`;
+            : action === 'save'
+              ? 'Inspection report saved successfully'
+              : `QC Inspection ${action === 'pass' ? 'Passed' : (action === 'rework' ? 'Sent to Rework' : 'Rejected')} successfully`;
           this.notification.success(message);
           this.router.navigate(['/production/cutting-qc']);
         },
