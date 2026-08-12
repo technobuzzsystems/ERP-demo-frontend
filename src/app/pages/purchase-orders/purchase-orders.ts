@@ -13,6 +13,10 @@ interface POLineItem {
   unit_id: number;
   unit_short?: string;
   quantity: number;
+  thickness: number;
+  thickness_unit: string;
+  length_mm: number;
+  width_mm: number;
   last_purchase_price: number;
   current_purchase_price: number;
   item_has_gst: boolean;
@@ -112,6 +116,8 @@ interface POLineItem {
                 <td class="py-4 px-3 font-bold text-emerald-400">₹{{ po.grand_total | number:'1.2-2' }}</td>
                 <td class="py-4 px-3 text-right space-x-1.5 whitespace-nowrap">
                   <button (click)="viewPODetails(po.id)" class="px-2.5 py-1.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-500 hover:text-white rounded-lg font-semibold">View</button>
+                  <button *ngIf="canView()" (click)="openLogsModal(po)"
+                          class="px-2.5 py-1.5 bg-indigo-500/10 hover:bg-indigo-500 text-indigo-600 hover:text-white rounded-lg font-semibold">Logs</button>
                   <button *ngIf="canReceive() && po.status !== 'Received'" (click)="openReceiveModal(po)"
                           class="px-2.5 py-1.5 bg-sky-500/10 hover:bg-sky-500 text-sky-600 hover:text-white rounded-lg font-semibold">Receive</button>
                   <button *ngIf="canEdit() && po.status !== 'Received' && po.status !== 'Partial'" (click)="openEditModal(po)" class="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white rounded-lg font-semibold">Edit</button>
@@ -159,6 +165,8 @@ interface POLineItem {
               <thead>
                 <tr class="text-gray-500 border-b border-gray-200 ">
                   <th class="py-2 px-2">Item</th>
+                  <th class="py-2 px-2">Thickness</th>
+                  <th class="py-2 px-2">Size (L×W)</th>
                   <th class="py-2 px-2 text-right">Ordered</th>
                   <th class="py-2 px-2 text-right">Received</th>
                   <th class="py-2 px-2">Unit</th>
@@ -170,6 +178,14 @@ interface POLineItem {
               <tbody>
                 <tr *ngFor="let item of selectedPODetails().items" class="border-b border-slate-900">
                   <td class="py-3 px-2 font-semibold text-gray-900">{{ item.item_name }}</td>
+                  <td class="py-3 px-2 font-mono text-gray-700">
+                    <span *ngIf="item.thickness != null">{{ item.thickness }} {{ item.thickness_unit || 'mm' }}</span>
+                    <span *ngIf="item.thickness == null" class="text-gray-400">—</span>
+                  </td>
+                  <td class="py-3 px-2 font-mono text-gray-700">
+                    <span *ngIf="item.length_mm && item.width_mm">{{ item.length_mm }} × {{ item.width_mm }}</span>
+                    <span *ngIf="!item.length_mm || !item.width_mm" class="text-gray-400">—</span>
+                  </td>
                   <td class="py-3 px-2 text-right font-mono">{{ item.quantity }}</td>
                   <td class="py-3 px-2 text-right font-mono">{{ item.quantity_received || 0 }}</td>
                   <td class="py-3 px-2">{{ item.unit?.short_name }}</td>
@@ -257,6 +273,18 @@ interface POLineItem {
                   <input type="number" min="1" step="1" [(ngModel)]="line.quantity" [name]="'recv_qty_' + i"
                          class="w-full p-2 rounded-lg bg-white border border-gray-200 font-mono text-gray-900">
                 </div>
+                <div class="md:col-span-3 flex items-end">
+                  <label class="flex items-center gap-2 text-xs font-semibold text-gray-700 pb-2">
+                    <input type="checkbox" [(ngModel)]="line.is_final" [name]="'recv_final_' + i" class="accent-sky-600">
+                    Final delivery for this line
+                  </label>
+                </div>
+                <div class="md:col-span-3" *ngIf="needsReceiveReason(line)">
+                  <label class="block text-amber-600 mb-1 font-semibold">Reason (more / less / size change)</label>
+                  <input type="text" [(ngModel)]="line.discrepancy_reason" [name]="'recv_reason_' + i"
+                         placeholder="Why qty or size differs from ordered..."
+                         class="w-full p-2 rounded-lg bg-white border border-amber-300 font-mono text-gray-900">
+                </div>
               </div>
             </div>
           </div>
@@ -268,6 +296,96 @@ interface POLineItem {
                     class="px-5 py-2 bg-sky-600 hover:bg-sky-500 rounded-lg font-bold text-white text-xs">
               Confirm Receive & Update Stock
             </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Logs Modal -->
+      <div *ngIf="showLogsModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div class="w-full max-w-5xl p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-4 max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between border-b border-gray-200 pb-3">
+            <div>
+              <h3 class="font-bold text-lg text-gray-900">PO Receive Logs</h3>
+              <p class="text-xs text-gray-500 mt-1">
+                {{ logsData()?.po_number }} — ordered vs received by thickness &amp; size
+              </p>
+            </div>
+            <button type="button" (click)="closeLogsModal()" class="text-gray-500 hover:text-gray-800 text-lg">✕</button>
+          </div>
+
+          <div *ngFor="let line of logsData()?.lines || []" class="p-4 rounded-xl border border-gray-200 bg-gray-50/40 space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div class="font-semibold text-gray-900 text-sm">{{ line.item_name }}</div>
+                <div class="text-[10px] text-gray-500 font-mono mt-1">
+                  Ordered {{ line.ordered?.quantity }}
+                  · {{ line.ordered?.thickness }}{{ line.ordered?.thickness_unit || 'mm' }}
+                  · {{ line.ordered?.length_mm }}×{{ line.ordered?.width_mm }} mm
+                </div>
+              </div>
+              <div class="text-right text-xs">
+                <div class="font-mono text-gray-700">Received {{ line.received?.quantity || 0 }}</div>
+                <span class="inline-block mt-1 px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase"
+                      [ngClass]="{
+                        'bg-slate-500/10 text-gray-600 border border-slate-500/20': line.variance_type === 'NONE',
+                        'bg-amber-500/10 text-amber-600 border border-amber-500/20': line.variance_type === 'LESS',
+                        'bg-rose-500/10 text-rose-600 border border-rose-500/20': line.variance_type === 'MORE'
+                      }">
+                  {{ line.variance_type === 'NONE' ? 'Match' : (line.variance_type === 'MORE' ? 'More' : 'Less') }}
+                  <span *ngIf="line.variance_qty"> ({{ line.variance_qty > 0 ? '+' : '' }}{{ line.variance_qty }})</span>
+                </span>
+              </div>
+            </div>
+
+            <div *ngIf="line.discrepancy_reasons?.length" class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+              <span class="font-semibold">Reason(s):</span>
+              {{ line.discrepancy_reasons.join(' · ') }}
+            </div>
+
+            <div class="overflow-x-auto" *ngIf="line.receipts?.length">
+              <table class="w-full text-left text-[11px]">
+                <thead>
+                  <tr class="text-gray-500 border-b border-gray-200">
+                    <th class="py-2 px-2">When</th>
+                    <th class="py-2 px-2 text-right">Qty</th>
+                    <th class="py-2 px-2">Thickness</th>
+                    <th class="py-2 px-2">Size</th>
+                    <th class="py-2 px-2">Variance</th>
+                    <th class="py-2 px-2">Reason</th>
+                    <th class="py-2 px-2">By</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let receipt of line.receipts" class="border-b border-gray-100">
+                    <td class="py-2 px-2 font-mono text-gray-700">{{ receipt.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
+                    <td class="py-2 px-2 text-right font-mono font-semibold">{{ receipt.quantity_received_now }}</td>
+                    <td class="py-2 px-2 font-mono">{{ receipt.thickness }} {{ receipt.thickness_unit }}</td>
+                    <td class="py-2 px-2 font-mono">{{ receipt.length_mm }} × {{ receipt.width_mm }}</td>
+                    <td class="py-2 px-2">
+                      <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase"
+                            [ngClass]="{
+                              'bg-slate-100 text-gray-600': receipt.variance_type === 'NONE',
+                              'bg-amber-100 text-amber-700': receipt.variance_type === 'LESS',
+                              'bg-rose-100 text-rose-700': receipt.variance_type === 'MORE',
+                              'bg-indigo-100 text-indigo-700': receipt.variance_type === 'SIZE_CHANGE'
+                            }">{{ receipt.variance_type }}</span>
+                    </td>
+                    <td class="py-2 px-2 text-gray-700 max-w-[220px]">{{ receipt.discrepancy_reason || '—' }}</td>
+                    <td class="py-2 px-2 text-gray-500">{{ receipt.createdByUser?.full_name || '—' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p *ngIf="!line.receipts?.length" class="text-xs text-gray-500">No goods received yet for this line.</p>
+          </div>
+
+          <div *ngIf="!(logsData()?.lines || []).length" class="text-center py-6 text-gray-500 text-sm">
+            No line items found.
+          </div>
+
+          <div class="flex justify-end pt-2 border-t border-gray-200">
+            <button type="button" (click)="closeLogsModal()"
+                    class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold text-xs">Close</button>
           </div>
         </div>
       </div>
@@ -320,140 +438,43 @@ interface POLineItem {
 
               <!-- Temporary New Item Row (Placed above the scrollable list container to avoid clipping) -->
               <div *ngIf="showAddRow()"
-                   class="p-4 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/50 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end relative">
+                   class="p-4 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/50 space-y-3 relative">
                 <button type="button" (click)="showAddRow.set(false); resetNewItem()"
                         class="absolute top-2 right-2 text-gray-500 hover:text-gray-700 text-base font-bold" title="Cancel">✕</button>
 
-                <div class="sm:col-span-3 relative item-dropdown-container">
-                  <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Select Item</label>
-                  <div class="relative">
-                    <button type="button" (click)="toggleAddDropdown(); $event.stopPropagation()"
-                            class="w-full p-2 rounded-lg bg-white border border-gray-200 text-left text-xs text-gray-900 flex justify-between items-center outline-none focus:border-emerald-500 min-h-[38px]">
-                      <span *ngIf="newItem().item_id">
-                        <div class="font-semibold text-gray-900">{{ newItem().item_name }}</div>
-                        <div class="text-[9px] font-mono text-gray-500">{{ newItem().short_code || newItem().item_code }}</div>
-                      </span>
-                      <span *ngIf="!newItem().item_id" class="text-gray-500">Search & Select Item...</span>
-                      <span class="text-gray-500 text-[10px]">▼</span>
-                    </button>
-
-                    <div *ngIf="isDropdownOpen()"
-                         class="absolute z-[60] left-0 right-0 top-full mt-1 p-2 rounded-xl bg-white border border-gray-200 shadow-xl space-y-2 max-h-56 overflow-y-auto"
-                         (click)="$event.stopPropagation()">
-                      <input type="text" 
-                             [ngModel]="dropdownSearchQuery()" 
-                             (ngModelChange)="dropdownSearchQuery.set($event)"
-                             name="dropdownSearch"
-                             placeholder="🔍 Search item by name/code..."
-                             class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-[11px] outline-none text-gray-900 focus:border-emerald-500"
-                             (click)="$event.stopPropagation()">
-                      
-                      <div class="space-y-0.5">
-                        <button type="button" *ngFor="let item of filteredCatalogItems()" 
-                                (click)="selectDropdownItem(item); $event.stopPropagation()"
-                                class="w-full p-2 text-left hover:bg-emerald-50 rounded-lg text-[11px] text-gray-900 transition-all flex flex-col border border-transparent hover:border-emerald-100">
-                          <span class="font-semibold">{{ item.item_name }}</span>
-                          <span class="text-[9px] font-mono text-gray-500">{{ item.short_code || item.item_code }}</span>
-                        </button>
-                        <div *ngIf="!filteredCatalogItems().length" class="text-center py-2 text-gray-500 text-[10px]">
-                          No items found
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="sm:col-span-1">
-                  <label class="block text-gray-500 text-[10px] mb-1">Unit</label>
-                  <input type="text" [value]="newItem().unit_short || 'N/A'" readonly
-                         class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-500 text-center text-xs">
-                </div>
-
-                <div class="sm:col-span-1">
-                  <label class="block text-gray-500 text-[10px] mb-1">Quantity</label>
-                  <input type="number" step="1" [(ngModel)]="newItem().quantity" name="new_qty"
-                         (ngModelChange)="calculateNewItemTotals()" required
-                         class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-center text-xs">
-                </div>
-
-                <div class="sm:col-span-1.5">
-                  <label class="block text-gray-500 text-[10px] mb-1">Price (₹)</label>
-                  <input type="number" step="0.01" [(ngModel)]="newItem().current_purchase_price" name="new_price"
-                         (ngModelChange)="calculateNewItemTotals()" required
-                         class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-right text-xs">
-                </div>
-
-                <div class="sm:col-span-1.5">
-                  <label class="block text-gray-500 text-[10px] mb-1">Last Bought</label>
-                  <div class="p-2 text-right font-mono text-gray-500 text-xs">₹{{ newItem().last_purchase_price | number:'1.2-2' }}</div>
-                </div>
-
-                <div class="sm:col-span-1.5">
-                  <label class="block text-gray-500 text-[10px] mb-1">GST</label>
-                  <div *ngIf="newItem().item_has_gst" class="space-y-1">
-                    <label class="flex items-center gap-1.5 cursor-pointer">
-                      <input type="checkbox" [(ngModel)]="newItem().gst_applicable" name="new_gst"
-                             (ngModelChange)="calculateNewItemTotals()" class="accent-emerald-500">
-                      <span class="text-emerald-450 font-semibold text-[10px]">GST</span>
-                    </label>
-                    <div *ngIf="newItem().gst_applicable" class="text-[9px] text-gray-500 font-mono">
-                      {{ newItem().gst_percentage }}%
-                    </div>
-                  </div>
-                  <span *ngIf="!newItem().item_has_gst" class="text-slate-600 text-[10px]">No GST</span>
-                </div>
-
-                <div class="sm:col-span-1.5 text-right">
-                  <label class="block text-emerald-405 text-[10px] mb-1 font-bold">Line Total</label>
-                  <div class="font-mono text-xs font-bold text-emerald-450">₹{{ newItem().grand_total | number:'1.2-2' }}</div>
-                </div>
-
-                <div class="sm:col-span-1 text-right">
-                  <button type="button" (click)="addNewItemToLines()"
-                          class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg shadow-md transition-all">
-                    Add
-                  </button>
-                </div>
-              </div>
-
-              <div class="space-y-3 pr-1">
-                <div *ngFor="let item of lineItems(); let i = index"
-                     class="p-4 rounded-xl border border-gray-200 bg-white grid grid-cols-1 sm:grid-cols-12 gap-3 items-end relative overflow-visible">
-                  <button type="button" (click)="removeLineItem(i); $event.stopPropagation()"
-                          class="absolute top-2 right-2 z-30 w-7 h-7 flex items-center justify-center rounded-md bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white text-sm font-bold shadow-sm border border-rose-200"
-                          title="Remove from this PO">✕</button>
-
-                  <div class="sm:col-span-3 relative item-dropdown-container z-20">
-                    <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Item</label>
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                  <div class="sm:col-span-3 relative item-dropdown-container">
+                    <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Select Item</label>
                     <div class="relative">
-                      <button type="button" (click)="toggleLineDropdown(i); $event.stopPropagation()"
+                      <button type="button" (click)="toggleAddDropdown(); $event.stopPropagation()"
                               class="w-full p-2 rounded-lg bg-white border border-gray-200 text-left text-xs text-gray-900 flex justify-between items-center outline-none focus:border-emerald-500 min-h-[38px]">
-                        <span>
-                          <div class="font-semibold text-gray-900">{{ item.item_name }}</div>
-                          <div class="text-[9px] font-mono text-gray-500">{{ item.short_code || item.item_code }}</div>
+                        <span *ngIf="newItem().item_id">
+                          <div class="font-semibold text-gray-900">{{ newItem().item_name }}</div>
+                          <div class="text-[9px] font-mono text-gray-500">{{ newItem().short_code || newItem().item_code }}</div>
                         </span>
+                        <span *ngIf="!newItem().item_id" class="text-gray-500">Search & Select Item...</span>
                         <span class="text-gray-500 text-[10px]">▼</span>
                       </button>
 
-                      <div *ngIf="openLineDropdownIndex() === i"
+                      <div *ngIf="isDropdownOpen()"
                            class="absolute z-[60] left-0 right-0 top-full mt-1 p-2 rounded-xl bg-white border border-gray-200 shadow-xl space-y-2 max-h-56 overflow-y-auto"
                            (click)="$event.stopPropagation()">
                         <input type="text"
-                               [ngModel]="lineDropdownSearchQuery()"
-                               (ngModelChange)="lineDropdownSearchQuery.set($event)"
-                               [name]="'lineDropdownSearch_' + i"
+                               [ngModel]="dropdownSearchQuery()"
+                               (ngModelChange)="dropdownSearchQuery.set($event)"
+                               name="dropdownSearch"
                                placeholder="🔍 Search item by name/code..."
                                class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-[11px] outline-none text-gray-900 focus:border-emerald-500"
                                (click)="$event.stopPropagation()">
 
                         <div class="space-y-0.5">
-                          <button type="button" *ngFor="let option of filteredLineCatalogItems(i)"
-                                  (click)="selectLineItem(i, option); $event.stopPropagation()"
+                          <button type="button" *ngFor="let item of filteredCatalogItems()"
+                                  (click)="selectDropdownItem(item); $event.stopPropagation()"
                                   class="w-full p-2 text-left hover:bg-emerald-50 rounded-lg text-[11px] text-gray-900 transition-all flex flex-col border border-transparent hover:border-emerald-100">
-                            <span class="font-semibold">{{ option.item_name }}</span>
-                            <span class="text-[9px] font-mono text-gray-500">{{ option.short_code || option.item_code }}</span>
+                            <span class="font-semibold">{{ item.item_name }}</span>
+                            <span class="text-[9px] font-mono text-gray-500">{{ item.short_code || item.item_code }}</span>
                           </button>
-                          <div *ngIf="!filteredLineCatalogItems(i).length" class="text-center py-2 text-gray-500 text-[10px]">
+                          <div *ngIf="!filteredCatalogItems().length" class="text-center py-2 text-gray-500 text-[10px]">
                             No items found
                           </div>
                         </div>
@@ -463,49 +484,204 @@ interface POLineItem {
 
                   <div class="sm:col-span-1">
                     <label class="block text-gray-500 text-[10px] mb-1">Unit</label>
-                    <input type="text" [value]="item.unit_short || 'N/A'" readonly
+                    <input type="text" [value]="newItem().unit_short || 'N/A'" readonly
                            class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-500 text-center text-xs">
                   </div>
 
-                  <div class="sm:col-span-1.5">
+                  <div class="sm:col-span-1">
                     <label class="block text-gray-500 text-[10px] mb-1">Quantity</label>
-                    <input type="number" step="1" [(ngModel)]="item.quantity" [name]="'qty_' + i"
-                           (ngModelChange)="calculateLineTotals(i)" required
+                    <input type="number" step="1" [(ngModel)]="newItem().quantity" name="new_qty"
+                           (ngModelChange)="calculateNewItemTotals()" required
                            class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-center text-xs">
                   </div>
 
-                  <div class="sm:col-span-2">
-                    <label class="block text-gray-500 text-[10px] mb-1">Current Price (₹)</label>
-                    <input type="number" step="0.01" [(ngModel)]="item.current_purchase_price" [name]="'price_' + i"
-                           (ngModelChange)="calculateLineTotals(i)" required
+                  <div class="sm:col-span-1.5">
+                    <label class="block text-gray-500 text-[10px] mb-1">Price (₹)</label>
+                    <input type="number" step="0.01" [(ngModel)]="newItem().current_purchase_price" name="new_price"
+                           (ngModelChange)="calculateNewItemTotals()" required
                            class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-right text-xs">
                   </div>
 
                   <div class="sm:col-span-1.5">
                     <label class="block text-gray-500 text-[10px] mb-1">Last Bought</label>
-                    <div class="p-2 text-right font-mono text-gray-500 text-xs">₹{{ item.last_purchase_price | number:'1.2-2' }}</div>
+                    <div class="p-2 text-right font-mono text-gray-500 text-xs">₹{{ newItem().last_purchase_price | number:'1.2-2' }}</div>
                   </div>
 
-                  <div class="sm:col-span-2">
+                  <div class="sm:col-span-1.5">
                     <label class="block text-gray-500 text-[10px] mb-1">GST</label>
-                    <div *ngIf="item.item_has_gst" class="space-y-1">
-                      <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" [(ngModel)]="item.gst_applicable" [name]="'gst_' + i"
-                               (ngModelChange)="calculateLineTotals(i)" class="accent-emerald-500">
-                        <span class="text-emerald-400 font-semibold">Apply GST</span>
+                    <div *ngIf="newItem().item_has_gst" class="space-y-1">
+                      <label class="flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" [(ngModel)]="newItem().gst_applicable" name="new_gst"
+                               (ngModelChange)="calculateNewItemTotals()" class="accent-emerald-500">
+                        <span class="text-emerald-450 font-semibold text-[10px]">GST</span>
                       </label>
-                      <div *ngIf="item.gst_applicable" class="text-[9px] text-gray-500 font-mono">
-                        {{ item.gst_percentage }}%
-                        <span *ngIf="item.gst_type === 'IGST'"> IGST {{ item.igst_pct }}%</span>
-                        <span *ngIf="item.gst_type !== 'IGST'"> CGST {{ item.cgst_pct }}% + SGST {{ item.sgst_pct }}%</span>
+                      <div *ngIf="newItem().gst_applicable" class="text-[9px] text-gray-500 font-mono">
+                        {{ newItem().gst_percentage }}%
                       </div>
                     </div>
-                    <span *ngIf="!item.item_has_gst" class="text-slate-600 text-[10px]">No GST</span>
+                    <span *ngIf="!newItem().item_has_gst" class="text-slate-600 text-[10px]">No GST</span>
+                  </div>
+
+                  <div class="sm:col-span-1.5 text-right">
+                    <label class="block text-emerald-405 text-[10px] mb-1 font-bold">Line Total</label>
+                    <div class="font-mono text-xs font-bold text-emerald-450">₹{{ newItem().grand_total | number:'1.2-2' }}</div>
                   </div>
 
                   <div class="sm:col-span-1 text-right">
-                    <label class="block text-emerald-400 text-[10px] mb-1 font-bold">Line Total</label>
-                    <div class="font-mono text-xs font-bold text-emerald-400">₹{{ item.grand_total | number:'1.2-2' }}</div>
+                    <button type="button" (click)="addNewItemToLines()"
+                            class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg shadow-md transition-all">
+                      Add
+                    </button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Thickness</label>
+                    <input type="number" step="0.01" min="0.01" [(ngModel)]="newItem().thickness" name="new_thickness"
+                           class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-xs">
+                  </div>
+                  <div>
+                    <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Unit</label>
+                    <select [(ngModel)]="newItem().thickness_unit" name="new_thickness_unit"
+                            class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 text-xs">
+                      <option value="mm">mm</option>
+                      <option value="cm">cm</option>
+                      <option value="inch">inch</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Length (mm)</label>
+                    <input type="number" min="1" step="1" [(ngModel)]="newItem().length_mm" name="new_length"
+                           class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-xs">
+                  </div>
+                  <div>
+                    <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Width (mm)</label>
+                    <input type="number" min="1" step="1" [(ngModel)]="newItem().width_mm" name="new_width"
+                           class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-xs">
+                  </div>
+                </div>
+              </div>
+
+              <div class="space-y-3 pr-1">
+                <div *ngFor="let item of lineItems(); let i = index"
+                     class="p-4 rounded-xl border border-gray-200 bg-white space-y-3 relative overflow-visible">
+                  <button type="button" (click)="removeLineItem(i); $event.stopPropagation()"
+                          class="absolute top-2 right-2 z-30 w-7 h-7 flex items-center justify-center rounded-md bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white text-sm font-bold shadow-sm border border-rose-200"
+                          title="Remove from this PO">✕</button>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div class="sm:col-span-3 relative item-dropdown-container z-20">
+                      <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Item</label>
+                      <div class="relative">
+                        <button type="button" (click)="toggleLineDropdown(i); $event.stopPropagation()"
+                                class="w-full p-2 rounded-lg bg-white border border-gray-200 text-left text-xs text-gray-900 flex justify-between items-center outline-none focus:border-emerald-500 min-h-[38px]">
+                          <span>
+                            <div class="font-semibold text-gray-900">{{ item.item_name }}</div>
+                            <div class="text-[9px] font-mono text-gray-500">{{ item.short_code || item.item_code }}</div>
+                          </span>
+                          <span class="text-gray-500 text-[10px]">▼</span>
+                        </button>
+
+                        <div *ngIf="openLineDropdownIndex() === i"
+                             class="absolute z-[60] left-0 right-0 top-full mt-1 p-2 rounded-xl bg-white border border-gray-200 shadow-xl space-y-2 max-h-56 overflow-y-auto"
+                             (click)="$event.stopPropagation()">
+                          <input type="text"
+                                 [ngModel]="lineDropdownSearchQuery()"
+                                 (ngModelChange)="lineDropdownSearchQuery.set($event)"
+                                 [name]="'lineDropdownSearch_' + i"
+                                 placeholder="🔍 Search item by name/code..."
+                                 class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-[11px] outline-none text-gray-900 focus:border-emerald-500"
+                                 (click)="$event.stopPropagation()">
+
+                          <div class="space-y-0.5">
+                            <button type="button" *ngFor="let option of filteredLineCatalogItems(i)"
+                                    (click)="selectLineItem(i, option); $event.stopPropagation()"
+                                    class="w-full p-2 text-left hover:bg-emerald-50 rounded-lg text-[11px] text-gray-900 transition-all flex flex-col border border-transparent hover:border-emerald-100">
+                              <span class="font-semibold">{{ option.item_name }}</span>
+                              <span class="text-[9px] font-mono text-gray-500">{{ option.short_code || option.item_code }}</span>
+                            </button>
+                            <div *ngIf="!filteredLineCatalogItems(i).length" class="text-center py-2 text-gray-500 text-[10px]">
+                              No items found
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="sm:col-span-1">
+                      <label class="block text-gray-500 text-[10px] mb-1">Unit</label>
+                      <input type="text" [value]="item.unit_short || 'N/A'" readonly
+                             class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-500 text-center text-xs">
+                    </div>
+
+                    <div class="sm:col-span-1.5">
+                      <label class="block text-gray-500 text-[10px] mb-1">Quantity</label>
+                      <input type="number" step="1" [(ngModel)]="item.quantity" [name]="'qty_' + i"
+                             (ngModelChange)="calculateLineTotals(i)" required
+                             class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-center text-xs">
+                    </div>
+
+                    <div class="sm:col-span-2">
+                      <label class="block text-gray-500 text-[10px] mb-1">Current Price (₹)</label>
+                      <input type="number" step="0.01" [(ngModel)]="item.current_purchase_price" [name]="'price_' + i"
+                             (ngModelChange)="calculateLineTotals(i)" required
+                             class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-right text-xs">
+                    </div>
+
+                    <div class="sm:col-span-1.5">
+                      <label class="block text-gray-500 text-[10px] mb-1">Last Bought</label>
+                      <div class="p-2 text-right font-mono text-gray-500 text-xs">₹{{ item.last_purchase_price | number:'1.2-2' }}</div>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                      <label class="block text-gray-500 text-[10px] mb-1">GST</label>
+                      <div *ngIf="item.item_has_gst" class="space-y-1">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                          <input type="checkbox" [(ngModel)]="item.gst_applicable" [name]="'gst_' + i"
+                                 (ngModelChange)="calculateLineTotals(i)" class="accent-emerald-500">
+                          <span class="text-emerald-400 font-semibold">Apply GST</span>
+                        </label>
+                        <div *ngIf="item.gst_applicable" class="text-[9px] text-gray-500 font-mono">
+                          {{ item.gst_percentage }}%
+                          <span *ngIf="item.gst_type === 'IGST'"> IGST {{ item.igst_pct }}%</span>
+                          <span *ngIf="item.gst_type !== 'IGST'"> CGST {{ item.cgst_pct }}% + SGST {{ item.sgst_pct }}%</span>
+                        </div>
+                      </div>
+                      <span *ngIf="!item.item_has_gst" class="text-slate-600 text-[10px]">No GST</span>
+                    </div>
+
+                    <div class="sm:col-span-1 text-right">
+                      <label class="block text-emerald-400 text-[10px] mb-1 font-bold">Line Total</label>
+                      <div class="font-mono text-xs font-bold text-emerald-400">₹{{ item.grand_total | number:'1.2-2' }}</div>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pr-8">
+                    <div>
+                      <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Thickness</label>
+                      <input type="number" step="0.01" min="0.01" [(ngModel)]="item.thickness" [name]="'th_' + i"
+                             class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-xs">
+                    </div>
+                    <div>
+                      <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Unit</label>
+                      <select [(ngModel)]="item.thickness_unit" [name]="'tu_' + i"
+                              class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 text-xs">
+                        <option value="mm">mm</option>
+                        <option value="cm">cm</option>
+                        <option value="inch">inch</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Length (mm)</label>
+                      <input type="number" min="1" step="1" [(ngModel)]="item.length_mm" [name]="'len_' + i"
+                             class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-xs">
+                    </div>
+                    <div>
+                      <label class="block text-gray-500 text-[10px] mb-1 font-semibold">Width (mm)</label>
+                      <input type="number" min="1" step="1" [(ngModel)]="item.width_mm" [name]="'wid_' + i"
+                             class="w-full p-2 rounded-lg bg-white border border-gray-200 text-gray-900 font-mono text-xs">
+                    </div>
                   </div>
                 </div>
               </div>
@@ -558,6 +734,10 @@ export class PurchaseOrdersComponent implements OnInit {
     return this.auth.hasPermission('purchase_orders.delete');
   }
 
+  canView(): boolean {
+    return this.auth.hasPermission('purchase_orders.view');
+  }
+
   canReceive(): boolean {
     return this.auth.hasPermission('purchase_orders.edit')
       || this.auth.hasPermission('purchase_orders.create')
@@ -570,6 +750,8 @@ export class PurchaseOrdersComponent implements OnInit {
   showReceiveModal = signal(false);
   receivePo = signal<any | null>(null);
   receiveLines = signal<any[]>([]);
+  showLogsModal = signal(false);
+  logsData = signal<any | null>(null);
 
   searchQuery = '';
   vendorFilter = '';
@@ -602,6 +784,10 @@ export class PurchaseOrdersComponent implements OnInit {
     unit_id: 0,
     unit_short: '',
     quantity: 1,
+    thickness: 1.5,
+    thickness_unit: 'mm',
+    length_mm: 2500,
+    width_mm: 1250,
     last_purchase_price: 0,
     current_purchase_price: 0,
     item_has_gst: false,
@@ -714,23 +900,34 @@ export class PurchaseOrdersComponent implements OnInit {
               const already = parseFloat(item.quantity_received) || 0;
               const remaining = Math.max(0, Math.round((ordered - already) * 1000) / 1000);
               const material = this.resolveMaterial(item);
+              const thickness = item.thickness != null ? Number(item.thickness) : 1.5;
+              const thicknessUnit = item.thickness_unit || 'mm';
+              const lengthMm = item.length_mm != null ? Number(item.length_mm) : 2500;
+              const widthMm = item.width_mm != null ? Number(item.width_mm) : 1250;
               return {
                 purchase_order_item_id: item.id,
                 item_name: item.item_name,
                 ordered,
                 already_received: already,
                 remaining,
-                selected: remaining > 0,
+                selected: remaining > 0 && !item.receive_closed,
                 material_id: material.id,
                 material_name: material.name,
-                thickness: 1.5,
-                thickness_unit: 'mm',
-                length_mm: 2500,
-                width_mm: 1250,
+                ordered_thickness: thickness,
+                ordered_thickness_unit: thicknessUnit,
+                ordered_length_mm: lengthMm,
+                ordered_width_mm: widthMm,
+                thickness,
+                thickness_unit: thicknessUnit,
+                length_mm: lengthMm,
+                width_mm: widthMm,
                 quantity: remaining > 0 ? Math.floor(remaining) || remaining : 0,
+                is_final: true,
+                discrepancy_reason: '',
+                receive_closed: !!item.receive_closed,
               };
             })
-            .filter((line: any) => line.remaining > 0);
+            .filter((line: any) => !line.receive_closed && line.remaining > 0);
 
           if (!lines.length) {
             this.notification.error('Nothing left to receive on this PO.');
@@ -769,6 +966,37 @@ export class PurchaseOrdersComponent implements OnInit {
     this.receiveLines.set([]);
   }
 
+  openLogsModal(po: any) {
+    this.api.get<any>(`purchase-orders/${po.id}/logs`).subscribe({
+      next: (res) => {
+        this.logsData.set(res);
+        this.showLogsModal.set(true);
+      },
+      error: () => this.notification.error('Failed to load PO logs.'),
+    });
+  }
+
+  closeLogsModal() {
+    this.showLogsModal.set(false);
+    this.logsData.set(null);
+  }
+
+  needsReceiveReason(line: any): boolean {
+    const qty = Number(line.quantity) || 0;
+    const remaining = Number(line.remaining) || 0;
+    const newTotal = (Number(line.already_received) || 0) + qty;
+    const ordered = Number(line.ordered) || 0;
+    const isFinal = !!line.is_final || qty >= remaining || newTotal >= ordered;
+    const isMore = qty > remaining + 0.0001;
+    const isLessFinal = isFinal && newTotal + 0.0001 < ordered;
+    const sizeChanged =
+      Number(line.thickness) !== Number(line.ordered_thickness)
+      || String(line.thickness_unit || 'mm') !== String(line.ordered_thickness_unit || 'mm')
+      || Number(line.length_mm) !== Number(line.ordered_length_mm)
+      || Number(line.width_mm) !== Number(line.ordered_width_mm);
+    return isMore || isLessFinal || sizeChanged;
+  }
+
   submitReceive() {
     const po = this.receivePo();
     if (!po) return;
@@ -796,8 +1024,8 @@ export class PurchaseOrdersComponent implements OnInit {
         this.notification.error(`Enter receive qty for ${line.item_name}.`);
         return;
       }
-      if (line.quantity > line.remaining) {
-        this.notification.error(`${line.item_name}: cannot receive more than remaining ${line.remaining}.`);
+      if (this.needsReceiveReason(line) && !String(line.discrepancy_reason || '').trim()) {
+        this.notification.error(`Enter reason for more/less/size change on ${line.item_name}.`);
         return;
       }
     }
@@ -811,6 +1039,8 @@ export class PurchaseOrdersComponent implements OnInit {
         length_mm: line.length_mm,
         width_mm: line.width_mm,
         quantity: line.quantity,
+        is_final: !!line.is_final,
+        discrepancy_reason: String(line.discrepancy_reason || '').trim() || null,
       })),
     };
 
@@ -892,6 +1122,12 @@ export class PurchaseOrdersComponent implements OnInit {
     const qty = existing?.quantity > 0 ? existing.quantity : 1;
     const updated = this.buildLineFromCatalog(catalogItem);
     updated.quantity = qty;
+    if (existing) {
+      updated.thickness = existing.thickness || updated.thickness;
+      updated.thickness_unit = existing.thickness_unit || updated.thickness_unit;
+      updated.length_mm = existing.length_mm || updated.length_mm;
+      updated.width_mm = existing.width_mm || updated.width_mm;
+    }
     this.calculateLineTotalsForLine(updated);
 
     this.lineItems.update((items) =>
@@ -957,6 +1193,14 @@ export class PurchaseOrdersComponent implements OnInit {
       this.notification.error('Price cannot be negative.');
       return;
     }
+    if (!item.thickness || item.thickness <= 0) {
+      this.notification.error('Thickness is required.');
+      return;
+    }
+    if (!item.length_mm || !item.width_mm || item.length_mm <= 0 || item.width_mm <= 0) {
+      this.notification.error('Length and Width are required.');
+      return;
+    }
 
     this.calculateLineTotalsForLine(item);
     this.lineItems.update(items => [...items, { ...item }]);
@@ -975,6 +1219,10 @@ export class PurchaseOrdersComponent implements OnInit {
       unit_id: 0,
       unit_short: '',
       quantity: 1,
+      thickness: 1.5,
+      thickness_unit: 'mm',
+      length_mm: 2500,
+      width_mm: 1250,
       last_purchase_price: 0,
       current_purchase_price: 0,
       item_has_gst: false,
@@ -1038,6 +1286,10 @@ export class PurchaseOrdersComponent implements OnInit {
                 unit_id: itm.unit_id,
                 unit_short: itm.unit?.short_name,
                 quantity: parseFloat(itm.quantity),
+                thickness: itm.thickness != null ? Number(itm.thickness) : 1.5,
+                thickness_unit: itm.thickness_unit || 'mm',
+                length_mm: itm.length_mm != null ? Number(itm.length_mm) : 2500,
+                width_mm: itm.width_mm != null ? Number(itm.width_mm) : 1250,
                 last_purchase_price: parseFloat(itm.last_purchase_price),
                 current_purchase_price: parseFloat(itm.current_purchase_price),
                 item_has_gst: itemHasGst,
@@ -1114,6 +1366,10 @@ export class PurchaseOrdersComponent implements OnInit {
       unit_id: data.unit_id,
       unit_short: data.unit?.short_name,
       quantity: 1,
+      thickness: 1.5,
+      thickness_unit: 'mm',
+      length_mm: 2500,
+      width_mm: 1250,
       last_purchase_price: last,
       current_purchase_price: defaultPrice,
       item_has_gst: data.gst_applicable,
@@ -1205,6 +1461,14 @@ export class PurchaseOrdersComponent implements OnInit {
         this.notification.error(`Line ${i + 1}: Price must be greater than 0.`);
         return;
       }
+      if (!line.thickness || line.thickness <= 0) {
+        this.notification.error(`Line ${i + 1}: Thickness is required.`);
+        return;
+      }
+      if (!line.length_mm || !line.width_mm || line.length_mm <= 0 || line.width_mm <= 0) {
+        this.notification.error(`Line ${i + 1}: Length and Width are required.`);
+        return;
+      }
     }
 
     const payload = {
@@ -1216,6 +1480,10 @@ export class PurchaseOrdersComponent implements OnInit {
         quantity: itm.quantity,
         current_purchase_price: itm.current_purchase_price,
         gst_applicable: itm.item_has_gst ? itm.gst_applicable : false,
+        thickness: itm.thickness,
+        thickness_unit: itm.thickness_unit || 'mm',
+        length_mm: itm.length_mm,
+        width_mm: itm.width_mm,
       })),
     };
 
