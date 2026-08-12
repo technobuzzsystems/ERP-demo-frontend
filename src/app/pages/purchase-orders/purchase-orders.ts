@@ -1,6 +1,7 @@
 import { Component, inject, signal, OnInit, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -37,7 +38,7 @@ interface POLineItem {
 @Component({
   selector: 'app-purchase-orders',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, MatPaginatorModule],
   template: `
     <div class="space-y-6 font-sans">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -55,13 +56,13 @@ interface POLineItem {
         <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
           <div class="md:col-span-2">
             <label class="block text-[10px] text-gray-500 mb-1 font-semibold uppercase">Search</label>
-            <input type="text" [(ngModel)]="searchQuery" (ngModelChange)="loadPOs()"
+            <input type="text" [(ngModel)]="searchQuery" (ngModelChange)="onFiltersChange()"
                    class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-xs outline-none focus:border-emerald-500 text-gray-900"
                    placeholder="🔍 PO number or vendor name...">
           </div>
           <div>
             <label class="block text-[10px] text-gray-500 mb-1 font-semibold uppercase">Vendor</label>
-            <select [(ngModel)]="vendorFilter" (ngModelChange)="loadPOs()"
+            <select [(ngModel)]="vendorFilter" (ngModelChange)="onFiltersChange()"
                     class="w-full px-4 py-2.5 rounded-xl bg-white/80 border border-gray-200 text-xs outline-none focus:border-emerald-500 text-gray-900">
               <option value="">All Vendors</option>
               <option *ngFor="let v of vendorsList()" [value]="v.id">{{ v.vendor_name }}</option>
@@ -69,12 +70,12 @@ interface POLineItem {
           </div>
           <div>
             <label class="block text-[10px] text-gray-500 mb-1 font-semibold uppercase">From Date</label>
-            <input type="date" [(ngModel)]="fromDate" (ngModelChange)="loadPOs()"
+            <input type="date" [(ngModel)]="fromDate" (ngModelChange)="onFiltersChange()"
                    class="w-full px-4 py-2.5 rounded-xl bg-white/80 border border-gray-200 text-xs outline-none focus:border-emerald-500 text-gray-900 font-mono text-center">
           </div>
           <div>
             <label class="block text-[10px] text-gray-500 mb-1 font-semibold uppercase">To Date</label>
-            <input type="date" [(ngModel)]="toDate" (ngModelChange)="loadPOs()"
+            <input type="date" [(ngModel)]="toDate" (ngModelChange)="onFiltersChange()"
                    class="w-full px-4 py-2.5 rounded-xl bg-white/80 border border-gray-200 text-xs outline-none focus:border-emerald-500 text-gray-900 font-mono text-center">
           </div>
         </div>
@@ -115,7 +116,7 @@ interface POLineItem {
                 <td class="py-4 px-3 text-gray-500">₹{{ po.total_gst | number:'1.2-2' }}</td>
                 <td class="py-4 px-3 font-bold text-emerald-400">₹{{ po.grand_total | number:'1.2-2' }}</td>
                 <td class="py-4 px-3 text-right space-x-1.5 whitespace-nowrap">
-                  <button (click)="viewPODetails(po.id)" class="px-2.5 py-1.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-500 hover:text-white rounded-lg font-semibold">View</button>
+                  <button (click)="viewPODetails(po.id)" class="px-2.5 py-1.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-500 hover:text-white rounded-lg font-semibold">Invoice</button>
                   <button *ngIf="canView()" (click)="openLogsModal(po)"
                           class="px-2.5 py-1.5 bg-indigo-500/10 hover:bg-indigo-500 text-indigo-600 hover:text-white rounded-lg font-semibold">Logs</button>
                   <button *ngIf="canReceive() && po.status !== 'Received'" (click)="openReceiveModal(po)"
@@ -130,77 +131,166 @@ interface POLineItem {
             </tbody>
           </table>
         </div>
+        <mat-paginator
+          *ngIf="total() > 0"
+          class="bg-gray-50/50 border-t border-gray-200"
+          [length]="total()"
+          [pageIndex]="pageIndex()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          (page)="onPageChange($event)"
+          showFirstLastButtons
+        />
       </div>
 
-      <!-- Detail Modal -->
+      <!-- Order Invoice Modal -->
       <div *ngIf="selectedPODetails()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-4xl p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-6 max-h-[90vh] overflow-y-auto">
-          <div class="flex items-center justify-between border-b border-gray-200 pb-3">
-            <h3 class="font-bold text-lg text-gray-900 font-mono">{{ selectedPODetails().po_number }}</h3>
-            <button (click)="selectedPODetails.set(null)" class="text-gray-500 hover:text-white text-lg">✕</button>
-          </div>
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-            <div class="p-3 bg-white/40 rounded-xl border border-gray-200 ">
-              <span class="text-gray-500 block mb-0.5">Vendor</span>
-              <span class="font-bold text-gray-900">{{ selectedPODetails().vendor?.vendor_name }}</span>
+        <div class="w-full max-w-5xl p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-5 max-h-[90vh] overflow-y-auto">
+          <div class="flex items-start justify-between border-b border-gray-200 pb-4">
+            <div>
+              <p class="text-[10px] uppercase tracking-wide text-gray-500 font-semibold">Purchase Order Invoice</p>
+              <h3 class="font-bold text-xl text-gray-900 font-mono mt-1">{{ selectedPODetails().po_number }}</h3>
+              <p class="text-xs text-gray-500 mt-1">Ordered quantity &amp; all order details</p>
             </div>
-            <div class="p-3 bg-white/40 rounded-xl border border-gray-200 ">
-              <span class="text-gray-500 block mb-0.5">PO Date</span>
-              <span class="font-bold text-gray-900 font-mono">{{ selectedPODetails().po_date }}</span>
-            </div>
-            <div class="p-3 bg-white/40 rounded-xl border border-gray-200 ">
-              <span class="text-gray-500 block mb-0.5">Status</span>
-              <span class="font-bold text-gray-900">{{ selectedPODetails().status || 'Ordered' }}</span>
-            </div>
-            <div class="p-3 bg-white/40 rounded-xl border border-gray-200 ">
-              <span class="text-gray-500 block mb-0.5">Grand Total</span>
-              <span class="font-bold text-emerald-400">₹{{ selectedPODetails().grand_total | number:'1.2-2' }}</span>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase"
+                    [ngClass]="{
+                      'bg-slate-500/10 text-gray-600 border border-slate-500/20': (selectedPODetails().status || 'Ordered') === 'Ordered',
+                      'bg-amber-500/10 text-amber-600 border border-amber-500/20': selectedPODetails().status === 'Partial',
+                      'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20': selectedPODetails().status === 'Received'
+                    }">
+                {{ selectedPODetails().status || 'Ordered' }}
+              </span>
+              <button (click)="selectedPODetails.set(null)" class="text-gray-500 hover:text-gray-800 text-lg">✕</button>
             </div>
           </div>
-          <div *ngIf="selectedPODetails().remarks" class="p-3 bg-white/40 rounded-xl border border-gray-200 text-xs text-gray-900">
-            <span class="font-bold text-gray-500">Remarks:</span> {{ selectedPODetails().remarks }}
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div class="p-4 rounded-xl border border-gray-200 bg-gray-50/50 space-y-2">
+              <div class="text-[10px] uppercase text-gray-500 font-semibold">Vendor</div>
+              <div class="font-bold text-gray-900 text-sm">{{ selectedPODetails().vendor?.vendor_name }}</div>
+              <div class="font-mono text-gray-500" *ngIf="selectedPODetails().vendor?.vendor_code">
+                {{ selectedPODetails().vendor?.vendor_code }}
+              </div>
+              <div class="text-gray-600" *ngIf="selectedPODetails().vendor?.contact_person">
+                Contact: {{ selectedPODetails().vendor?.contact_person }}
+              </div>
+              <div class="text-gray-600" *ngIf="selectedPODetails().vendor?.mobile">
+                Phone: {{ selectedPODetails().vendor?.mobile }}
+              </div>
+              <div class="text-gray-600" *ngIf="selectedPODetails().vendor?.email">
+                Email: {{ selectedPODetails().vendor?.email }}
+              </div>
+              <div class="text-gray-600" *ngIf="selectedPODetails().vendor?.gst_number">
+                GSTIN: {{ selectedPODetails().vendor?.gst_number }}
+              </div>
+              <div class="text-gray-600" *ngIf="selectedPODetails().vendor?.address">
+                {{ selectedPODetails().vendor?.address }}
+                <span *ngIf="selectedPODetails().vendor?.city">, {{ selectedPODetails().vendor?.city }}</span>
+                <span *ngIf="selectedPODetails().vendor?.state">, {{ selectedPODetails().vendor?.state }}</span>
+              </div>
+            </div>
+            <div class="p-4 rounded-xl border border-gray-200 bg-gray-50/50 space-y-2">
+              <div class="text-[10px] uppercase text-gray-500 font-semibold">Order Info</div>
+              <div class="flex justify-between gap-3">
+                <span class="text-gray-500">PO Date</span>
+                <span class="font-mono font-semibold text-gray-900">{{ selectedPODetails().po_date }}</span>
+              </div>
+              <div class="flex justify-between gap-3" *ngIf="selectedPODetails().expected_delivery_date">
+                <span class="text-gray-500">Expected Delivery</span>
+                <span class="font-mono font-semibold text-gray-900">{{ selectedPODetails().expected_delivery_date }}</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-gray-500">Lines</span>
+                <span class="font-mono font-semibold text-gray-900">{{ selectedPODetails().items?.length || 0 }}</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-gray-500">Total Ordered Qty</span>
+                <span class="font-mono font-semibold text-gray-900">{{ totalOrderedQty(selectedPODetails()) }}</span>
+              </div>
+              <div *ngIf="selectedPODetails().remarks" class="pt-2 border-t border-gray-200 text-gray-700">
+                <span class="text-gray-500 font-semibold">Remarks:</span> {{ selectedPODetails().remarks }}
+              </div>
+            </div>
           </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead>
-                <tr class="text-gray-500 border-b border-gray-200 ">
-                  <th class="py-2 px-2">Item</th>
-                  <th class="py-2 px-2">Thickness</th>
-                  <th class="py-2 px-2">Size (L×W)</th>
-                  <th class="py-2 px-2 text-right">Ordered</th>
-                  <th class="py-2 px-2 text-right">Received</th>
-                  <th class="py-2 px-2">Unit</th>
-                  <th class="py-2 px-2 text-right">Price</th>
-                  <th class="py-2 px-2 text-right">GST</th>
-                  <th class="py-2 px-2 text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let item of selectedPODetails().items" class="border-b border-slate-900">
-                  <td class="py-3 px-2 font-semibold text-gray-900">{{ item.item_name }}</td>
-                  <td class="py-3 px-2 font-mono text-gray-700">
-                    <span *ngIf="item.thickness != null">{{ item.thickness }} {{ item.thickness_unit || 'mm' }}</span>
-                    <span *ngIf="item.thickness == null" class="text-gray-400">—</span>
-                  </td>
-                  <td class="py-3 px-2 font-mono text-gray-700">
-                    <span *ngIf="item.length_mm && item.width_mm">{{ item.length_mm }} × {{ item.width_mm }}</span>
-                    <span *ngIf="!item.length_mm || !item.width_mm" class="text-gray-400">—</span>
-                  </td>
-                  <td class="py-3 px-2 text-right font-mono">{{ item.quantity }}</td>
-                  <td class="py-3 px-2 text-right font-mono">{{ item.quantity_received || 0 }}</td>
-                  <td class="py-3 px-2">{{ item.unit?.short_name }}</td>
-                  <td class="py-3 px-2 text-right font-mono">₹{{ item.current_purchase_price | number:'1.2-2' }}</td>
-                  <td class="py-3 px-2 text-right text-gray-500">
-                    <span *ngIf="item.gst_applicable">{{ item.gst_percentage }}% (₹{{ item.total_gst | number:'1.2-2' }})</span>
-                    <span *ngIf="!item.gst_applicable">No Tax</span>
-                  </td>
-                  <td class="py-3 px-2 text-right font-mono font-bold text-emerald-400">₹{{ item.grand_total | number:'1.2-2' }}</td>
-                </tr>
-              </tbody>
-            </table>
+
+          <div>
+            <h4 class="text-xs font-bold text-gray-900 mb-2 uppercase tracking-wide">Ordered Items</h4>
+            <div class="overflow-x-auto border border-gray-200 rounded-xl">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="bg-gray-50 text-gray-500 border-b border-gray-200">
+                    <th class="py-2.5 px-3">#</th>
+                    <th class="py-2.5 px-3">Item</th>
+                    <th class="py-2.5 px-3">Thickness</th>
+                    <th class="py-2.5 px-3">Length (mm)</th>
+                    <th class="py-2.5 px-3">Width (mm)</th>
+                    <th class="py-2.5 px-3 text-right">Ordered Qty</th>
+                    <th class="py-2.5 px-3">Unit</th>
+                    <th class="py-2.5 px-3 text-right">Rate (₹)</th>
+                    <th class="py-2.5 px-3 text-right">Amount</th>
+                    <th class="py-2.5 px-3 text-right">GST</th>
+                    <th class="py-2.5 px-3 text-right">Line Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let item of selectedPODetails().items; let i = index" class="border-b border-gray-100 align-top">
+                    <td class="py-3 px-3 text-gray-500 font-mono">{{ i + 1 }}</td>
+                    <td class="py-3 px-3">
+                      <div class="font-semibold text-gray-900">{{ item.item_name }}</div>
+                      <div class="text-[10px] font-mono text-gray-500" *ngIf="item.item?.item_code || item.item?.short_code">
+                        {{ item.item?.short_code || item.item?.item_code }}
+                      </div>
+                    </td>
+                    <td class="py-3 px-3 font-mono text-gray-800">
+                      <span *ngIf="item.thickness != null">{{ item.thickness }} {{ item.thickness_unit || 'mm' }}</span>
+                      <span *ngIf="item.thickness == null" class="text-gray-400">—</span>
+                    </td>
+                    <td class="py-3 px-3 font-mono text-gray-800">{{ item.length_mm || '—' }}</td>
+                    <td class="py-3 px-3 font-mono text-gray-800">{{ item.width_mm || '—' }}</td>
+                    <td class="py-3 px-3 text-right font-mono font-bold text-gray-900">{{ item.quantity }}</td>
+                    <td class="py-3 px-3">{{ item.unit?.short_name || '—' }}</td>
+                    <td class="py-3 px-3 text-right font-mono">{{ item.current_purchase_price | number:'1.2-2' }}</td>
+                    <td class="py-3 px-3 text-right font-mono">{{ item.amount | number:'1.2-2' }}</td>
+                    <td class="py-3 px-3 text-right text-gray-500">
+                      <span *ngIf="item.gst_applicable">{{ item.gst_percentage }}%<br>₹{{ item.total_gst | number:'1.2-2' }}</span>
+                      <span *ngIf="!item.gst_applicable">No Tax</span>
+                    </td>
+                    <td class="py-3 px-3 text-right font-mono font-bold text-emerald-600">₹{{ item.grand_total | number:'1.2-2' }}</td>
+                  </tr>
+                  <tr *ngIf="!(selectedPODetails().items || []).length">
+                    <td colspan="11" class="text-center py-6 text-gray-500">No ordered items.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-          <div class="flex justify-end" *ngIf="canReceive() && selectedPODetails().status !== 'Received'">
-            <button type="button" (click)="openReceiveModal(selectedPODetails())"
+
+          <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pt-2">
+            <div class="text-xs text-gray-500 max-w-md">
+              This invoice shows the full ordered quantity and sheet size details captured at PO creation.
+            </div>
+            <div class="w-full sm:w-72 space-y-2 text-xs p-4 rounded-xl border border-gray-200 bg-gray-50/60">
+              <div class="flex justify-between text-gray-600">
+                <span>Subtotal</span>
+                <span class="font-mono text-gray-900">₹{{ selectedPODetails().subtotal | number:'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-gray-600">
+                <span>Total GST</span>
+                <span class="font-mono text-gray-900">₹{{ selectedPODetails().total_gst | number:'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-emerald-700 font-bold border-t border-gray-200 pt-2 text-sm">
+                <span>Grand Total</span>
+                <span class="font-mono">₹{{ selectedPODetails().grand_total | number:'1.2-2' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2 border-t border-gray-200">
+            <button type="button" (click)="selectedPODetails.set(null)"
+                    class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold text-xs">Close</button>
+            <button type="button" *ngIf="canReceive() && selectedPODetails().status !== 'Received'"
+                    (click)="openReceiveModal(selectedPODetails())"
                     class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-lg font-bold text-xs">
               Receive Goods
             </button>
@@ -347,7 +437,7 @@ interface POLineItem {
                 <div class="text-[10px] uppercase font-semibold mb-1"
                      [class.text-gray-500]="line.variance_type === 'NONE'"
                      [class.text-amber-700]="line.variance_type !== 'NONE'">
-                  Why not same
+                  Reason
                 </div>
                 <div class="text-xs font-semibold"
                      [class.text-gray-500]="!line.discrepancy_reasons?.length"
@@ -366,7 +456,7 @@ interface POLineItem {
                     <th class="py-2 px-2 text-right">Received</th>
                     <th class="py-2 px-2">Thickness</th>
                     <th class="py-2 px-2">Size</th>
-                    <th class="py-2 px-2">Why not same</th>
+                    <th class="py-2 px-2">Reason</th>
                     <th class="py-2 px-2">By</th>
                   </tr>
                 </thead>
@@ -757,6 +847,10 @@ export class PurchaseOrdersComponent implements OnInit {
   purchaseOrders = signal<any[]>([]);
   vendorsList = signal<any[]>([]);
   materialsList = signal<any[]>([]);
+  total = signal(0);
+  pageIndex = signal(0);
+  pageSize = signal(25);
+  readonly pageSizeOptions = [5, 10, 25, 50];
   showReceiveModal = signal(false);
   receivePo = signal<any | null>(null);
   receiveLines = signal<any[]>([]);
@@ -825,16 +919,35 @@ export class PurchaseOrdersComponent implements OnInit {
   }
 
   loadPOs() {
-    const params: any = {};
+    const params: any = {
+      page: this.pageIndex() + 1,
+      limit: this.pageSize(),
+    };
     if (this.searchQuery) params.search = this.searchQuery;
     if (this.vendorFilter) params.vendor_id = this.vendorFilter;
     if (this.fromDate) params.from_date = this.fromDate;
     if (this.toDate) params.to_date = this.toDate;
 
     this.api.get<any>('purchase-orders', params).subscribe({
-      next: (res) => this.purchaseOrders.set(res.purchaseOrders || []),
+      next: (res) => {
+        this.purchaseOrders.set(res.purchaseOrders || []);
+        this.total.set(res.total ?? 0);
+        this.pageIndex.set(Math.max(0, (res.page ?? 1) - 1));
+        this.pageSize.set(res.limit ?? this.pageSize());
+      },
       error: () => this.notification.error('Failed to load purchase orders.')
     });
+  }
+
+  onFiltersChange() {
+    this.pageIndex.set(0);
+    this.loadPOs();
+  }
+
+  onPageChange(event: PageEvent) {
+    this.pageIndex.set(event.pageIndex);
+    this.pageSize.set(event.pageSize);
+    this.loadPOs();
   }
 
   loadVendors() {
@@ -856,6 +969,11 @@ export class PurchaseOrdersComponent implements OnInit {
       next: (res) => this.selectedPODetails.set(res),
       error: () => this.notification.error('Failed to load PO details.')
     });
+  }
+
+  totalOrderedQty(po: any): number {
+    if (!po?.items?.length) return 0;
+    return po.items.reduce((sum: number, item: any) => sum + (parseFloat(item.quantity) || 0), 0);
   }
 
   resolveMaterial(item: any): { id: number | null; name: string } {
