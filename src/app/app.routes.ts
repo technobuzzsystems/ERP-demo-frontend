@@ -55,6 +55,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/job-cards/job-cards').then(m => m.JobCardsComponent)
       },
       {
+        path: 'qc-blocked-jobs',
+        canActivate: [permissionGuard('jobcards.view')],
+        loadComponent: () => import('./pages/qc-blocked-jobs/qc-blocked-jobs').then(m => m.QcBlockedJobsComponent)
+      },
+      {
         path: 'job-cards/new',
         canActivate: [permissionGuard('jobcards.create')],
         loadComponent: () =>

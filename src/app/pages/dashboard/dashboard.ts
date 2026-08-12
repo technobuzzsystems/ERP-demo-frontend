@@ -127,82 +127,11 @@ interface DashboardData {
     } @else {
       <div class="space-y-6 max-w-7xl mx-auto pb-12 animate-in fade-in duration-300">
         
-        <!-- Top Hero & Facility Status Banner -->
-        <div class="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-xs relative overflow-hidden">
-          <div class="absolute right-0 top-0 w-80 h-full bg-gradient-to-l from-emerald-50/50 via-slate-50/20 to-transparent pointer-events-none"></div>
-          
-          <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div>
-              <div class="flex items-center gap-2.5 mb-1.5 flex-wrap">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  Live Facility Operations
-                </span>
-                <span class="text-slate-300 hidden sm:inline">•</span>
-                <span class="text-xs text-slate-500 font-medium">{{ todayFormatted }}</span>
-              </div>
 
-              <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                Facility Overview
-              </h1>
-              
-              <p class="text-slate-500 text-xs sm:text-sm font-medium mt-1 max-w-2xl leading-relaxed">
-                @if (hasPermission('production.view') || isAdmin()) {
-                  Live status: <strong class="font-semibold text-slate-800">{{ dashboardData()?.activeJobCards || 0 }}</strong> active jobs in progress •
-                  <strong class="font-semibold text-slate-800">{{ (dashboardData()?.pendingChargesCount || pendingChargesCount()) }}</strong> awaiting unit charges •
-                  Facility efficiency at <strong class="font-semibold text-emerald-700">{{ dashboardData()?.oeePercentage || 92 }}%</strong>.
-                } @else {
-                  Real-time summary of shop floor operations, job queues, and pending tasks.
-                }
-              </p>
-            </div>
-
-            <!-- Header Action Buttons -->
-            <div class="flex items-center gap-2.5 flex-wrap shrink-0">
-              @if (canViewCharges() && (dashboardData()?.pendingChargesCount || pendingChargesCount()) > 0) {
-                <a routerLink="/production/charges"
-                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 text-xs font-semibold transition-all cursor-pointer shadow-xs">
-                  <span class="material-symbols-outlined text-[18px] text-amber-600">payments</span>
-                  <span>Add Charges</span>
-                  <span class="px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900 text-[11px] font-bold">
-                    {{ dashboardData()?.pendingChargesCount || pendingChargesCount() }}
-                  </span>
-                </a>
-              }
-
-              @if (hasPermission('jobcards.create') || isAdmin()) {
-                <button type="button" (click)="navigateToNewJob()"
-                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 transition-all cursor-pointer">
-                  <span class="material-symbols-outlined text-[18px]">add</span>
-                  <span>New Job Card</span>
-                </button>
-              }
-            </div>
-          </div>
-        </div>
-
-        <!-- Blocked Customers Alert -->
-        @if (dashboardData()?.blockedCustomersCount) {
-          <a routerLink="/customers" [queryParams]="{ is_blocked: 'true' }"
-             class="flex items-center justify-between bg-red-50 border border-red-200 rounded-xl p-4 shadow-sm hover:shadow-md transition-all group cursor-pointer animate-in slide-in-from-top-2 duration-300">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center text-red-600 border border-red-200">
-                <span class="material-symbols-outlined text-[22px]">block</span>
-              </div>
-              <div>
-                <h3 class="text-sm font-bold text-red-800 tracking-tight">Attention Required: Blocked Customers</h3>
-                <p class="text-xs text-red-600 mt-0.5">There {{ dashboardData()?.blockedCustomersCount === 1 ? 'is' : 'are' }} <strong class="font-extrabold">{{ dashboardData()?.blockedCustomersCount }}</strong> blocked customer{{ dashboardData()?.blockedCustomersCount === 1 ? '' : 's' }} that require review to be unlocked.</p>
-              </div>
-            </div>
-            <div class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-red-100 rounded-lg text-red-700 text-xs font-semibold group-hover:bg-red-200 transition-colors">
-              <span>View Customers</span>
-              <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
-            </div>
-          </a>
-        }
+        <div class="space-y-4 sm:space-y-6">
 
         <!-- Core KPI Statistics Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 sm:gap-5">
           
           <!-- Card 1: Active Job Cards -->
           @if (hasPermission('jobcards.view') || isAdmin()) {
@@ -295,76 +224,53 @@ interface DashboardData {
             </div>
           }
 
+          <!-- Card 5: Blocked Customers -->
+          @if (hasPermission('customers.view') || isAdmin()) {
+            <a routerLink="/customers" [queryParams]="{ is_blocked: 'true' }"
+               class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-red-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Blocked Customers</span>
+                <div class="w-9 h-9 rounded-xl bg-red-50 text-red-700 flex items-center justify-center border border-red-100 group-hover:bg-red-100 transition-colors">
+                  <span class="material-symbols-outlined text-[20px]">block</span>
+                </div>
+              </div>
+
+              <div class="mt-3">
+                <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                  {{ dashboardData()?.blockedCustomersCount || 0 }}
+                </div>
+                <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500">
+                  <span>Out of {{ dashboardData()?.totalCustomers || 0 }} total</span>
+                </div>
+              </div>
+            </a>
+          }
+
+          <!-- Card 6: QC Blocked Jobs -->
+          @if (isAdmin()) {
+            <a routerLink="/qc-blocked-jobs"
+               class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-rose-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">QC Blocked</span>
+                <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center border border-rose-100 group-hover:bg-rose-100 transition-colors">
+                  <span class="material-symbols-outlined text-[20px]">gpp_bad</span>
+                </div>
+              </div>
+
+              <div class="mt-3">
+                <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                  {{ dashboardData()?.blockedJobsCount || 0 }}
+                </div>
+                <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500">
+                  <span class="font-semibold text-rose-700">Requires Admin Action</span>
+                </div>
+              </div>
+            </a>
+          }
+
         </div>
 
-        <!-- QC Blocked Jobs (Admin activation required) -->
-        @if (isAdmin() && (dashboardData()?.blockedJobsCount || 0) > 0) {
-          <div class="bg-white border border-rose-200/80 rounded-2xl p-6 shadow-xs space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-2">
-                  <h2 class="text-sm sm:text-base font-bold text-slate-900">QC Blocked Jobs</h2>
-                  <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">
-                    {{ dashboardData()?.blockedJobsCount }}
-                  </span>
-                </div>
-                <p class="text-xs text-slate-400 mt-0.5">
-                  Material / thickness / quantity mismatch at QC. Activate to allow the job to proceed.
-                </p>
-              </div>
-            </div>
-
-            <div class="overflow-x-auto">
-              <table class="w-full text-left">
-                <thead>
-                  <tr class="border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-400">
-                    <th class="pb-2 pr-3 font-semibold">Job</th>
-                    <th class="pb-2 pr-3 font-semibold">Customer</th>
-                    <th class="pb-2 pr-3 font-semibold">Stage</th>
-                    <th class="pb-2 pr-3 font-semibold">Reason</th>
-                    <th class="pb-2 pr-3 font-semibold">Blocked</th>
-                    <th class="pb-2 font-semibold text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (job of dashboardData()?.blockedJobs || []; track job.id) {
-                    <tr class="border-b border-slate-50 last:border-0">
-                      <td class="py-3 pr-3">
-                        <button type="button" (click)="openJobCard(job.id)"
-                                class="text-xs font-bold text-emerald-700 hover:underline cursor-pointer">
-                          {{ job.job_id }}
-                        </button>
-                        <div class="text-[10px] text-slate-400 mt-0.5">{{ job.material }}</div>
-                      </td>
-                      <td class="py-3 pr-3 text-xs text-slate-700 font-medium">{{ job.client }}</td>
-                      <td class="py-3 pr-3">
-                        <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold border border-rose-100">
-                          {{ job.stage }}
-                        </span>
-                      </td>
-                      <td class="py-3 pr-3 text-xs text-slate-600 max-w-[220px]">
-                        <span class="line-clamp-2" [title]="job.reason">{{ job.reason }}</span>
-                      </td>
-                      <td class="py-3 pr-3 text-[11px] text-slate-500">
-                        {{ formatDate(job.blocked_at) }}
-                        <div class="text-[10px] text-slate-400">{{ job.blocked_by }}</div>
-                      </td>
-                      <td class="py-3 text-right">
-                        <button type="button"
-                                (click)="activateBlockedJob(job)"
-                                [disabled]="unblockingJobId() === job.id"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-[11px] font-semibold cursor-pointer transition-colors">
-                          <span class="material-symbols-outlined text-[14px]">lock_open</span>
-                          {{ unblockingJobId() === job.id ? 'Activating...' : 'Activate' }}
-                        </button>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-        }
+      </div>
 
         <!-- Paused Jobs (Admin view) -->
         @if (isAdmin() && (dashboardData()?.pausedJobsCount || 0) > 0) {
