@@ -9,6 +9,7 @@ export interface DesignerDashboardKpis {
   activeJobCards: number;
   assignedNotStarted: number;
   jobsInProgress: number;
+  pendingRelease?: number;
 }
 
 export interface DesignerAttentionAlert {

@@ -369,7 +369,7 @@ interface DashboardData {
                     </span>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-bold"
                           [ngClass]="{
-                            'bg-amber-100 text-amber-800': stage.key === 'charges' && stage.count > 0,
+                            'bg-red-100 text-red-700 shadow-sm border border-red-200': stage.key === 'charges' && stage.count > 0,
                             'bg-emerald-100 text-emerald-800': stage.count > 0 && stage.key !== 'charges',
                             'bg-slate-200/70 text-slate-600': stage.count === 0
                           }">
@@ -932,10 +932,14 @@ export class DashboardComponent implements OnInit {
   }
 
   navigateToStageJobCards(stage: PipelineStage) {
-    const status = stage.statusParam || stage.label;
-    this.router.navigate(['/job-cards'], {
-      queryParams: { status }
-    });
+    if (stage.route && stage.route !== '/job-cards') {
+      this.router.navigate([stage.route]);
+    } else {
+      const status = stage.statusParam || stage.label;
+      this.router.navigate(['/job-cards'], {
+        queryParams: { status }
+      });
+    }
   }
 
   navigateToJobSearch(jobNumber: string, stage: PipelineStage, event: MouseEvent) {

@@ -28,19 +28,23 @@ import {
         <div class="text-center py-12 text-secondary text-sm">Loading dashboard...</div>
       } @else {
         <!-- KPI Row -->
-        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           @for (kpi of kpiCards(); track kpi.key) {
             <button type="button" (click)="navigateKpi(kpi.key)"
                     class="text-left p-3 rounded-xl bg-white border border-border-subtle hover:border-primary/30 transition-colors"
-                    [class.ring-1]="kpi.key === 'assignedNotStarted' && (dashboard.data()?.kpis?.assignedNotStarted ?? 0) > 0"
-                    [class.ring-amber-400]="kpi.key === 'assignedNotStarted' && (dashboard.data()?.kpis?.assignedNotStarted ?? 0) > 0"
-                    [class.bg-amber-50/40]="kpi.key === 'assignedNotStarted' && (dashboard.data()?.kpis?.assignedNotStarted ?? 0) > 0">
+                    [class.ring-1]="(kpi.key === 'assignedNotStarted' || kpi.key === 'pendingRelease') && kpi.value > 0"
+                    [class.ring-amber-400]="kpi.key === 'assignedNotStarted' && kpi.value > 0"
+                    [class.bg-amber-50/40]="kpi.key === 'assignedNotStarted' && kpi.value > 0"
+                    [class.ring-red-400]="kpi.key === 'pendingRelease' && kpi.value > 0"
+                    [class.bg-red-50/40]="kpi.key === 'pendingRelease' && kpi.value > 0">
               <p class="text-[9px] font-bold text-secondary uppercase tracking-wide leading-tight">{{ kpi.label }}</p>
               <p class="text-xl font-bold mt-1 leading-none"
                  [class.text-amber-600]="kpi.key === 'assignedNotStarted' && kpi.value > 0"
-                 [class.text-text-main]="kpi.key !== 'assignedNotStarted' || kpi.value === 0">
-                @if (kpi.key === 'assignedNotStarted' && kpi.value > 0) {
-                  <span class="text-amber-500 mr-0.5">⚠</span>
+                 [class.text-red-600]="kpi.key === 'pendingRelease' && kpi.value > 0"
+                 [class.text-text-main]="(kpi.key !== 'assignedNotStarted' && kpi.key !== 'pendingRelease') || kpi.value === 0">
+                @if ((kpi.key === 'assignedNotStarted' || kpi.key === 'pendingRelease') && kpi.value > 0) {
+                  <span [class.text-amber-500]="kpi.key === 'assignedNotStarted'"
+                        [class.text-red-500]="kpi.key === 'pendingRelease'" class="mr-0.5">⚠</span>
                 }
                 {{ kpi.value }}
               </p>
@@ -373,6 +377,7 @@ export class DesignerDashboardComponent implements OnInit {
       { key: 'activeJobCards', label: 'Active Job Cards', value: kpis?.activeJobCards ?? 0, sublabel: 'Active' },
       { key: 'assignedNotStarted', label: 'Not Started', value: kpis?.assignedNotStarted ?? 0, sublabel: 'Needs Action' },
       { key: 'jobsInProgress', label: 'In Progress', value: kpis?.jobsInProgress ?? 0, sublabel: 'Production' },
+      { key: 'pendingRelease', label: 'Release to Cutting', value: kpis?.pendingRelease ?? 0, sublabel: 'Files Uploaded' },
     ];
   }
 
@@ -383,9 +388,14 @@ export class DesignerDashboardComponent implements OnInit {
         this.router.navigate(['/inquiries']);
         break;
       case 'activeJobCards':
-      case 'assignedNotStarted':
       case 'jobsInProgress':
         this.router.navigate(['/job-cards']);
+        break;
+      case 'assignedNotStarted':
+        this.router.navigate(['/job-cards'], { queryParams: { status: 'Pending' } });
+        break;
+      case 'pendingRelease':
+        this.router.navigate(['/job-cards'], { queryParams: { pending_release: 'true' } });
         break;
     }
   }

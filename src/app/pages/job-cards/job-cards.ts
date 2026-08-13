@@ -599,6 +599,8 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   formPoFile: File | null = null;
   formBillingDate = '';
 
+  filterPendingRelease: boolean = false;
+
   // New customer fields
   newCompany = '';
   newName = '';
@@ -626,6 +628,11 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     this.route.queryParams.pipe(takeUntil(this.destroy$)).subscribe(params => {
       if (params['status'] !== undefined) {
         this.filterStatus = params['status'];
+      }
+      if (params['pending_release'] !== undefined) {
+        this.filterPendingRelease = params['pending_release'] === 'true';
+      } else {
+        this.filterPendingRelease = false;
       }
       if (params['search'] !== undefined) {
         this.searchQuery = params['search'];
@@ -717,6 +724,9 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     }
     if (this.filterStatus) {
       params['status'] = this.filterStatus;
+    }
+    if (this.filterPendingRelease) {
+      params['pending_release'] = 'true';
     }
     return params;
   }
