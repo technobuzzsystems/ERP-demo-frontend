@@ -1,4 +1,4 @@
-<div class="qc-page print:hidden">
+<div class="qc-page">
   @if (loading()) {
     <div class="flex items-center justify-center py-20 print:hidden">
       <div class="animate-spin rounded-full h-8 w-8 border-2 border-emerald-600 border-t-transparent"></div>
@@ -7,7 +7,7 @@
     <div class="qc-container">
       
       <!-- 1. PAGE HEADER -->
-      <header class="qc-page-header">
+      <header class="qc-page-header print:hidden">
         <div class="qc-header-left">
           <button type="button" (click)="backToList()" class="qc-back-btn" aria-label="Back">
             <lucide-angular [img]="ArrowLeftIcon" size="18"></lucide-angular>
@@ -28,35 +28,37 @@
       </header>
 
       <div class="qc-content-area">
-        
-        <!-- 2. JOB SUMMARY -->
-        <section class="qc-summary-card">
-          <div class="qc-summary-col">
-            <span class="qc-label">Job Card</span>
-            <span class="qc-value">{{ jobCard()?.job_number }}</span>
-          </div>
-          <div class="qc-summary-col">
-            <span class="qc-label">Customer</span>
-            <span class="qc-value">{{ jobCard()?.customer?.company_name || jobCard()?.customer?.name || 'N/A' }}</span>
-          </div>
-          <div class="qc-summary-col">
-            <span class="qc-label">Gas</span>
-            <span class="qc-value">{{ jobCard()?.gas_type || 'N/A' }}</span>
-          </div>
-        </section>
+        @if (completed()) {
+          <app-cutting-quality-check-report 
+            [isEmbedded]="true" 
+            [jobCardId]="jobCardId()">
+          </app-cutting-quality-check-report>
+        } @else {
+          <!-- 2. JOB SUMMARY -->
+          <section class="qc-summary-card">
+            <div class="qc-summary-col">
+              <span class="qc-label">Job Card</span>
+              <span class="qc-value">{{ jobCard()?.job_number }}</span>
+            </div>
+            <div class="qc-summary-col">
+              <span class="qc-label">Customer</span>
+              <span class="qc-value">{{ jobCard()?.customer?.company_name || jobCard()?.customer?.name || 'N/A' }}</span>
+            </div>
+            <div class="qc-summary-col">
+              <span class="qc-label">Gas</span>
+              <span class="qc-value">{{ jobCard()?.gas_type || 'N/A' }}</span>
+            </div>
+          </section>
 
-        <!-- 3. INSPECTION DETAILS -->
-        <section class="qc-section">
-          <h2 class="qc-section-title">Inspection Details</h2>
-          <div class="qc-grid-2">
-            <!-- Material -->
-            <div class="qc-field" [class.qc-field--mismatch]="materialMismatch() && !completed()">
-              <label class="qc-field-label">
-                Material @if (!completed()) { <span class="qc-required">*</span> }
-              </label>
-              @if (completed()) {
-                <div class="qc-field-readout">{{ materialName() }}</div>
-              } @else {
+          <!-- 3. INSPECTION DETAILS -->
+          <section class="qc-section">
+            <h2 class="qc-section-title">Inspection Details</h2>
+            <div class="qc-grid-2">
+              <!-- Material -->
+              <div class="qc-field" [class.qc-field--mismatch]="materialMismatch()">
+                <label class="qc-field-label">
+                  Material <span class="qc-required">*</span>
+                </label>
                 <select [ngModel]="materialName()" (ngModelChange)="materialName.set($event)" class="qc-input">
                   <option value="" disabled>Select material...</option>
                   @for (material of materials(); track material.id) {
@@ -64,17 +66,13 @@
                   }
                 </select>
                 <div class="qc-helper-text">Job card: {{ jobCard()?.material_name || '—' }}</div>
-              }
-            </div>
-            
-            <!-- Thickness -->
-            <div class="qc-field" [class.qc-field--mismatch]="thicknessMismatch() && !completed()">
-              <label class="qc-field-label">
-                Thickness (mm) @if (!completed()) { <span class="qc-required">*</span> }
-              </label>
-              @if (completed()) {
-                <div class="qc-field-readout">{{ thicknessMm() }} mm</div>
-              } @else {
+              </div>
+              
+              <!-- Thickness -->
+              <div class="qc-field" [class.qc-field--mismatch]="thicknessMismatch()">
+                <label class="qc-field-label">
+                  Thickness (mm) <span class="qc-required">*</span>
+                </label>
                 <div class="qc-input-group">
                   <input type="number" step="0.01" min="0.01" [ngModel]="thicknessMm()"
                          (ngModelChange)="thicknessMm.set($event === '' || $event === null ? null : +$event)"
@@ -83,88 +81,53 @@
                   <span class="qc-input-suffix">mm</span>
                 </div>
                 <div class="qc-helper-text">Job card: {{ jobCard()?.thickness_mm }} mm</div>
-              }
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <!-- 4. QUANTITY VERIFICATION -->
-        <section class="qc-section">
-          <h2 class="qc-section-title">Quantity Verification</h2>
-          <div class="qc-qty-row" [class.qc-qty-row--mismatch]="qtyMismatch() && !completed()">
-            <div class="qc-qty-col">
-              <span class="qc-qty-label">Job Quantity</span>
-              <span class="qc-qty-value">{{ jobQty() }}</span>
-              <span class="qc-helper-text">From job card</span>
-            </div>
-            <div class="qc-qty-arrow">→</div>
-            <div class="qc-qty-col">
-              <label class="qc-qty-label qc-qty-label--active">
-                Actual Quantity @if (!completed()) { <span class="qc-required">*</span> }
-              </label>
-              @if (completed()) {
-                <span class="qc-qty-value qc-qty-value--actual">{{ actualQty() }}</span>
-              } @else {
+          <!-- 4. QUANTITY VERIFICATION -->
+          <section class="qc-section">
+            <h2 class="qc-section-title">Quantity Verification</h2>
+            <div class="qc-qty-row" [class.qc-qty-row--mismatch]="qtyMismatch()">
+              <div class="qc-qty-col">
+                <span class="qc-qty-label">Job Quantity</span>
+                <span class="qc-qty-value">{{ jobQty() }}</span>
+                <span class="qc-helper-text">From job card</span>
+              </div>
+              <div class="qc-qty-arrow">→</div>
+              <div class="qc-qty-col">
+                <label class="qc-qty-label qc-qty-label--active">
+                  Actual Quantity <span class="qc-required">*</span>
+                </label>
                 <input type="number" min="0" [ngModel]="actualQty()"
                        (ngModelChange)="actualQty.set($event === '' || $event === null ? null : +$event)"
                        (wheel)="$event.preventDefault()"
                        class="qc-qty-input-compact" placeholder="0">
-              }
-              <span class="qc-helper-text">As inspected</span>
+                <span class="qc-helper-text">As inspected</span>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <!-- 5. DIFFERENCE REASON -->
-        @if (hasMismatch() || (completed() && jobCard()?.cutting_qc_qty_deviation_reason)) {
-          <div class="qc-deviation-box">
-            <label class="qc-field-label">
-              Reason for difference
-              @if (hasMismatch() && !completed()) { <span class="qc-required">*</span> }
-            </label>
-            @if (!completed() && hasMismatch()) {
+          <!-- 5. DIFFERENCE REASON -->
+          @if (hasMismatch()) {
+            <div class="qc-deviation-box">
+              <label class="qc-field-label">
+                Reason for difference <span class="qc-required">*</span>
+              </label>
               <div class="qc-helper-text qc-error-text">
                 Differs from job card: {{ mismatchSummary() }}. Job will be blocked until Admin activates it.
               </div>
-            }
-            @if (completed()) {
-              <div class="qc-deviation-readout">{{ deviationReason() || '—' }}</div>
-            } @else {
               <textarea [ngModel]="deviationReason()" (ngModelChange)="deviationReason.set($event)"
                         class="qc-input qc-textarea"
                         placeholder="Explain difference..."></textarea>
-            }
-          </div>
+            </div>
+          }
         }
-
-        @if (completed() && jobCard()?.is_qc_blocked) {
-          <div class="qc-deviation-box">
-            <div class="qc-field-label qc-error-text">Job blocked — awaiting Admin activation</div>
-            <div class="qc-deviation-readout">{{ jobCard()?.qc_block_reason || deviationReason() || '—' }}</div>
-          </div>
-        }
-
-        <!-- 6. INSPECTION METADATA -->
-        <section class="qc-metadata-row">
-          <div class="qc-meta-item">
-            <span class="qc-label">Inspected By</span>
-            <span class="qc-meta-val">{{ inspectedByName() }}</span>
-          </div>
-          <div class="qc-meta-item">
-            <span class="qc-label">Date</span>
-            <span class="qc-meta-val">{{ reportDate() | date:'dd MMM yyyy, h:mm a' }}</span>
-          </div>
-          <div class="qc-meta-item">
-            <span class="qc-label">Status</span>
-            <span class="qc-meta-val">{{ jobCard()?.is_qc_blocked ? 'Blocked' : (completed() ? 'Completed' : 'Draft') }}</span>
-          </div>
-        </section>
-
       </div>
     </div>
 
     <!-- 7. ACTION BAR -->
-    <div class="qc-action-bar">
+    <div class="qc-action-bar print:hidden">
       <div class="qc-action-inner">
         <button type="button" (click)="backToList()" class="qc-btn qc-btn--secondary">Back to List</button>
         <div class="qc-action-right">

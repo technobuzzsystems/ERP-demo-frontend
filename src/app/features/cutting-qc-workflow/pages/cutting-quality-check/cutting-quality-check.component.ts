@@ -10,11 +10,13 @@ import { JobCardDetail } from '../../../job-card/models/job-card.model';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { ApiService } from '../../../../core/services/api.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { CuttingQualityCheckReportComponent } from '../cutting-quality-check-report/cutting-quality-check-report.component';
 
 @Component({
   selector: 'app-cutting-quality-check',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, MatDialogModule, CuttingQualityCheckReportComponent],
   templateUrl: './cutting-quality-check.component.html',
   styleUrl: './cutting-quality-check.component.scss',
 })
@@ -25,6 +27,7 @@ export class CuttingQualityCheckComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly notification = inject(NotificationService);
   private readonly auth = inject(AuthService);
+  private readonly dialog = inject(MatDialog);
 
   readonly ArrowLeftIcon = ArrowLeftIcon;
   readonly ClipboardCheckIcon = ClipboardCheckIcon;

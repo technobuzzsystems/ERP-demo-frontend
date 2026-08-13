@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal, Renderer2, OnDestroy } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, Renderer2, OnDestroy, input } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -31,6 +31,10 @@ export class CuttingQualityCheckReportComponent implements OnInit {
   readonly CheckCircleIcon = CheckCircleIcon;
   readonly AlertTriangleIcon = AlertTriangleIcon;
 
+  isEmbedded = input<boolean>(false);
+  jobCardIdInput = input<number | null>(null, { alias: 'jobCardId' });
+
+  jobCardId = signal<number | null>(null);
   jobCard = signal<JobCardDetail | null>(null);
   loading = signal(true);
 
@@ -71,10 +75,17 @@ export class CuttingQualityCheckReportComponent implements OnInit {
   reportDate = computed(() => this.jobCard()?.cutting_qc_quality_check_at || null);
 
   ngOnInit(): void {
-    if (this.dialogData?.jobCardId) {
+    if (this.jobCardIdInput()) {
+      // Embedded usage
+      this.jobCardId.set(this.jobCardIdInput()!);
+      this.loadJobCard(this.jobCardIdInput()!);
+    } else if (this.dialogData?.jobCardId) {
+      // Modal usage
       this.renderer.addClass(document.body, 'print-modal');
+      this.jobCardId.set(this.dialogData.jobCardId);
       this.loadJobCard(this.dialogData.jobCardId);
     } else {
+      // Direct route usage (fallback)
       this.route.paramMap.subscribe((params) => {
         const id = params.get('jobCardId');
         if (id) {
