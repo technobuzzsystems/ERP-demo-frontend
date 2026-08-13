@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject, switchMap, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs';
@@ -246,16 +246,16 @@ interface InquiryListResponse {
                   <span class="material-symbols-outlined text-[18px]">request_quote</span>
                 </button>
                 <!-- Kebab Menu -->
-                <div class="relative group">
-                  <button class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded transition-colors">
+                <div class="relative">
+                  <button (click)="toggleDropdown(inq.id); $event.stopPropagation()" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded transition-colors">
                     <span class="material-symbols-outlined text-[18px]">more_vert</span>
                   </button>
-                  <!-- Dropdown (CSS hover based for simplicity in compact view) -->
-                  <div class="absolute right-0 top-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg py-1 w-40 z-20 hidden group-hover:block">
-                    <button (click)="openDetailDrawer(inq)" class="w-full text-left px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">View Inquiry</button>
-                    <button *ngIf="inq.drawings?.length" (click)="openEstimatorDrawer(inq)" class="w-full text-left px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Cost Estimator</button>
-                    <button *ngIf="inq.status !== 'Closed'" (click)="closeInquiry(inq.id)" class="w-full text-left px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 border-t border-slate-100">Delete / Close</button>
-                    <button *ngIf="inq.status === 'Closed'" (click)="reopenInquiry(inq.id)" class="w-full text-left px-3 py-1.5 text-xs font-medium text-emerald-600 hover:bg-emerald-50 border-t border-slate-100">Re-open</button>
+                  <!-- Click-based Dropdown -->
+                  <div *ngIf="openDropdownId() === inq.id" (click)="$event.stopPropagation()" class="absolute right-0 top-full bg-white border border-slate-200 rounded-lg shadow-lg py-1 w-40 z-20">
+                    <button (click)="openDetailDrawer(inq); openDropdownId.set(null)" class="w-full text-left px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">View Inquiry</button>
+                    <button *ngIf="inq.drawings?.length" (click)="openEstimatorDrawer(inq); openDropdownId.set(null)" class="w-full text-left px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Cost Estimator</button>
+                    <button *ngIf="inq.status !== 'Closed'" (click)="closeInquiry(inq.id); openDropdownId.set(null)" class="w-full text-left px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 border-t border-slate-100">Delete / Close</button>
+                    <button *ngIf="inq.status === 'Closed'" (click)="reopenInquiry(inq.id); openDropdownId.set(null)" class="w-full text-left px-3 py-1.5 text-xs font-medium text-emerald-600 hover:bg-emerald-50 border-t border-slate-100">Re-open</button>
                   </div>
                 </div>
               </div>
@@ -575,7 +575,7 @@ interface InquiryListResponse {
                 </div>
                 
                 <div>
-                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Contact Person *</label>
+                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Contact Person</label>
                   <input type="text" [(ngModel)]="newInquiryCustomerName" placeholder="e.g. Rahul Sharma" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400">
                 </div>
 
@@ -833,6 +833,7 @@ export class InquiriesComponent implements OnInit, OnDestroy {
 
   // Drawer states
   isDetailDrawerOpen = signal<boolean>(false);
+  openDropdownId = signal<number | null>(null);
   isEstimatorDrawerOpen = signal<boolean>(false);
   selectedDetailInquiry = signal<InquiryItem | null>(null);
 
@@ -907,6 +908,21 @@ export class InquiriesComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
+  @HostListener('document:click')
+  onDocumentClick() {
+    if (this.openDropdownId() !== null) {
+      this.openDropdownId.set(null);
+    }
+  }
+
+  toggleDropdown(id: number) {
+    if (this.openDropdownId() === id) {
+      this.openDropdownId.set(null);
+    } else {
+      this.openDropdownId.set(id);
+    }
+  }
+
   trackInquiry(_index: number, inquiry: InquiryItem): number {
     return inquiry.id;
   }
@@ -959,8 +975,8 @@ export class InquiriesComponent implements OnInit, OnDestroy {
     const companyName = this.newInquiryCompany.trim();
     const customerName = this.newInquiryCustomerName.trim();
     const mobile = this.newInquiryMobile.trim();
-    if (!companyName || !customerName || !mobile) {
-      this.notification.error('Please fill in customer company, name, and mobile.');
+    if (!companyName || !mobile) {
+      this.notification.error('Please fill in customer company and mobile.');
       return;
     }
 

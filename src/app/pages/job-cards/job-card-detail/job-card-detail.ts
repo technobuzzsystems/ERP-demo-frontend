@@ -9,7 +9,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { JobCardPrintComponent } from '../../../features/job-card/components/job-card-print/job-card-print.component';
 import { InvoicePrintComponent } from '../../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
 import { ChallanPrintComponent } from '../../../features/dispatch-workflow/components/challan-print/challan-print.component';
-import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, getAttachmentTypeLabel, resolveInvoiceSubtotal } from '../../../features/job-card/models/job-card.model';
+import { CuttingQualityCheckReportComponent } from '../../../features/cutting-qc-workflow/pages/cutting-quality-check-report/cutting-quality-check-report.component';
+import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, hasProductionReport, meetsCuttingReleaseRequirements, getAttachmentTypeLabel, resolveInvoiceSubtotal } from '../../../features/job-card/models/job-card.model';
 import { JobCardService } from '../../../features/job-card/services/job-card.service';
 import { hasOperationalPermissions, isAdminRole, isDispatchSupervisorRole, canViewJobCharges } from '../../../core/constants/role.constants';
 import { resolveFileUrl } from '../../../core/utils/file-url.util';
@@ -410,6 +411,9 @@ import {
                 <li [class.text-emerald-600]="hasCuttingProgramFiles(jobCard()?.attachments)" [class.text-amber-600]="!hasCuttingProgramFiles(jobCard()?.attachments)">
                   {{ hasCuttingProgramFiles(jobCard()?.attachments) ? '✓' : '○' }} NC or NCEX file uploaded (required)
                 </li>
+                <li [class.text-emerald-600]="hasProductionReport(jobCard()?.attachments)" [class.text-amber-600]="!hasProductionReport(jobCard()?.attachments)">
+                  {{ hasProductionReport(jobCard()?.attachments) ? '✓' : '○' }} Production Report uploaded (required)
+                </li>
               </ul>
               <button type="button" (click)="releaseToCutting()" [disabled]="releasingToCutting || !canReleaseToCutting()"
                       class="w-full py-2 bg-teal-600 hover:bg-teal-500 disabled:opacity-50 font-semibold text-white rounded-lg transition-colors">
@@ -425,7 +429,7 @@ import {
               <div class="space-y-2 pb-2 border-b border-gray-100">
                 <p class="text-[10px] text-gray-500">
                   @if (canUploadFiles()) {
-                    Upload files for this job. <span class="font-semibold text-amber-700">NC or NCEX is required</span> before releasing to the cutting operator.
+                    Upload files for this job. <span class="font-semibold text-amber-700">NC or NCEX and Production Report are required</span> before releasing to the cutting operator.
                   } @else {
                     Upload or replace the Production Report PDF used for job cost calculation.
                   }
@@ -503,10 +507,10 @@ import {
                     <span class="font-bold text-gray-900">Cutting Quality Report</span>
                     <span class="text-gray-500">Completed • {{ displayDate(jobCard()?.cutting_qc_quality_check_at) }}</span>
                   </div>
-                  <a *ngIf="canViewCuttingQualityCheckReport()" [routerLink]="['/production/quality-check-reports', jobCard()?.id]"
-                     class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors">
+                  <button type="button" *ngIf="canViewCuttingQualityCheckReport()" (click)="openCuttingQualityReport()"
+                     class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors cursor-pointer">
                     View
-                  </a>
+                  </button>
                 </div>
                 <div *ngIf="hasBendingQualityCheckReport()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
                   <div class="flex flex-col">
@@ -1332,7 +1336,7 @@ export class JobCardDetailComponent implements OnInit {
     if (!this.isAssignedDesigner()) return false;
     if (!job.machine_operator_id) return false;
     if (job.bending_required && !job.bending_operator_id) return false;
-    return hasCuttingProgramFiles(job.attachments);
+    return meetsCuttingReleaseRequirements(job.attachments);
   }
 
   isCuttingProgramFile(file: JobCardAttachment): boolean {
@@ -1340,6 +1344,7 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   hasCuttingProgramFiles = hasCuttingProgramFiles;
+  hasProductionReport = hasProductionReport;
 
   releaseToCutting(): void {
     const job = this.jobCard();
@@ -1542,6 +1547,17 @@ export class JobCardDetailComponent implements OnInit {
       return this.auth.hasPermission('production.bending_qc.view') || this.auth.hasPermission('jobcards.view_all');
     }
     return this.auth.hasPermission('production.cutting_qc.view') || this.auth.hasPermission('jobcards.view_all');
+  }
+
+  openCuttingQualityReport() {
+    const job = this.jobCard();
+    if (!job) return;
+    this.dialog.open(CuttingQualityCheckReportComponent, {
+      width: '900px',
+      maxWidth: '95vw',
+      panelClass: 'qc-report-modal',
+      data: { jobCardId: job.id }
+    });
   }
 
   hasCuttingQualityCheckReport(): boolean {

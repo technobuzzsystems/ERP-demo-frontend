@@ -271,7 +271,7 @@
         <mat-step label="Machine Assignment">
           <form class="step-form space-y-4 pt-4" [formGroup]="form">
             <p class="text-xs text-gray-500">
-              Select machine and operators. The cutting operator will only see this job after the designer uploads NC/NCEX and releases it.
+              Select machine and operators. The cutting operator will only see this job after the designer uploads NC/NCEX, Production Report, and releases it.
             </p>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -368,7 +368,7 @@
         <mat-step label="Attachments" *ngIf="canCreateOrEdit()">
           <div class="step-form space-y-4 pt-4">
             <p class="text-xs text-gray-500">
-              Upload DXF, DWG, NC, NCEX, Production Report (PDF/image), and Customer Drawing files.
+              Upload DXF, DWG, NC, NCEX, Production Report (PDF/image), Customer Drawing, and Part Quantity PDF/image files.
               @if (!jobCardId()) {
                 Select files here — they will upload when you create the job card.
               }

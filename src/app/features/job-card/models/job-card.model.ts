@@ -7,7 +7,8 @@ export type JobCardAttachmentType =
   | 'NCEX'
   | 'PRODUCTION_REPORT'
   | 'CUSTOMER_DRAWING'
-  | 'CUSTOMER_PO';
+  | 'CUSTOMER_PO'
+  | 'PART_QUANTITY_PDF';
 
 export interface JobCardProcess {
   id?: number;
@@ -164,12 +165,29 @@ export const GAS_TYPES: GasType[] = ['Oxygen', 'Nitrogen', 'Air'];
 
 export const CUTTING_RELEASE_ATTACHMENT_TYPES: JobCardAttachmentType[] = ['NC', 'NCEX'];
 
+export const PRODUCTION_REPORT_ATTACHMENT_TYPES: JobCardAttachmentType[] = ['PRODUCTION_REPORT'];
+
 export function hasCuttingProgramFiles(
   attachments: Array<{ attachment_type?: string }> = [],
 ): boolean {
   return attachments.some((attachment) =>
     CUTTING_RELEASE_ATTACHMENT_TYPES.includes(attachment.attachment_type as JobCardAttachmentType),
   );
+}
+
+export function hasProductionReport(
+  attachments: Array<{ attachment_type?: string }> = [],
+): boolean {
+  return attachments.some((attachment) => {
+    const type = String(attachment.attachment_type || '').toUpperCase();
+    return type === 'PRODUCTION_REPORT' || type === 'NESTING_REPORT';
+  });
+}
+
+export function meetsCuttingReleaseRequirements(
+  attachments: Array<{ attachment_type?: string }> = [],
+): boolean {
+  return hasCuttingProgramFiles(attachments) && hasProductionReport(attachments);
 }
 
 export const ATTACHMENT_TYPE_OPTIONS: { value: JobCardAttachmentType; label: string; accept: string }[] = [
@@ -180,6 +198,7 @@ export const ATTACHMENT_TYPE_OPTIONS: { value: JobCardAttachmentType; label: str
   { value: 'PRODUCTION_REPORT', label: 'Production Report', accept: '.pdf,.png,.jpg,.jpeg,.webp,.gif' },
   { value: 'CUSTOMER_DRAWING', label: 'Customer Drawing', accept: '.pdf,.dxf,.dwg,.png,.jpg,.jpeg' },
   { value: 'CUSTOMER_PO', label: 'Customer PO (PDF)', accept: '.pdf' },
+  { value: 'PART_QUANTITY_PDF', label: 'Attach Part Quantity PDF', accept: '.pdf,.png,.jpg,.jpeg,.webp,.gif' },
 ];
 
 export function getAttachmentTypeLabel(type: string): string {
