@@ -88,11 +88,93 @@ import {
         </div>
       </div>
 
-      <div *ngIf="jobCard() as card" class="grid grid-cols-1 lg:grid-cols-3 gap-4 no-print">
-        <!-- Left: Job Card PDF preview -->
-        <div class="lg:col-span-2">
+      <div *ngIf="jobCard() as card" class="grid grid-cols-1 lg:grid-cols-3 gap-4 no-print items-start">
+        <!-- Left: Job Card PDF preview and Files -->
+        <div class="lg:col-span-2 space-y-4">
           <div class="overflow-x-auto">
             <app-job-card-print [jobCard]="card"></app-job-card-print>
+          </div>
+
+          <!-- Uploaded Files moved to left column -->
+          <div *ngIf="!showLimitedDispatchView()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Uploaded Files</h3>
+
+            @if (canManageUploadedFiles()) {
+              <div class="space-y-2 pb-2 border-b border-gray-100">
+                <p class="text-[10px] text-gray-500">
+                  @if (canUploadFiles()) {
+                    Upload files for this job. <span class="font-semibold text-amber-700">NC or NCEX and Production Report are required</span> before releasing to the cutting operator.
+                  } @else {
+                    Upload or replace the Production Report PDF used for job cost calculation.
+                  }
+                </p>
+                <div class="grid grid-cols-1 gap-2">
+                  <select [(ngModel)]="pendingUploadType"
+                          class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 text-[11px] focus:border-emerald-500">
+                    <option *ngFor="let opt of visibleAttachmentOptions" [ngValue]="opt.value">{{ opt.label }}</option>
+                  </select>
+                  <label class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-white text-[11px] text-center cursor-pointer transition-colors">
+                    Upload File
+                    <input type="file" class="hidden" [accept]="getAcceptForType(pendingUploadType)" (change)="onAttachmentSelected($event)" />
+                  </label>
+                </div>
+              </div>
+            }
+
+            <div *ngIf="!hasUploadedFiles(card)" class="text-[11px] text-gray-500">
+              No files uploaded for this job card yet.
+            </div>
+
+            <div *ngIf="card.drawing?.filename" class="flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px]">
+              <div class="flex items-center justify-between">
+                <div class="min-w-0">
+                  <span class="text-emerald-500 font-semibold">Drawing</span>
+                  <span class="text-gray-400 mx-1">·</span>
+                  <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="text-gray-900 truncate hover:text-emerald-600 hover:underline transition-colors cursor-pointer">{{ card.drawing.filename }}</a>
+                  <span *ngIf="!card.drawing.file_path" class="text-gray-900 truncate">{{ card.drawing.filename }}</span>
+                </div>
+                <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Open</a>
+              </div>
+              <div *ngIf="isImage(card.drawing.filename) && card.drawing.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
+                <img [src]="fileUrl(card.drawing.file_path)" alt="Drawing preview" class="w-full h-auto max-h-64 object-contain bg-white">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div *ngFor="let file of card.attachments" class="rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px] flex flex-col justify-between">
+                <div>
+                  <div class="flex items-start justify-between gap-2 mb-2">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-emerald-600 font-semibold">{{ attachmentTypeLabel(file) }}</span>
+                        @if (isCuttingProgramFile(file)) {
+                          <span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 text-[9px] font-bold uppercase tracking-wide">For Cutting</span>
+                        }
+                      </div>
+                      <a [href]="fileUrl(file.file_path)" target="_blank"
+                         class="block mt-1 text-gray-900 hover:text-emerald-600 break-all leading-snug">
+                        {{ file.filename }}
+                      </a>
+                      @if (file.file_size) {
+                        <span class="text-gray-400 text-[10px]">({{ formatFileSize(file.file_size) }})</span>
+                      }
+                    </div>
+                    <div class="flex flex-col items-end gap-2 shrink-0">
+                      <a [href]="fileUrl(file.file_path)" target="_blank" class="text-emerald-600 hover:text-emerald-700 font-semibold whitespace-nowrap">Open</a>
+                      @if (canRemoveAttachment(file)) {
+                        <button type="button" (click)="confirmRemoveAttachment(file)"
+                                class="text-red-500 hover:text-red-600 font-semibold whitespace-nowrap">
+                          Remove
+                        </button>
+                      }
+                    </div>
+                  </div>
+                </div>
+                <div *ngIf="isImage(file.filename) && file.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200 bg-white flex items-center justify-center">
+                  <img [src]="fileUrl(file.file_path)" alt="Attachment preview" class="w-full h-auto max-h-48 object-contain">
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -422,82 +504,7 @@ import {
             }
           </div>
 
-          <div *ngIf="!showLimitedDispatchView()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
-            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Uploaded Files</h3>
 
-            @if (canManageUploadedFiles()) {
-              <div class="space-y-2 pb-2 border-b border-gray-100">
-                <p class="text-[10px] text-gray-500">
-                  @if (canUploadFiles()) {
-                    Upload files for this job. <span class="font-semibold text-amber-700">NC or NCEX and Production Report are required</span> before releasing to the cutting operator.
-                  } @else {
-                    Upload or replace the Production Report PDF used for job cost calculation.
-                  }
-                </p>
-                <div class="grid grid-cols-1 gap-2">
-                  <select [(ngModel)]="pendingUploadType"
-                          class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 text-[11px] focus:border-emerald-500">
-                    <option *ngFor="let opt of visibleAttachmentOptions" [ngValue]="opt.value">{{ opt.label }}</option>
-                  </select>
-                  <label class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-white text-[11px] text-center cursor-pointer transition-colors">
-                    Upload File
-                    <input type="file" class="hidden" [accept]="getAcceptForType(pendingUploadType)" (change)="onAttachmentSelected($event)" />
-                  </label>
-                </div>
-              </div>
-            }
-
-            <div *ngIf="!hasUploadedFiles(card)" class="text-[11px] text-gray-500">
-              No files uploaded for this job card yet.
-            </div>
-
-            <div *ngIf="card.drawing?.filename" class="flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px]">
-              <div class="flex items-center justify-between">
-                <div class="min-w-0">
-                  <span class="text-emerald-500 font-semibold">Drawing</span>
-                  <span class="text-gray-400 mx-1">·</span>
-                  <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="text-gray-900 truncate hover:text-emerald-600 hover:underline transition-colors cursor-pointer">{{ card.drawing.filename }}</a>
-                  <span *ngIf="!card.drawing.file_path" class="text-gray-900 truncate">{{ card.drawing.filename }}</span>
-                </div>
-                <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Open</a>
-              </div>
-              <div *ngIf="isImage(card.drawing.filename) && card.drawing.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
-                <img [src]="fileUrl(card.drawing.file_path)" alt="Drawing preview" class="w-full h-auto max-h-64 object-contain bg-white">
-              </div>
-            </div>
-
-            <div *ngFor="let file of card.attachments" class="rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px]">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="text-emerald-600 font-semibold">{{ attachmentTypeLabel(file) }}</span>
-                    @if (isCuttingProgramFile(file)) {
-                      <span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 text-[9px] font-bold uppercase tracking-wide">For Cutting</span>
-                    }
-                  </div>
-                  <a [href]="fileUrl(file.file_path)" target="_blank"
-                     class="block mt-1 text-gray-900 hover:text-emerald-600 break-all leading-snug">
-                    {{ file.filename }}
-                  </a>
-                  @if (file.file_size) {
-                    <span class="text-gray-400 text-[10px]">({{ formatFileSize(file.file_size) }})</span>
-                  }
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  <a [href]="fileUrl(file.file_path)" target="_blank" class="text-emerald-600 hover:text-emerald-700 font-semibold whitespace-nowrap">Open</a>
-                  @if (canRemoveAttachment(file)) {
-                    <button type="button" (click)="confirmRemoveAttachment(file)"
-                            class="text-red-500 hover:text-red-600 font-semibold whitespace-nowrap">
-                      Remove
-                    </button>
-                  }
-                </div>
-              </div>
-              <div *ngIf="isImage(file.filename) && file.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
-                <img [src]="fileUrl(file.file_path)" alt="Attachment preview" class="w-full h-auto max-h-64 object-contain bg-white">
-              </div>
-            </div>
-          </div>
 
             <div *ngIf="!showLimitedDispatchView() && hasQcReports()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
               <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">QC Inspections</h3>
