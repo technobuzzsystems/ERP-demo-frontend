@@ -43,14 +43,30 @@
       <!-- Right: Payment Panel -->
       <div class="w-full lg:w-[350px] bg-white border-l border-gray-200 flex flex-col shrink-0">
         <div class="p-5 border-b border-gray-200 bg-gray-50/50">
-          <h4 class="font-bold text-gray-900">Payment Status</h4>
+          <h4 class="font-bold text-gray-900">Invoice Information</h4>
           <div class="mt-2 text-sm space-y-1">
+            <p class="flex justify-between py-1 text-gray-600">
+              <span>Invoice No:</span>
+              <span class="font-semibold text-gray-900">{{ invoice()?.invoice_number }}</span>
+            </p>
+            <p class="flex justify-between py-1 text-gray-600">
+              <span>Customer:</span>
+              <span class="font-semibold text-gray-900 text-right truncate ml-3">{{ invoice()?.customer?.company_name || 'N/A' }}</span>
+            </p>
+            <p class="flex justify-between py-1 text-gray-600">
+              <span>Invoice Date:</span>
+              <span class="font-semibold text-gray-900">{{ invoice()?.invoice_date | date:'dd MMM yyyy' }}</span>
+            </p>
+            <p class="flex justify-between py-1 text-gray-600">
+              <span>Due Date:</span>
+              <span class="font-semibold text-gray-900">{{ invoice()?.due_date | date:'dd MMM yyyy' }}</span>
+            </p>
             <p class="flex justify-between py-1 text-gray-600">
               <span>Total Amount:</span>
               <span class="font-semibold text-gray-900">₹{{ (invoice()?.total_amount || 0) | number:'1.2-2' }}</span>
             </p>
             <p class="flex justify-between py-1 text-gray-600">
-              <span>Status:</span> 
+              <span>Status:</span>
               <span class="px-2 py-0.5 text-xs font-bold rounded"
                     [ngClass]="{
                       'bg-emerald-100 text-emerald-700': invoice()?.status === 'Paid',
@@ -60,6 +76,25 @@
             </p>
           </div>
         </div>
+
+        @if ((invoice()?.jobCards?.length || 0) > 0) {
+          <div class="px-5 py-3 border-b border-gray-200">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="font-bold text-gray-900 text-sm">Included Job Cards</h4>
+              <span class="text-[11px] text-gray-500">Total: {{ invoice()?.job_card_count || invoice()?.jobCards?.length }}</span>
+            </div>
+            <div class="space-y-1.5 max-h-40 overflow-y-auto">
+              @for (job of invoice()?.jobCards || []; track job.id) {
+                <a [routerLink]="['/production/job-cards', job.id, 'view']"
+                   (click)="onClose()"
+                   class="flex items-center justify-between text-xs rounded-lg border border-gray-100 px-2.5 py-1.5 hover:bg-emerald-50 hover:border-emerald-100">
+                  <span class="font-semibold text-emerald-700">{{ job.job_number }}</span>
+                  <span class="text-gray-700">₹{{ (job.subtotal || 0) | number:'1.2-2' }}</span>
+                </a>
+              }
+            </div>
+          </div>
+        }
         
         <div class="p-5 flex-1 overflow-y-auto custom-scrollbar">
           @if (invoice()?.status !== 'Paid') {

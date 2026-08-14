@@ -18,7 +18,7 @@ export const INVOICING_TABS: InvoicingTabConfig[] = [
   {
     key: 'pending',
     label: 'Pending Invoicing',
-    subtitle: 'Jobs ready for billing after QC. Create an invoice to send the job to dispatch.',
+    subtitle: 'Select Job Cards by customer, then create a single invoice or merge several into one.',
     emptyMessage: 'No jobs waiting for invoicing.',
     searchPlaceholder: 'Search job number, customer, material...',
     countLabel: 'Jobs',

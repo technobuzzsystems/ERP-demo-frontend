@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject, switchMap, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs';
@@ -26,6 +26,7 @@ interface InquiryDrawing {
   drawing_code?: string;
   inquiry_id?: number | null;
   filename: string;
+  file_path: string;
   file_type: string;
   version: number;
   is_approved: boolean;
@@ -73,624 +74,722 @@ interface InquiryListResponse {
   imports: [CommonModule, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-4 max-w-[1600px] mx-auto">
-      
-      <!-- Compact Stats & Filter Row -->
-      <div class="flex flex-col xl:flex-row justify-between gap-3 items-start xl:items-center bg-white p-2 rounded-xl border border-gray-200 shadow-sm">
-        
-        <div class="flex items-center gap-2 w-full xl:w-auto">
-          <div class="relative w-full xl:w-64 h-[36px]">
-            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
-            <input type="text"
-                   [(ngModel)]="searchQuery"
-                   (ngModelChange)="onSearchChange($event)"
-                   placeholder="Search inquiry no., company, customer..."
-                   class="w-full h-full pl-9 pr-3 rounded-lg bg-gray-50 border border-gray-200 text-xs outline-none focus:border-emerald-500 transition-colors" />
-          </div>
-          <select [(ngModel)]="statusFilter"
-                  (ngModelChange)="onFilterChange()"
-                  class="h-[36px] px-3 rounded-lg bg-gray-50 border border-gray-200 text-xs outline-none focus:border-emerald-500 transition-colors">
-            <option value="">All Statuses</option>
-            <option value="Received">Received</option>
-            <option value="Estimated">Estimated</option>
-            <option value="Quoted">Quoted</option>
-            <option value="Approved">Approved</option>
-            <option value="Rejected">Rejected</option>
-            <option value="Closed">🔒 Closed</option>
-          </select>
+    <div class="h-full bg-slate-50 flex flex-col relative overflow-hidden">
+      <!-- 1. PAGE HEADER -->
+      <div class="px-6 py-4 flex items-center justify-between border-b border-slate-200 bg-white shadow-sm z-10 shrink-0">
+        <div>
+          <h1 class="text-xl font-black text-slate-800 tracking-tight flex items-center gap-2">
+            Inquiries <span class="text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded text-xs font-bold uppercase tracking-widest border border-emerald-100">Hindustan ERP</span>
+          </h1>
         </div>
-
-        <div class="flex items-center gap-4 px-2">
-          <div class="flex items-center gap-2">
-            <span class="text-[10px] font-bold text-gray-500 uppercase">TOTAL</span>
-            <span class="text-sm font-bold text-gray-900">{{ total() | number:'2.0-0' }}</span>
-          </div>
-          <div class="w-px h-4 bg-gray-200"></div>
-          <div class="flex items-center gap-2">
-            <span class="text-[10px] font-bold text-gray-500 uppercase">RECEIVED</span>
-            <span class="text-sm font-bold text-blue-600">{{ receivedCount | number:'2.0-0' }}</span>
-          </div>
-          <div class="w-px h-4 bg-gray-200"></div>
-          <div class="flex items-center gap-2">
-            <span class="text-[10px] font-bold text-gray-500 uppercase">APPROVED</span>
-            <span class="text-sm font-bold text-emerald-600">{{ approvedCount | number:'2.0-0' }}</span>
-          </div>
-          <div class="w-px h-4 bg-gray-200"></div>
-          <div class="flex items-center gap-2">
-            <span class="text-[10px] font-bold text-gray-500 uppercase">DRAWINGS</span>
-            <span class="text-sm font-bold text-gray-900">{{ drawingsCount | number:'2.0-0' }}</span>
-          </div>
-          
-          <div class="w-px h-4 bg-gray-200"></div>
-          <button (click)="showCreateInquiryModal.set(true)" 
-                  class="h-[36px] px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold text-[11px] text-white shadow-sm transition-all flex items-center shrink-0">
-            + New Inquiry
+        <div class="flex items-center gap-4">
+          <div class="text-sm font-medium text-slate-500 border-r border-slate-200 pr-4">{{ today | date:'dd MMM yyyy' }}</div>
+          <button class="relative text-slate-400 hover:text-slate-600 transition-colors">
+            <span class="material-symbols-outlined text-[20px]">notifications</span>
+            <span class="absolute top-0 right-0 w-2 h-2 bg-rose-500 rounded-full border-2 border-white"></span>
           </button>
+          <div class="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-slate-600 font-bold text-xs uppercase border border-slate-300">
+            AD
+          </div>
         </div>
-
       </div>
 
-      <!-- Main Layout -->
-      <div class="flex flex-col xl:flex-row gap-5 items-start mt-2">
+      <!-- 2. SUMMARY SECTION & 3. SEARCH + FILTER BAR (Combined Header Area) -->
+      <div class="px-6 py-3 bg-white border-b border-slate-200 shadow-[0_4px_20px_-15px_rgba(0,0,0,0.1)] z-10 shrink-0 flex flex-col gap-3">
         
-        <!-- Left: Inquiries List (Takes ~72-75% on large screens) -->
-        <div class="flex-1 w-full space-y-3">
-          <div *ngFor="let inq of inquiries(); trackBy: trackInquiry" class="p-4 rounded-xl bg-white border border-gray-200 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.05)] flex flex-col text-xs transition-shadow hover:shadow-md">
+        <!-- Summary Stats (Horizontal) -->
+        <div class="flex items-center gap-4 text-sm">
+          <div class="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg">
+            <span class="text-slate-500 font-medium text-xs uppercase tracking-widest">Total</span>
+            <span class="font-black text-slate-800">{{ total() }}</span>
+          </div>
+          <div class="flex items-center gap-2 px-3 py-1.5 bg-blue-50 border border-blue-100 rounded-lg">
+            <span class="text-blue-600 font-medium text-xs uppercase tracking-widest">Received</span>
+            <span class="font-black text-blue-800">{{ receivedCount }}</span>
+          </div>
+          <div class="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-100 rounded-lg">
+            <span class="text-emerald-600 font-medium text-xs uppercase tracking-widest">Approved</span>
+            <span class="font-black text-emerald-800">{{ approvedCount }}</span>
+          </div>
+          <div class="flex items-center gap-2 px-3 py-1.5 bg-purple-50 border border-purple-100 rounded-lg">
+            <span class="text-purple-600 font-medium text-xs uppercase tracking-widest">Drawings</span>
+            <span class="font-black text-purple-800">{{ drawingsCount }}</span>
+          </div>
+        </div>
+
+        <!-- Toolbar (Search & Filter) -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-1 items-center gap-3 min-w-[300px]">
+            <!-- Search -->
+            <div class="relative flex-1 max-w-sm">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
+              <input type="text" [(ngModel)]="searchQuery" (ngModelChange)="onSearchChange($event)"
+                placeholder="Search inquiry, company, customer..."
+                class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all outline-none font-medium placeholder-slate-400">
+            </div>
             
-            <!-- Inquiry Header Row -->
-            <div class="flex justify-between items-start">
-              <div>
-                <div class="flex items-center gap-3 mb-1.5">
-                  <span class="font-bold text-gray-900 text-sm cursor-pointer hover:text-emerald-600 transition-colors select-none"
-                        (click)="selectInquiryEstimator(inq)"
-                        [class.text-emerald-600]="activeEstimatorInquiryId() === inq.id"
-                        title="Click to open Cost Estimator">
-                    {{ inq.inquiry_code }}
-                  </span>
-                  <span class="px-2 py-0.5 text-[9px] font-bold uppercase rounded bg-gray-50 border border-gray-200 text-gray-700"
+            <!-- Filters -->
+            <select [(ngModel)]="statusFilter" (change)="onFilterChange()" 
+              class="py-2 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all outline-none text-slate-700 appearance-none bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2394a3b8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E')] bg-[length:10px_10px] bg-no-repeat bg-[position:right_10px_center]">
+              <option value="">Status: All</option>
+              <option value="Received">Received</option>
+              <option value="Approved">Approved</option>
+              <option value="Closed">Closed</option>
+            </select>
+          </div>
+          
+          <button (click)="showCreateInquiryModal.set(true)"
+            class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-sm flex items-center gap-2 transition-all">
+            <span class="material-symbols-outlined text-[18px]">add</span>
+            New Inquiry
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. MAIN INQUIRY LIST -->
+      <div class="flex-1 overflow-auto p-6">
+        
+        <!-- Loading State -->
+        <div *ngIf="loading()" class="flex items-center justify-center h-40">
+          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
+        </div>
+
+        <!-- Empty State -->
+        <div *ngIf="!loading() && inquiries().length === 0" class="flex flex-col items-center justify-center h-64 bg-white border border-slate-200 rounded-xl border-dashed">
+          <span class="material-symbols-outlined text-4xl text-slate-300 mb-2">inbox</span>
+          <p class="text-slate-500 font-medium">No inquiries found matching your criteria.</p>
+        </div>
+
+        <!-- Compact Table Layout -->
+        <div *ngIf="!loading() && inquiries().length > 0" class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
+          
+          <!-- Table Header -->
+          <div class="grid grid-cols-12 gap-4 px-5 py-3 border-b border-slate-200 bg-slate-50 text-[11px] font-extrabold text-slate-500 uppercase tracking-widest shrink-0">
+            <div class="col-span-2">Inquiry</div>
+            <div class="col-span-2">Customer</div>
+            <div class="col-span-2">Source / Date</div>
+            <div class="col-span-1">Drawings</div>
+            <div class="col-span-1">Status</div>
+            <div class="col-span-2 text-right">Estimator</div>
+            <div class="col-span-2 text-right">Actions</div>
+          </div>
+          
+          <!-- Table Body -->
+          <div class="flex flex-col divide-y divide-slate-100">
+            <div *ngFor="let inq of inquiries(); trackBy: trackInquiry" 
+                 class="grid grid-cols-12 gap-4 px-5 py-3 items-center hover:bg-slate-50/80 transition-colors cursor-pointer"
+                 [class.bg-emerald-50]="selectedDetailInquiry()?.id === inq.id"
+                 (click)="openDetailDrawer(inq)">
+              
+              <!-- Inquiry Info -->
+              <div class="col-span-2">
+                <div class="font-black text-slate-800 text-sm">{{ inq.inquiry_code }}</div>
+                <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">ID: {{ inq.id }}</div>
+              </div>
+              
+              <!-- Customer Info -->
+              <div class="col-span-2">
+                <div class="font-bold text-slate-700 text-sm truncate" title="{{ inq.customer?.company_name || inq.company_name }}">{{ inq.customer?.company_name || inq.company_name }}</div>
+                <div class="text-[10px] text-slate-500 font-medium truncate mt-0.5">{{ inq.customer?.customer_code || 'Unregistered' }}</div>
+              </div>
+              
+              <!-- Source & Date -->
+              <div class="col-span-2">
+                <div class="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                  <span class="material-symbols-outlined text-[14px] text-slate-400" *ngIf="inq.source === 'WhatsApp'">chat</span>
+                  <span class="material-symbols-outlined text-[14px] text-slate-400" *ngIf="inq.source === 'Email'">mail</span>
+                  <span class="material-symbols-outlined text-[14px] text-slate-400" *ngIf="inq.source !== 'WhatsApp' && inq.source !== 'Email'">assignment_ind</span>
+                  {{ inq.source }}
+                </div>
+                <div class="text-[11px] text-slate-400 mt-0.5">{{ inq.created_at | date:'dd MMM yyyy' }}</div>
+              </div>
+              
+              <!-- Drawings (7. DRAWING INFORMATION) -->
+              <div class="col-span-1">
+                <div class="flex items-center gap-1 text-xs font-bold" [ngClass]="(inq.drawings?.length || 0) > 0 ? 'text-slate-700' : 'text-slate-400'">
+                  <span class="material-symbols-outlined text-[16px]" [ngClass]="(inq.drawings?.length || 0) > 0 ? 'text-blue-500' : 'text-slate-300'">description</span>
+                  {{ (inq.drawings?.length || 0) > 0 ? (inq.drawings?.length + ' Drawing' + (inq.drawings?.length !== 1 ? 's' : '')) : 'Needs DWG' }}
+                </div>
+              </div>
+              
+              <!-- Workflow Status (5. WORKFLOW STATUS) -->
+              <div class="col-span-1">
+                <!-- Status Badge -->
+                <div class="mt-1">
+                  <span class="inline-block px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-widest"
                         [ngClass]="{
-                          'bg-emerald-50 text-emerald-600 border-emerald-100': inq.status === 'Approved',
-                          'bg-amber-50 text-amber-600 border-amber-100': inq.status === 'Estimated' || inq.status === 'Quoted',
-                          'bg-blue-50 text-blue-600 border-blue-100': inq.status === 'Received',
-                          'bg-rose-50 text-rose-600 border-rose-100': inq.status === 'Rejected',
-                          'bg-slate-100 text-slate-500 border-slate-200': inq.status === 'Closed'
+                          'bg-emerald-100 text-emerald-700': inq.status === 'Approved',
+                          'bg-blue-100 text-blue-700': inq.status === 'Received',
+                          'bg-slate-100 text-slate-500': inq.status === 'Closed'
                         }">
                     {{ inq.status }}
                   </span>
-                  
-                  <!-- Workflow Indicators -->
-                  <div class="hidden sm:flex items-center gap-1.5 ml-4 text-[9px] font-bold uppercase tracking-wider text-gray-400">
-                    <span class="text-emerald-500">Inquiry ✓</span>
-                    <span>→</span>
-                    <span [class.text-emerald-500]="inq.drawings?.length">Drawing {{ inq.drawings?.length ? '✓' : '●' }}</span>
-                    <span>→</span>
-                    <span [class.text-emerald-500]="inq.status === 'Approved'">Approval {{ inq.status === 'Approved' ? '✓' : (inq.drawings?.length ? '●' : '') }}</span>
-                  </div>
-                </div>
-                
-                <div class="flex items-center gap-2">
-                  <div class="font-semibold text-gray-800 text-[13px]">{{ inq.customer?.company_name || inq.company_name || inq.customer?.name || inq.customer_name || 'Walk-In Customer' }}</div>
-                  <span *ngIf="inq.customer?.customer_code" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    {{ inq.customer?.customer_code }}
-                  </span>
-                  <span *ngIf="!inq.customer?.customer_code && !inq.customer_id" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                    Prospect Lead
-                  </span>
-                </div>
-                <div class="text-gray-500 text-[10px] mt-1 flex items-center gap-2">
-                  <span>{{ inq.source }} • {{ inq.created_at | date:'dd MMM yyyy, h:mm a' }}</span>
-                  <span *ngIf="inq.customer?.mobile || inq.mobile">• 📞 {{ inq.customer?.mobile || inq.mobile }}</span>
                 </div>
               </div>
               
-              <!-- Needs Action / Primary Contextual Action -->
-              <div class="flex flex-col items-end gap-2">
-                <!-- Closed badge -->
-                <div *ngIf="inq.status === 'Closed'" class="flex items-center gap-1.5 text-slate-500 font-bold text-[9px] uppercase tracking-wider">
-                  <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                  Closed — No Auto Emails
-                </div>
-
-                <div *ngIf="inq.status !== 'Closed' && !inq.drawings?.length" class="flex items-center gap-1.5 text-rose-500 font-bold text-[9px] uppercase tracking-wider">
-                  <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                  Drawing Required
-                </div>
-                <div *ngIf="inq.status !== 'Closed' && inq.drawings?.length && inq.status !== 'Approved'" class="flex items-center gap-1.5 text-amber-500 font-bold text-[9px] uppercase tracking-wider">
-                  <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                  Approval Pending
-                </div>
-                <div *ngIf="inq.status === 'Approved'" class="flex items-center gap-1.5 text-emerald-500 font-bold text-[9px] uppercase tracking-wider">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                  Approved &amp; Customer Registered
-                </div>
-
-                <div class="flex items-center gap-1.5">
-                  <!-- Approve button -->
-                  <button *ngIf="inq.status !== 'Approved' && inq.status !== 'Closed'"
-                          (click)="approveInquiry(inq.id)"
-                          class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] shadow-sm transition-all flex items-center gap-1">
-                    <span>✓ Approve</span>
-                  </button>
-
-                  <!-- Close button -->
-                  <button *ngIf="inq.status !== 'Approved' && inq.status !== 'Closed'"
-                          (click)="closeInquiry(inq.id)"
-                          class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 font-bold text-[10px] shadow-sm transition-all flex items-center gap-1"
-                          title="Close inquiry — stops auto reminder emails">
-                    <span>🔒 Close</span>
-                  </button>
-
-                  <!-- Re-open button if Closed -->
-                  <button *ngIf="inq.status === 'Closed'"
-                          (click)="reopenInquiry(inq.id)"
-                          class="px-2.5 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 font-bold text-[10px] shadow-sm transition-all flex items-center gap-1">
-                    <span>🔓 Re-Open</span>
-                  </button>
-                </div>
+              <!-- Estimator -->
+              <div class="col-span-2 text-right text-sm font-bold text-slate-800">
+                <ng-container *ngIf="inq.drawings?.[0]?.latest_estimation?.total_estimated_cost as cost; else noQuote">
+                  ₹{{ cost | number:'1.2-2' }}
+                </ng-container>
+                <ng-template #noQuote>
+                  <span class="text-slate-300">—</span>
+                </ng-template>
               </div>
-            </div>
-
-            <!-- Notes Section (Only if not empty/none) -->
-            <div class="mt-3" *ngIf="inq.notes && inq.notes.toLowerCase() !== 'none' && inq.notes.trim() !== ''">
-              <span class="text-[9px] font-bold text-gray-400 uppercase tracking-wider mb-1 block">NOTES</span>
-              <p class="text-gray-600 text-[11px] leading-relaxed">{{ inq.notes }}</p>
-            </div>
-
-            <!-- Drawings Section -->
-            <div class="mt-4 pt-3 border-t border-gray-100 flex gap-4">
-              <div class="flex-1">
-                <div class="flex justify-between items-center mb-3">
-                  <span class="font-bold text-gray-900 text-[10px] uppercase tracking-wider">Drawings & Versions ({{ inq.drawings?.length || 0 }})</span>
-                </div>
-                
-                <div class="space-y-1.5">
-                  <!-- Drawing Rows -->
-                  <div *ngFor="let draw of inq.drawings; trackBy: trackDrawing" 
-                       class="p-2.5 bg-gray-50/50 rounded-lg border flex items-center justify-between transition-all hover:bg-gray-50 hover:border-gray-300"
-                       [class.border-emerald-500]="activeEstimatorDrawingId() === draw.id"
-                       [class.bg-emerald-50]="activeEstimatorDrawingId() === draw.id"
-                       [class.shadow-sm]="activeEstimatorDrawingId() === draw.id"
-                       [class.border-gray-200]="activeEstimatorDrawingId() !== draw.id">
-                    
-                    <div class="flex items-center gap-3">
-                      <div class="w-8 h-8 rounded bg-white border border-gray-200 flex items-center justify-center text-[10px] font-bold text-gray-500">
-                        {{ draw.file_type | uppercase }}
-                      </div>
-                      <div>
-                        <div class="font-bold text-gray-900 text-[11px] flex items-center gap-2">
-                          {{ draw.drawing_code }} <span class="text-gray-300">|</span> {{ draw.filename }}
-                        </div>
-                        <div class="text-[10px] text-gray-500 mt-0.5 flex items-center gap-2 flex-wrap">
-                          <span>Version v{{ draw.version }}</span>
-                          <span *ngIf="draw.is_approved" class="text-emerald-600 font-bold flex items-center gap-0.5">
-                            ✓ Approved
-                          </span>
-                          <span *ngIf="draw.latest_estimation" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px] flex items-center gap-1 border border-emerald-300">
-                            <span>💰 Quoted: ₹{{ draw.latest_estimation.quoted_price | number:'1.2-2' }}</span>
-                            <span class="text-emerald-600 font-medium">({{ draw.latest_estimation.estimation_code }})</span>
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    
-                    <div class="flex items-center gap-2">
-                      <button *ngIf="draw.latest_estimation"
-                              (click)="viewQuotationModal(inq, draw)"
-                              class="px-2.5 py-1.5 rounded-md bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px] transition-all shadow-sm flex items-center gap-1">
-                        <span>📄 View Quote</span>
-                      </button>
-                      <!-- Send Quotation Email button -->
-                      <button *ngIf="draw.latest_estimation && (inq.email || inq.customer?.email)"
-                              (click)="sendQuotationEmail(inq, draw)"
-                              [disabled]="sendingQuotationEmail()"
-                              class="px-2.5 py-1.5 rounded-md bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-700 font-bold text-[10px] transition-all shadow-sm flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed">
-                        <span *ngIf="!sendingQuotationEmail()"> 📧 Send Quote</span>
-                        <span *ngIf="sendingQuotationEmail()">Sending...</span>
-                      </button>
-                      <button *ngIf="!draw.is_approved" 
-                              (click)="approveDrawing(draw.id)" 
-                              class="px-3 py-1.5 rounded-md bg-white border border-gray-200 hover:border-emerald-500 hover:text-emerald-600 font-semibold text-[10px] transition-all shadow-sm">
-                        Review Drawing
-                      </button>
-                      <button (click)="openEstimator(inq.id, draw.id)" 
-                              class="px-3 py-1.5 rounded-md bg-white border font-bold text-[10px] transition-all shadow-sm"
-                              [ngClass]="activeEstimatorDrawingId() === draw.id ? 'border-emerald-500 text-emerald-600' : 'border-gray-200 text-gray-700 hover:bg-gray-100'">
-                        {{ draw.latest_estimation ? 'Cost Sheet' : 'Estimate Cost' }}
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- Empty State Action -->
-                  <div *ngIf="!inq.drawings?.length" class="text-[11px] py-2 flex items-center justify-between bg-gray-50/50 rounded-lg border border-dashed border-gray-200 px-3">
-                    <span class="text-gray-500 italic">No drawings uploaded.</span>
-                    <button (click)="triggerUpload(inq.id)" class="px-3 py-1.5 rounded-md bg-emerald-50 border border-emerald-100 text-emerald-700 font-bold shadow-sm hover:bg-emerald-100 transition-colors">
-                      + Upload Drawing
-                    </button>
-                  </div>
-                  
-                  <!-- Compact Add version button if drawings exist -->
-                  <div *ngIf="inq.drawings?.length" class="pt-1 flex justify-end">
-                    <button (click)="triggerUpload(inq.id)" class="text-[10px] font-bold text-gray-500 hover:text-emerald-600 transition-colors flex items-center gap-1">
-                      <span>+ Upload New Version / Drawing</span>
-                    </button>
+              
+              <!-- Actions (6. INQUIRY ROW ACTIONS) -->
+              <div class="col-span-2 flex items-center justify-end gap-1" (click)="$event.stopPropagation()">
+                <button (click)="openDetailDrawer(inq)" class="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded transition-colors" title="View Details">
+                  <span class="material-symbols-outlined text-[18px]">visibility</span>
+                </button>
+                <button *ngIf="inq.drawings?.length" (click)="openEstimatorDrawer(inq)" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors" title="Quote/Estimator">
+                  <span class="material-symbols-outlined text-[18px]">request_quote</span>
+                </button>
+                <!-- Kebab Menu -->
+                <div class="relative">
+                  <button (click)="toggleDropdown(inq.id); $event.stopPropagation()" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded transition-colors">
+                    <span class="material-symbols-outlined text-[18px]">more_vert</span>
+                  </button>
+                  <!-- Click-based Dropdown -->
+                  <div *ngIf="openDropdownId() === inq.id" (click)="$event.stopPropagation()" class="absolute right-0 top-full bg-white border border-slate-200 rounded-lg shadow-lg py-1 w-40 z-20">
+                    <button (click)="openDetailDrawer(inq); openDropdownId.set(null)" class="w-full text-left px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">View Inquiry</button>
+                    <button *ngIf="inq.drawings?.length" (click)="openEstimatorDrawer(inq); openDropdownId.set(null)" class="w-full text-left px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Cost Estimator</button>
+                    <button *ngIf="inq.status !== 'Closed'" (click)="closeInquiry(inq.id); openDropdownId.set(null)" class="w-full text-left px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 border-t border-slate-100">Delete / Close</button>
+                    <button *ngIf="inq.status === 'Closed'" (click)="reopenInquiry(inq.id); openDropdownId.set(null)" class="w-full text-left px-3 py-1.5 text-xs font-medium text-emerald-600 hover:bg-emerald-50 border-t border-slate-100">Re-open</button>
                   </div>
                 </div>
               </div>
+              
             </div>
           </div>
           
-          <div *ngIf="!loading() && !inquiries().length" class="text-gray-400 text-center py-10 text-xs">No inquiries found.</div>
-          <div *ngIf="loading()" class="text-gray-400 text-center py-10 text-xs">Loading inquiries...</div>
-
           <!-- Pagination -->
-          <div *ngIf="total() > 0" class="flex items-center justify-between py-2 text-[11px] text-gray-500 border-t border-gray-200 mt-4">
-            <span>Showing {{ inquiries().length }} of {{ total() }} inquiries</span>
-            <div class="flex items-center gap-2">
-              <button [disabled]="page() <= 1 || loading()" (click)="goToPage(page() - 1)" class="hover:text-gray-900 disabled:opacity-50 font-medium">Previous</button>
-              <span>Page {{ page() }} / {{ totalPages() }}</span>
-              <button [disabled]="page() >= totalPages() || loading()" (click)="goToPage(page() + 1)" class="hover:text-gray-900 disabled:opacity-50 font-medium">Next</button>
+          <div class="flex items-center justify-between px-5 py-3 border-t border-slate-200 bg-slate-50 shrink-0">
+            <span class="text-xs font-medium text-slate-500">Showing page {{ page() }} of {{ totalPages() }}</span>
+            <div class="flex gap-2">
+              <button [disabled]="page() === 1" (click)="goToPage(page() - 1)" 
+                class="px-3 py-1 border border-slate-200 rounded bg-white text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50 transition-colors">
+                Prev
+              </button>
+              <button [disabled]="page() === totalPages()" (click)="goToPage(page() + 1)"
+                class="px-3 py-1 border border-slate-200 rounded bg-white text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50 transition-colors">
+                Next
+              </button>
             </div>
           </div>
+          
         </div>
-
-        <!-- Right: Contextual Cost Estimator Panel (Sticky on large screens, independently scrollable) -->
-        <div class="w-full xl:w-[28%] shrink-0 sticky top-24" style="max-height: calc(100vh - 7rem);">
-          <div class="rounded-xl bg-white border border-gray-200 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] text-xs flex flex-col overflow-hidden" style="max-height: calc(100vh - 7rem);">
-            
-            <div class="px-4 py-3 bg-gray-50/80 border-b border-gray-200 flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="text-gray-500">🧮</span>
-                <h3 class="font-bold text-gray-900 uppercase tracking-wide text-[10px]">Cost Estimator</h3>
-              </div>
-              <span *ngIf="activeEstimatorInquiryId()" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                {{ inquiries().find(i => i.id === activeEstimatorInquiryId())?.inquiry_code }}
-              </span>
-            </div>
-
-            <!-- Empty State -->
-            <div *ngIf="!activeEstimatorInquiryId()" class="px-6 py-10 text-center flex flex-col items-center">
-              <div class="w-10 h-10 rounded-full bg-gray-50 border border-gray-200 flex items-center justify-center mb-3 text-gray-400 text-lg">
-                📄
-              </div>
-              <h4 class="font-bold text-gray-900 text-xs mb-1">Select an Inquiry</h4>
-              <p class="text-gray-500 text-[10px] leading-relaxed max-w-[200px] mx-auto">
-                Click any <span class="font-bold text-gray-700">INQ-XXXXXX</span> number on the left to open its cost sheet here.
-              </p>
-            </div>
-
-            <!-- Form State -->
-            <div *ngIf="activeEstimatorInquiryId()" class="p-4 flex-1 overflow-y-auto custom-scrollbar">
-              <div class="mb-4 pb-3 border-b border-dashed border-gray-200">
-                <!-- Active inquiry info -->
-                <div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Selected Inquiry</div>
-                <div class="font-bold text-emerald-700 text-sm">{{ inquiries().find(i => i.id === activeEstimatorInquiryId())?.inquiry_code }}</div>
-                <div class="text-gray-500 text-[10px] mt-0.5">
-                  {{ inquiries().find(i => i.id === activeEstimatorInquiryId())?.customer?.company_name || inquiries().find(i => i.id === activeEstimatorInquiryId())?.company_name || inquiries().find(i => i.id === activeEstimatorInquiryId())?.customer_name || 'Unknown' }}
-                </div>
-
-                <!-- Drawing info (if a drawing is selected) -->
-                <div *ngIf="activeEstimatorDrawing()" class="mt-2 bg-emerald-50/70 p-2 rounded-lg border border-emerald-100">
-                  <div class="font-bold text-emerald-700 text-[11px]">{{ activeEstimatorDrawing()?.drawing_code }}</div>
-                  <div class="text-gray-600 text-[10px] truncate">{{ activeEstimatorDrawing()?.filename }}</div>
-                </div>
-
-                <!-- No drawing message -->
-                <div *ngIf="!activeEstimatorDrawing()" class="mt-2 text-[10px] text-amber-600 font-semibold bg-amber-50 rounded-lg px-2 py-1.5 border border-amber-100">
-                  ⚠️ No drawing uploaded yet. Upload a drawing first.
-                </div>
-              </div>
-              
-              <form (ngSubmit)="calculateCost()" class="space-y-3">
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label class="block text-gray-500 mb-1 text-[10px] font-bold uppercase">Plate Wt (kg)</label>
-                    <input type="number" step="0.1" [(ngModel)]="estWeight" name="estWeight" required class="w-full p-2 rounded bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 transition-colors">
-                  </div>
-                  <div>
-                    <label class="block text-gray-500 mb-1 text-[10px] font-bold uppercase">Mat Rate (₹/kg)</label>
-                    <input type="number" [(ngModel)]="estMaterialRate" name="estMaterialRate" required class="w-full p-2 rounded bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 transition-colors">
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label class="block text-gray-500 mb-1 text-[10px] font-bold uppercase">Cut Len (m)</label>
-                    <input type="number" step="0.01" [(ngModel)]="estCutLength" name="estCutLength" required class="w-full p-2 rounded bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 transition-colors">
-                  </div>
-                  <div>
-                    <label class="block text-gray-500 mb-1 text-[10px] font-bold uppercase">Cut Rate (₹/m)</label>
-                    <input type="number" [(ngModel)]="estCuttingRate" name="estCuttingRate" required class="w-full p-2 rounded bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 transition-colors">
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label class="block text-gray-500 mb-1 text-[10px] font-bold uppercase">Bend Strokes</label>
-                    <input type="number" [(ngModel)]="estBends" name="estBends" required class="w-full p-2 rounded bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 transition-colors">
-                  </div>
-                  <div>
-                    <label class="block text-gray-500 mb-1 text-[10px] font-bold uppercase">Bend Rate (₹)</label>
-                    <input type="number" [(ngModel)]="estBendingRate" name="estBendingRate" required class="w-full p-2 rounded bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 transition-colors">
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label class="block text-gray-500 mb-1 text-[10px] font-bold uppercase">Labour (Hrs)</label>
-                    <input type="number" step="0.1" [(ngModel)]="estHours" name="estHours" required class="w-full p-2 rounded bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 transition-colors">
-                  </div>
-                  <div>
-                    <label class="block text-gray-500 mb-1 text-[10px] font-bold uppercase">Margin (%)</label>
-                    <input type="number" [(ngModel)]="estMargin" name="estMargin" required class="w-full p-2 rounded bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500 transition-colors">
-                  </div>
-                </div>
-
-                <button type="submit" class="w-full py-2.5 mt-2 bg-gray-900 hover:bg-gray-800 font-bold rounded-lg text-white transition-all text-[11px] shadow-sm">
-                  Calculate Sheet Cost
-                </button>
-              </form>
-
-              <!-- Estimation Results sheet -->
-              <div *ngIf="calculations()" class="mt-4 p-3 rounded-lg bg-emerald-50/60 border border-emerald-200 space-y-2 text-[11px]">
-                <div class="flex items-center justify-between pb-1.5 border-b border-emerald-200">
-                  <span class="font-bold text-emerald-800 text-[10px] uppercase tracking-wide">
-                    Quotation {{ calculations()?.estimation_code || 'Ready' }}
-                  </span>
-                  <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-200/80 text-emerald-800 font-semibold">Calculated</span>
-                </div>
-                
-                <div class="space-y-1 text-gray-600">
-                  <div class="flex justify-between"><span>Material Cost:</span><span class="font-semibold text-gray-900">₹{{ calculations()?.material_cost }}</span></div>
-                  <div class="flex justify-between"><span>Cutting Cost:</span><span class="font-semibold text-gray-900">₹{{ calculations()?.cutting_cost }}</span></div>
-                  <div class="flex justify-between"><span>Bending Cost:</span><span class="font-semibold text-gray-900">₹{{ calculations()?.bending_cost }}</span></div>
-                  <div class="flex justify-between"><span>Machining/Labour:</span><span class="font-semibold text-gray-900">₹{{ calculations()?.machine_cost || calculations()?.labour_cost || 0 }}</span></div>
-                  <div class="flex justify-between"><span>Overhead:</span><span class="font-semibold text-gray-900">₹{{ calculations()?.overhead_cost }}</span></div>
-                </div>
-
-                <div class="border-t border-emerald-200 my-1 pt-1 flex justify-between font-bold text-gray-900">
-                  <span>Total Estimated Cost:</span><span>₹{{ calculations()?.total_estimated_cost?.toFixed(2) }}</span>
-                </div>
-                <div class="flex justify-between font-black text-emerald-700 pt-1 border-t border-dashed border-emerald-300 text-sm">
-                  <span>Final Quoted Price:</span><span>₹{{ calculations()?.quoted_price?.toFixed(2) }}</span>
-                </div>
-
-                <!-- Quotation Actions -->
-                <div class="pt-2 flex flex-col gap-1.5 border-t border-emerald-200">
-                  <button type="button" (click)="viewActiveQuotationModal()"
-                          class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-sm flex items-center justify-center gap-1.5 transition-colors">
-                    <span>📄 View & Print Quotation</span>
-                  </button>
-                  <button type="button" (click)="copyQuotationSummary()"
-                          class="w-full py-1.5 rounded-lg bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-700 font-semibold text-[10px] shadow-sm flex items-center justify-center gap-1.5 transition-colors">
-                    <span>📋 Copy Quote (WhatsApp/Email)</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
       </div>
 
-      <!-- Hidden file input for drawings upload -->
-      <input type="file" id="drawingFileInput" (change)="onFileSelected($event)" class="hidden" accept=".dxf,.dwg,.pdf,.png,.jpg,.jpeg">
+      <!-- 8. RIGHT-SIDE DETAIL DRAWER -->
+      <div *ngIf="isDetailDrawerOpen() && selectedDetailInquiry()" 
+           class="absolute inset-y-0 right-0 w-[460px] bg-white border-l border-slate-200 shadow-2xl z-20 flex flex-col transform transition-transform"
+           style="box-shadow: -10px 0 30px -10px rgba(0,0,0,0.1);">
+        
+        <!-- Drawer Header -->
+        <div class="px-6 py-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-start shrink-0">
+          <div>
+            <div class="flex items-center gap-3 mb-1">
+              <h2 class="text-xl font-black text-slate-800">{{ selectedDetailInquiry()?.inquiry_code }}</h2>
+              <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest"
+                    [ngClass]="{
+                      'bg-emerald-100 text-emerald-700': selectedDetailInquiry()?.status === 'Approved',
+                      'bg-blue-100 text-blue-700': selectedDetailInquiry()?.status === 'Received',
+                      'bg-slate-200 text-slate-600': selectedDetailInquiry()?.status === 'Closed'
+                    }">
+                {{ selectedDetailInquiry()?.status }}
+              </span>
+            </div>
+            <div class="text-sm font-bold text-slate-600">{{ selectedDetailInquiry()?.customer?.company_name || selectedDetailInquiry()?.company_name }}</div>
+            <div class="text-[11px] text-slate-400 font-medium">{{ selectedDetailInquiry()?.customer?.customer_code || 'Unregistered' }}</div>
+          </div>
+          <button (click)="closeDetailDrawer()" class="p-1.5 text-slate-400 hover:text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-100 transition-colors">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
 
-      <!-- Create Inquiry Modal -->
-      <div *ngIf="showCreateInquiryModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-lg p-6 rounded-2xl bg-white border border-gray-200 shadow-sm rounded-2xl border border-gray-200 bg-white max-h-[90vh] overflow-y-auto space-y-4">
-          <h3 class="font-bold text-lg border-b border-gray-200 pb-3">Record New Inquiry</h3>
+        <div class="flex-1 overflow-y-auto p-6 space-y-6">
           
-          <form (ngSubmit)="onCreateInquiry()" class="space-y-4 text-xs">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Inquiry Details -->
+          <div>
+            <h3 class="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest border-b border-slate-200 pb-1 mb-3">Inquiry Details</h3>
+            <div class="grid grid-cols-2 gap-y-3 gap-x-4 text-sm">
               <div>
-                <label class="block text-gray-500 mb-1">Company Name</label>
-                <input type="text" [(ngModel)]="newInquiryCompany" name="newInquiryCompany" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
+                <div class="text-[10px] text-slate-400 font-bold uppercase">Source</div>
+                <div class="font-medium text-slate-800">{{ selectedDetailInquiry()?.source }}</div>
               </div>
               <div>
-                <label class="block text-gray-500 mb-1">Contact Person</label>
-                <input type="text" [(ngModel)]="newInquiryCustomerName" name="newInquiryCustomerName" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
+                <div class="text-[10px] text-slate-400 font-bold uppercase">Date</div>
+                <div class="font-medium text-slate-800">{{ selectedDetailInquiry()?.created_at | date:'dd MMM, yyyy HH:mm' }}</div>
+              </div>
+              <div class="col-span-2">
+                <div class="text-[10px] text-slate-400 font-bold uppercase">Contact Person</div>
+                <div class="font-medium text-slate-800">{{ selectedDetailInquiry()?.customer?.contact_person || selectedDetailInquiry()?.customer_name }}</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-slate-400 font-bold uppercase">Mobile</div>
+                <div class="font-medium text-slate-800">{{ selectedDetailInquiry()?.customer?.mobile || selectedDetailInquiry()?.mobile }}</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-slate-400 font-bold uppercase">Email</div>
+                <div class="font-medium text-slate-800">{{ selectedDetailInquiry()?.customer?.email || selectedDetailInquiry()?.email || '—' }}</div>
               </div>
             </div>
+          </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Action Button -->
+          <div>
+            <button *ngIf="selectedDetailInquiry()?.status === 'Received'" (click)="approveInquiry(selectedDetailInquiry()!.id)" 
+              class="w-full mt-3 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-sm font-bold transition-colors">
+              Approve & Register Customer
+            </button>
+          </div>
+
+          <!-- Drawings -->
+          <div>
+            <div class="flex items-center justify-between border-b border-slate-200 pb-1 mb-3">
+              <h3 class="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest">Drawings ({{ selectedDetailInquiry()?.drawings?.length || 0 }})</h3>
+              <button (click)="triggerUpload(selectedDetailInquiry()!.id)" class="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1">
+                <span class="material-symbols-outlined text-[14px]">upload</span> Upload
+              </button>
+            </div>
+            
+            <div *ngIf="(selectedDetailInquiry()?.drawings?.length || 0) === 0" class="text-sm font-medium text-slate-500 italic bg-slate-50 p-3 rounded-lg border border-slate-100 text-center">
+              No drawings uploaded yet.
+            </div>
+
+            <div *ngFor="let draw of selectedDetailInquiry()?.drawings; trackBy: trackDrawing" class="bg-white border border-slate-200 rounded-lg p-3 shadow-sm mb-2 hover:border-slate-300 transition-colors">
+              <div class="flex justify-between items-start mb-2">
+                <div class="flex items-start gap-2">
+                  <span class="material-symbols-outlined text-blue-500 mt-0.5">draft</span>
+                  <div>
+                    <div class="text-sm font-bold text-slate-800">{{ draw.drawing_code }}</div>
+                    <div class="text-[11px] text-slate-500 font-medium truncate max-w-[200px]" title="{{ draw.filename }}">{{ draw.filename }} <span class="text-slate-400 ml-1">v{{ draw.version }}</span></div>
+                  </div>
+                </div>
+                <div class="flex flex-col items-end gap-1">
+                  <span class="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-widest"
+                        [ngClass]="draw.is_approved ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'">
+                    {{ draw.is_approved ? 'Approved' : 'Pending' }}
+                  </span>
+                  <a [href]="'/' + draw.file_path" download
+                     class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 hover:text-emerald-700 hover:underline">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    Download
+                  </a>
+                </div>
+              </div>
+              
+              <!-- Drawing Quotaion Info -->
+              <div *ngIf="draw.latest_estimation" class="mt-2 pt-2 border-t border-slate-100 flex justify-between items-center">
+                <div class="text-[11px] font-bold text-slate-600">Est: {{ draw.latest_estimation.estimation_code }}</div>
+                <div class="text-sm font-black text-slate-800">₹{{ draw.latest_estimation.total_estimated_cost | number:'1.2-2' }}</div>
+              </div>
+
+              <!-- Drawing Actions -->
+              <div class="mt-3 flex items-center gap-2">
+                <button (click)="openEstimatorDrawer(selectedDetailInquiry()!, draw)" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-bold transition-colors">
+                  Estimator
+                </button>
+                <button *ngIf="draw.latest_estimation" (click)="viewQuotationModal(selectedDetailInquiry()!, draw)" class="flex-1 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-xs font-bold transition-colors">
+                  View Quote
+                </button>
+                <button *ngIf="!draw.is_approved" (click)="approveDrawing(draw.id)" class="py-1.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-xs font-bold transition-colors" title="Approve Drawing">
+                  <span class="material-symbols-outlined text-[16px]">thumb_up</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+        
+        <!-- Drawer Actions Footer -->
+        <div class="p-4 border-t border-slate-200 bg-slate-50 shrink-0 grid grid-cols-2 gap-2">
+          <button (click)="closeDetailDrawer()" class="py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-bold shadow-sm hover:bg-slate-50 transition-colors">
+            Close
+          </button>
+          <button *ngIf="selectedDetailInquiry()?.drawings?.length" (click)="openEstimatorDrawer(selectedDetailInquiry()!)" class="py-2 bg-slate-800 text-white rounded-lg text-sm font-bold shadow-sm hover:bg-slate-900 transition-colors">
+            Cost Estimator
+          </button>
+        </div>
+      </div>
+
+      <!-- 9. COST ESTIMATOR DRAWER -->
+      <div *ngIf="isEstimatorDrawerOpen() && activeEstimatorInquiryId()" 
+           class="absolute inset-y-0 right-0 w-[420px] bg-white border-l border-slate-200 shadow-2xl z-30 flex flex-col transform transition-transform"
+           style="box-shadow: -15px 0 40px -15px rgba(0,0,0,0.2);">
+        
+        <!-- Estimator Header -->
+        <div class="px-5 py-4 bg-gradient-to-r from-slate-900 to-slate-800 flex justify-between items-center shrink-0">
+          <div class="text-white">
+            <h2 class="text-lg font-black tracking-tight">Cost Estimator</h2>
+            <div class="text-xs font-medium text-slate-300 opacity-80 mt-0.5">INQ ID: {{ activeEstimatorInquiryId() }}</div>
+          </div>
+          <button (click)="closeEstimatorDrawer()" class="p-1.5 text-slate-300 hover:text-white bg-white/10 rounded hover:bg-white/20 transition-colors">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
+
+        <!-- Estimator Body -->
+        <div class="flex-1 overflow-y-auto p-5 bg-slate-50/50">
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-4">
+            
+            <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-gray-500 mb-1">Mobile <span class="text-rose-500">*</span></label>
-                <input type="text" [(ngModel)]="newInquiryMobile" name="newInquiryMobile" required pattern="^[6-9][0-9]{9}$" maxlength="10" #inqMobileCtrl="ngModel"
-                       (input)="newInquiryMobile = newInquiryMobile.replace(/[^0-9]/g, '').slice(0, 10)"
-                       placeholder="10-digit mobile (e.g. 9876543210)"
-                       class="w-full p-2.5 rounded-lg bg-white border outline-none text-gray-900 transition-colors"
-                       [ngClass]="inqMobileCtrl.invalid && inqMobileCtrl.touched ? 'border-rose-500 focus:border-rose-500 ring-1 ring-rose-500/20' : 'border-gray-200 focus:border-emerald-500'">
-                <div *ngIf="inqMobileCtrl.invalid && inqMobileCtrl.touched" class="text-rose-500 mt-1 text-[10px] font-medium">
-                  Please enter a valid 10-digit mobile number starting with 6-9
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Total Weight (Kg)</label>
+                <div class="relative">
+                  <input type="number" [(ngModel)]="estWeight" class="w-full pl-3 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 transition-all outline-none">
+                  <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-400">KG</span>
                 </div>
               </div>
               <div>
-                <label class="block text-gray-500 mb-1">Email</label>
-                <input type="email" [(ngModel)]="newInquiryEmail" name="newInquiryEmail" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Mat Rate (₹/Kg)</label>
+                <div class="relative">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">₹</span>
+                  <input type="number" [(ngModel)]="estMaterialRate" class="w-full pl-7 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 transition-all outline-none">
+                </div>
               </div>
             </div>
 
-            <div>
-              <label class="block text-gray-500 mb-1">GST Number</label>
-              <input type="text" [(ngModel)]="newInquiryGST" name="newInquiryGST" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
-            </div>
-
-            <div>
-              <label class="block text-gray-500 mb-1">Address</label>
-              <textarea [(ngModel)]="newInquiryAddress" name="newInquiryAddress" rows="3" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none"></textarea>
-            </div>
-
-            <div>
-              <label class="block text-gray-500 mb-1">Inquiry Source</label>
-              <select [(ngModel)]="newInquirySource" name="newInquirySource" required class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none text-gray-900">
-                <option value="Manual">Manual Entry</option>
-                <option value="Email">Email</option>
-                <option value="WhatsApp">WhatsApp</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-gray-500 mb-1">Notes / Specifications</label>
-              <textarea [(ngModel)]="newInquiryNotes" name="newInquiryNotes" rows="4" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none" placeholder="Enter special requirements..."></textarea>
-            </div>
-
-            <div class="flex justify-end gap-3 pt-3">
-              <button type="button" (click)="showCreateInquiryModal.set(false)" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold">Cancel</button>
-              <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white">Record</button>
-            </div>
-          </form>
-        </div>
-      <!-- Quotation Preview Modal -->
-      <div *ngIf="showQuotationModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-        <div class="w-full max-w-2xl p-6 rounded-2xl bg-white border border-gray-200 shadow-2xl max-h-[92vh] overflow-y-auto space-y-5 text-gray-900">
-          
-          <!-- Modal Header with Close & Print -->
-          <div class="flex items-center justify-between border-b border-gray-200 pb-3">
-            <div class="flex items-center gap-2">
-              <span class="p-2 rounded-lg bg-emerald-50 text-emerald-600 text-base">📄</span>
+            <div class="grid grid-cols-2 gap-4">
               <div>
-                <h3 class="font-bold text-base text-gray-900">Formal Quotation Sheet</h3>
-                <p class="text-[11px] text-gray-500">Ref: {{ selectedQuotationData()?.estimation_code || 'EST-QUOTE' }}</p>
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Cut Length (M)</label>
+                <div class="relative">
+                  <input type="number" [(ngModel)]="estCutLength" class="w-full pl-3 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 transition-all outline-none">
+                  <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-400">M</span>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Cut Rate (₹/M)</label>
+                <div class="relative">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">₹</span>
+                  <input type="number" [(ngModel)]="estCuttingRate" class="w-full pl-7 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 transition-all outline-none">
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">No. of Bends</label>
+                <input type="number" [(ngModel)]="estBends" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 transition-all outline-none">
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Bend Rate (₹)</label>
+                <div class="relative">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">₹</span>
+                  <input type="number" [(ngModel)]="estBendingRate" class="w-full pl-7 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 transition-all outline-none">
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">M/C Hours</label>
+                <div class="relative">
+                  <input type="number" [(ngModel)]="estHours" class="w-full pl-3 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 transition-all outline-none">
+                  <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-400">HRS</span>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5 ml-1">Profit Margin</label>
+                <div class="relative">
+                  <input type="number" [(ngModel)]="estMargin" class="w-full pl-3 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 transition-all outline-none">
+                  <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-400">%</span>
+                </div>
+              </div>
+            </div>
+
+            <button (click)="calculateCost()" class="w-full mt-2 bg-slate-800 hover:bg-slate-900 text-white py-3 rounded-xl text-sm font-black tracking-wide shadow-sm flex items-center justify-center gap-2 transition-all">
+              <span class="material-symbols-outlined text-[18px]">calculate</span>
+              Calculate Estimation
+            </button>
+          </div>
+
+          <!-- Calculation Results -->
+          <div *ngIf="calculations()" class="mt-5 bg-gradient-to-br from-emerald-50 via-white to-teal-50 border border-emerald-100 rounded-xl p-5 shadow-sm relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-full -translate-y-1/2 translate-x-1/3 blur-2xl"></div>
+            
+            <h3 class="text-[10px] font-black text-emerald-800 uppercase tracking-widest mb-4 flex items-center gap-2">
+              <span class="material-symbols-outlined text-[14px]">receipt_long</span> Estimation Breakdown
+            </h3>
+            
+            <div class="space-y-2 mb-4 relative z-10">
+              <div class="flex justify-between text-xs font-bold text-slate-600 pb-2 border-b border-slate-200/60 border-dashed">
+                <span>Material Cost</span>
+                <span class="text-slate-800">₹{{ calculations().material_cost | number:'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-xs font-bold text-slate-600 pb-2 border-b border-slate-200/60 border-dashed">
+                <span>Cutting Cost</span>
+                <span class="text-slate-800">₹{{ calculations().cutting_cost | number:'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-xs font-bold text-slate-600 pb-2 border-b border-slate-200/60 border-dashed">
+                <span>Bending Cost</span>
+                <span class="text-slate-800">₹{{ calculations().bending_cost | number:'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-xs font-bold text-slate-600 pb-2 border-b border-slate-200/60 border-dashed">
+                <span>Machine / Labour</span>
+                <span class="text-slate-800">₹{{ (calculations().machine_cost || calculations().labour_cost || 0) | number:'1.2-2' }}</span>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-lg p-3 border border-emerald-100 shadow-sm relative z-10 mb-4">
+              <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Final Quoted Price</div>
+              <div class="text-2xl font-black text-emerald-700 tracking-tight">₹{{ calculations().quoted_price | number:'1.2-2' }}</div>
+            </div>
+            
+            <button (click)="viewActiveQuotationModal()" class="w-full bg-white hover:bg-emerald-50 text-emerald-700 border-2 border-emerald-200 py-2.5 rounded-lg text-sm font-black shadow-sm transition-colors flex items-center justify-center gap-2">
+              <span class="material-symbols-outlined text-[18px]">visibility</span> Preview Quotation
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hidden File Input for Drawing Uploads -->
+      <input type="file" id="drawingFileInput" class="hidden" (change)="onFileSelected($event)" accept=".dxf,.pdf,.dwg" />
+
+      <!-- Create Inquiry Modal (Retained existing design) -->
+      <div *ngIf="showCreateInquiryModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
+          <!-- Modal Header -->
+          <div class="px-6 py-5 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
+            <h2 class="text-lg font-black text-slate-800 flex items-center gap-2">
+              <span class="material-symbols-outlined text-slate-500">note_add</span> Record New Inquiry
+            </h2>
+            <button (click)="showCreateInquiryModal.set(false)" class="text-slate-400 hover:text-slate-600 bg-white hover:bg-slate-100 rounded-lg p-1.5 transition-colors border border-slate-200 shadow-sm">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+          
+          <!-- Modal Body -->
+          <div class="p-6 overflow-y-auto bg-white flex-1">
+            <div class="grid grid-cols-2 gap-6">
+              <!-- Company Info -->
+              <div class="space-y-4">
+                <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-2">Client Information</h3>
+                
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Company / Business Name *</label>
+                  <input type="text" [(ngModel)]="newInquiryCompany" placeholder="e.g. Hindustan Laser" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400">
+                </div>
+                
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Contact Person</label>
+                  <input type="text" [(ngModel)]="newInquiryCustomerName" placeholder="e.g. Rahul Sharma" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400">
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">GST Number (Optional)</label>
+                  <input type="text" [(ngModel)]="newInquiryGST" placeholder="22AAAAA0000A1Z5" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400 uppercase">
+                </div>
+              </div>
+
+              <!-- Contact & Source -->
+              <div class="space-y-4">
+                <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-2">Contact Details</h3>
+                
+                <div class="grid grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Mobile No *</label>
+                    <input type="tel" [(ngModel)]="newInquiryMobile" placeholder="9876543210" maxlength="10" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400">
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Email Address</label>
+                    <input type="email" [(ngModel)]="newInquiryEmail" placeholder="info@company.com" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400">
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Inquiry Source</label>
+                  <select [(ngModel)]="newInquirySource" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 appearance-none bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2394a3b8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E')] bg-[length:12px_12px] bg-no-repeat bg-[position:right_16px_center]">
+                    <option value="Manual">Walk-in / Manual</option>
+                    <option value="WhatsApp">WhatsApp</option>
+                    <option value="Email">Email</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Full Width Details -->
+              <div class="col-span-2 space-y-4">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Billing/Shipping Address</label>
+                  <textarea [(ngModel)]="newInquiryAddress" rows="2" placeholder="Full address for future invoicing and delivery..." class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400 resize-none"></textarea>
+                </div>
+                
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Internal Notes / Requirements</label>
+                  <textarea [(ngModel)]="newInquiryNotes" rows="2" placeholder="Material preferences, thickness, urgent delivery required..." class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400 resize-none"></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Modal Footer -->
+          <div class="p-5 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 rounded-b-2xl">
+            <button (click)="showCreateInquiryModal.set(false)" class="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors">
+              Cancel
+            </button>
+            <button (click)="onCreateInquiry()" class="px-6 py-2.5 rounded-xl text-sm font-black text-white bg-slate-800 hover:bg-slate-900 shadow-sm hover:shadow transition-all flex items-center gap-2">
+              <span class="material-symbols-outlined text-[18px]">save</span>
+              Save Inquiry Record
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Formal Quotation Modal (Retained existing design) -->
+      <div *ngIf="showQuotationModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[95vh]">
+          
+          <!-- Quotation Action Bar -->
+          <div class="px-6 py-4 bg-slate-800 text-white flex justify-between items-center shrink-0">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-emerald-400 text-[24px]">request_quote</span>
+              <div>
+                <h2 class="text-lg font-black tracking-tight">Formal Quotation</h2>
+                <div class="text-[11px] text-slate-300 font-medium">Ref: {{ selectedQuotationData()?.estimation_code || 'PROFORMA' }}</div>
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <button (click)="printQuotation()" class="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 text-white font-bold text-xs flex items-center gap-1 shadow-sm">
-                <span>🖨️ Print / Save PDF</span>
+              <button (click)="copyQuotationSummary()" class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 border border-white/10">
+                <span class="material-symbols-outlined text-[16px]">content_copy</span> Copy Text
               </button>
-              <button (click)="copyQuotationSummary()" class="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 font-bold text-xs flex items-center gap-1 shadow-sm">
-                <span>📋 Copy</span>
+              <button (click)="sendQuotationEmail(selectedQuotationInquiry()!, selectedQuotationDrawing()!)" [disabled]="sendingQuotationEmail()" class="px-4 py-1.5 bg-blue-500 hover:bg-blue-600 disabled:bg-blue-800 disabled:opacity-50 text-white rounded-lg text-sm font-bold transition-colors shadow-sm flex items-center gap-1.5 border border-blue-400">
+                <span class="material-symbols-outlined text-[18px]" *ngIf="!sendingQuotationEmail()">send</span>
+                <span class="material-symbols-outlined text-[18px] animate-spin" *ngIf="sendingQuotationEmail()">sync</span>
+                {{ sendingQuotationEmail() ? 'Sending...' : 'Email Quote' }}
               </button>
-              <button (click)="showQuotationModal.set(false)" class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 text-sm">
-                ✕
+              <button (click)="printQuotation()" class="px-4 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-sm font-bold transition-colors shadow-sm flex items-center gap-1.5 border border-emerald-400">
+                <span class="material-symbols-outlined text-[18px]">print</span> Print PDF
+              </button>
+              <button (click)="showQuotationModal.set(false)" class="ml-2 p-1.5 text-slate-300 hover:text-white bg-white/5 rounded-lg hover:bg-white/10 transition-colors border border-transparent hover:border-white/10">
+                <span class="material-symbols-outlined text-[20px]">close</span>
               </button>
             </div>
           </div>
 
-          <!-- Printable Quotation Card -->
-          <div id="printableQuotation" class="border border-gray-200 rounded-xl p-5 bg-white space-y-4">
-            
-            <!-- Company & Header -->
-            <div class="flex justify-between items-start border-b border-gray-100 pb-4">
+          <!-- Printable Area -->
+          <div class="flex-1 overflow-y-auto p-8 bg-white" id="printableQuotation">
+            <!-- Company Header -->
+            <div class="flex justify-between items-start border-b-2 border-slate-800 pb-6 mb-6">
               <div>
-                <h2 class="font-black text-lg text-emerald-700 tracking-tight">HINDUSTAN LASER ERP</h2>
-                <p class="text-[11px] text-gray-500 font-medium">Precision CNC Laser Cutting, Bending & Fabrication</p>
-                <p class="text-[10px] text-gray-400">Industrial Area, Plant 1 | info&#64;hindustanlaser.com</p>
+                <h1 class="text-2xl font-black text-slate-800 tracking-tighter">HINDUSTAN LASER ERP</h1>
+                <p class="text-[11px] text-slate-500 font-bold tracking-widest mt-0.5">PRECISION MANUFACTURING DIVISION</p>
+                <p class="text-[11px] text-slate-400 font-medium mt-1">Industrial Area, Plant 1 | info@hindustanlaser.com</p>
               </div>
               <div class="text-right">
-                <span class="inline-block px-2.5 py-1 rounded bg-emerald-100 text-emerald-800 font-black text-xs uppercase tracking-wider">
-                  QUOTATION
-                </span>
-                <div class="mt-1.5 text-xs font-bold text-gray-900">{{ selectedQuotationData()?.estimation_code || 'EST-PROFORMA' }}</div>
-                <div class="text-[11px] text-gray-500">Date: {{ today | date:'dd MMM yyyy' }}</div>
+                <span class="inline-block px-3 py-1 rounded bg-emerald-100 text-emerald-800 font-black text-xs uppercase tracking-widest mb-2">QUOTATION</span>
+                <div class="text-sm font-extrabold text-slate-800">{{ selectedQuotationData()?.estimation_code || 'EST-PROFORMA' }}</div>
+                <div class="text-[11px] text-slate-500 font-medium mt-0.5">Date: <span class="font-bold">{{ today | date:'dd MMM yyyy' }}</span></div>
               </div>
             </div>
 
             <!-- Customer & Inquiry Details -->
-            <div class="grid grid-cols-2 gap-4 bg-gray-50/70 p-3.5 rounded-lg border border-gray-100 text-xs">
+            <div class="grid grid-cols-2 gap-6 bg-slate-50 rounded-xl p-6 border border-slate-100 mb-8">
               <div>
-                <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">Quotation For:</span>
-                <div class="font-bold text-gray-900 text-sm">{{ selectedQuotationInquiry()?.customer?.company_name || selectedQuotationInquiry()?.company_name || selectedQuotationInquiry()?.customer_name || 'Client' }}</div>
-                <div class="text-gray-600 text-[11px] mt-0.5" *ngIf="selectedQuotationInquiry()?.customer?.contact_person || selectedQuotationInquiry()?.customer_name">
-                  Attn: {{ selectedQuotationInquiry()?.customer?.contact_person || selectedQuotationInquiry()?.customer_name }}
+                <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest block mb-3 border-b border-slate-200 pb-1">Quotation For</span>
+                <div class="font-black text-slate-800 text-lg mb-1">{{ selectedQuotationInquiry()?.customer?.company_name || selectedQuotationInquiry()?.company_name || selectedQuotationInquiry()?.customer_name || 'Client' }}</div>
+                
+                <div class="space-y-1 mt-2">
+                  <div class="text-slate-600 text-[11px] font-medium flex items-center gap-2" *ngIf="selectedQuotationInquiry()?.customer?.contact_person || selectedQuotationInquiry()?.customer_name">
+                    <span class="material-symbols-outlined text-[14px] text-slate-400">person</span> {{ selectedQuotationInquiry()?.customer?.contact_person || selectedQuotationInquiry()?.customer_name }}
+                  </div>
+                  <div class="text-slate-600 text-[11px] font-medium flex items-center gap-2" *ngIf="selectedQuotationInquiry()?.customer?.mobile || selectedQuotationInquiry()?.mobile">
+                    <span class="material-symbols-outlined text-[14px] text-slate-400">call</span> {{ selectedQuotationInquiry()?.customer?.mobile || selectedQuotationInquiry()?.mobile }}
+                  </div>
+                  <div class="text-slate-600 text-[11px] font-medium flex items-center gap-2" *ngIf="selectedQuotationInquiry()?.customer?.email || selectedQuotationInquiry()?.email">
+                    <span class="material-symbols-outlined text-[14px] text-slate-400">mail</span> {{ selectedQuotationInquiry()?.customer?.email || selectedQuotationInquiry()?.email }}
+                  </div>
                 </div>
-                <div class="text-gray-600 text-[11px]" *ngIf="selectedQuotationInquiry()?.customer?.mobile || selectedQuotationInquiry()?.mobile">
-                  📞 {{ selectedQuotationInquiry()?.customer?.mobile || selectedQuotationInquiry()?.mobile }}
-                </div>
-                <div class="text-gray-600 text-[11px]" *ngIf="selectedQuotationInquiry()?.customer?.email || selectedQuotationInquiry()?.email">
-                  ✉️ {{ selectedQuotationInquiry()?.customer?.email || selectedQuotationInquiry()?.email }}
-                </div>
-                <div class="text-gray-500 text-[10px] mt-1" *ngIf="selectedQuotationInquiry()?.customer?.gst_number || selectedQuotationInquiry()?.gst_number">
-                  GSTIN: <span class="font-semibold">{{ selectedQuotationInquiry()?.customer?.gst_number || selectedQuotationInquiry()?.gst_number }}</span>
+                
+                <div class="mt-3 inline-block bg-white px-2 py-1 rounded border border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider" *ngIf="selectedQuotationInquiry()?.customer?.gst_number || selectedQuotationInquiry()?.gst_number">
+                  GSTIN: <span class="text-slate-800">{{ selectedQuotationInquiry()?.customer?.gst_number || selectedQuotationInquiry()?.gst_number }}</span>
                 </div>
               </div>
+              
               <div>
-                <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">Inquiry / Drawing Info:</span>
-                <div class="text-gray-700"><span class="font-medium text-gray-500">Inquiry No:</span> <span class="font-bold text-gray-900">{{ selectedQuotationInquiry()?.inquiry_code }}</span></div>
-                <div class="text-gray-700" *ngIf="selectedQuotationDrawing()?.drawing_code">
-                  <span class="font-medium text-gray-500">Drawing Code:</span> <span class="font-bold text-emerald-700">{{ selectedQuotationDrawing()?.drawing_code }}</span>
-                </div>
-                <div class="text-gray-700" *ngIf="selectedQuotationDrawing()?.filename">
-                  <span class="font-medium text-gray-500">File:</span> {{ selectedQuotationDrawing()?.filename }} (v{{ selectedQuotationDrawing()?.version }})
-                </div>
-                <div class="text-gray-700 mt-1">
-                  <span class="font-medium text-gray-500">Drawing Status:</span> 
-                  <span class="font-bold" [ngClass]="selectedQuotationDrawing()?.is_approved ? 'text-emerald-600' : 'text-amber-600'">
-                    {{ selectedQuotationDrawing()?.is_approved ? 'Approved for Production' : 'Pending Approval' }}
-                  </span>
+                <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest block mb-3 border-b border-slate-200 pb-1">Project Details</span>
+                <div class="space-y-2 text-sm">
+                  <div class="flex justify-between border-b border-slate-200 border-dashed pb-1">
+                    <span class="font-medium text-slate-500">Inquiry No:</span> 
+                    <span class="font-extrabold text-slate-800">{{ selectedQuotationInquiry()?.inquiry_code }}</span>
+                  </div>
+                  <div class="flex justify-between border-b border-slate-200 border-dashed pb-1" *ngIf="selectedQuotationDrawing()?.drawing_code">
+                    <span class="font-medium text-slate-500">Drawing Code:</span> 
+                    <span class="font-extrabold text-emerald-700 bg-emerald-50 px-1 rounded">{{ selectedQuotationDrawing()?.drawing_code }}</span>
+                  </div>
+                  <div class="flex justify-between border-b border-slate-200 border-dashed pb-1" *ngIf="selectedQuotationDrawing()?.filename">
+                    <span class="font-medium text-slate-500">File:</span> 
+                    <span class="font-bold text-slate-700 truncate max-w-[150px]" title="{{ selectedQuotationDrawing()?.filename }}">{{ selectedQuotationDrawing()?.filename }} (v{{ selectedQuotationDrawing()?.version }})</span>
+                  </div>
+                  <div class="flex justify-between pt-1">
+                    <span class="font-medium text-slate-500">Status:</span> 
+                    <span class="font-bold text-xs uppercase tracking-wider px-2 py-0.5 rounded-full" [ngClass]="selectedQuotationDrawing()?.is_approved ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'">
+                      {{ selectedQuotationDrawing()?.is_approved ? 'Approved for Prod' : 'Pending Approval' }}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
 
             <!-- Cost Breakdown Table -->
-            <div>
-              <h4 class="font-bold text-xs text-gray-900 mb-2 uppercase tracking-wide">Fabrication & Manufacturing Breakdown</h4>
-              <table class="w-full text-xs text-left border border-gray-200 rounded-lg overflow-hidden">
-                <thead class="bg-gray-100 text-gray-700 font-bold text-[11px]">
+            <div class="mb-8">
+              <h4 class="font-black text-sm text-slate-800 mb-3 uppercase tracking-widest">Manufacturing Breakdown</h4>
+              <table class="w-full text-sm text-left border-2 border-slate-100 rounded-xl overflow-hidden shadow-sm">
+                <thead class="bg-slate-100 text-slate-600 font-extrabold text-xs uppercase tracking-widest">
                   <tr>
-                    <th class="p-2.5">Description</th>
-                    <th class="p-2.5 text-right">Amount (₹)</th>
+                    <th class="px-4 py-3">Description of Work</th>
+                    <th class="px-4 py-3 text-right">Amount (₹)</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100 text-gray-700 text-[11px]">
-                  <tr>
-                    <td class="p-2.5">Raw Material (Sheet / Plate)</td>
-                    <td class="p-2.5 text-right font-medium">₹{{ selectedQuotationData()?.material_cost | number:'1.2-2' }}</td>
+                <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
+                  <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-4 py-3">Raw Material (Sheet / Plate)</td>
+                    <td class="px-4 py-3 text-right font-bold">₹{{ selectedQuotationData()?.material_cost | number:'1.2-2' }}</td>
                   </tr>
-                  <tr>
-                    <td class="p-2.5">CNC Laser Cutting Operations</td>
-                    <td class="p-2.5 text-right font-medium">₹{{ selectedQuotationData()?.cutting_cost | number:'1.2-2' }}</td>
+                  <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-4 py-3">CNC Laser Cutting Operations</td>
+                    <td class="px-4 py-3 text-right font-bold">₹{{ selectedQuotationData()?.cutting_cost | number:'1.2-2' }}</td>
                   </tr>
-                  <tr>
-                    <td class="p-2.5">CNC Press Brake Bending</td>
-                    <td class="p-2.5 text-right font-medium">₹{{ selectedQuotationData()?.bending_cost | number:'1.2-2' }}</td>
+                  <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-4 py-3">CNC Press Brake Bending</td>
+                    <td class="px-4 py-3 text-right font-bold">₹{{ selectedQuotationData()?.bending_cost | number:'1.2-2' }}</td>
                   </tr>
-                  <tr>
-                    <td class="p-2.5">Machining, Labour & Handling</td>
-                    <td class="p-2.5 text-right font-medium">₹{{ (selectedQuotationData()?.machine_cost || selectedQuotationData()?.labour_cost || 0) | number:'1.2-2' }}</td>
+                  <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-4 py-3">Machining, Labour & Handling</td>
+                    <td class="px-4 py-3 text-right font-bold">₹{{ (selectedQuotationData()?.machine_cost || selectedQuotationData()?.labour_cost || 0) | number:'1.2-2' }}</td>
                   </tr>
-                  <tr>
-                    <td class="p-2.5">Factory Overhead & Consumables (Gas/Electricity)</td>
-                    <td class="p-2.5 text-right font-medium">₹{{ selectedQuotationData()?.overhead_cost | number:'1.2-2' }}</td>
+                  <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-4 py-3">Factory Overhead & Consumables</td>
+                    <td class="px-4 py-3 text-right font-bold">₹{{ selectedQuotationData()?.overhead_cost | number:'1.2-2' }}</td>
                   </tr>
-                  <tr class="bg-gray-50/80 font-bold text-gray-900">
-                    <td class="p-2.5">Total Estimated Production Cost</td>
-                    <td class="p-2.5 text-right">₹{{ selectedQuotationData()?.total_estimated_cost | number:'1.2-2' }}</td>
+                  <tr class="bg-slate-100/50 font-extrabold text-slate-800 border-t-2 border-slate-200">
+                    <td class="px-4 py-4 text-right">Total Estimated Production Cost</td>
+                    <td class="px-4 py-4 text-right text-base">₹{{ selectedQuotationData()?.total_estimated_cost | number:'1.2-2' }}</td>
                   </tr>
-                  <tr class="bg-emerald-50 text-emerald-900 font-extrabold text-sm border-t-2 border-emerald-300">
-                    <td class="p-3">FINAL QUOTED PRICE (Excl. Taxes)</td>
-                    <td class="p-3 text-right text-emerald-700">₹{{ selectedQuotationData()?.quoted_price | number:'1.2-2' }}</td>
+                  <tr class="bg-gradient-to-r from-emerald-50 to-teal-50 text-emerald-900 font-black border-t-2 border-emerald-300">
+                    <td class="px-4 py-5 text-right text-base tracking-wide">FINAL QUOTED PRICE (Excl. Taxes)</td>
+                    <td class="px-4 py-5 text-right text-xl text-emerald-700">₹{{ selectedQuotationData()?.quoted_price | number:'1.2-2' }}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
 
             <!-- Terms & Footer -->
-            <div class="text-[10px] text-gray-500 space-y-1 border-t border-gray-100 pt-3">
-              <div class="font-bold text-gray-700">Terms & Conditions:</div>
-              <ul class="list-disc pl-4 space-y-0.5">
-                <li>Quotation is valid for 15 days from the date of issue.</li>
-                <li>GST and Freight charges applicable as per actuals at the time of invoicing.</li>
-                <li>Production commences upon drawing approval and purchase order confirmation.</li>
+            <div class="text-[11px] text-slate-500 space-y-2 border-t border-slate-200 pt-5 mt-auto">
+              <div class="font-black text-slate-700 uppercase tracking-widest text-xs">Terms & Conditions:</div>
+              <ul class="list-none space-y-1.5 font-medium">
+                <li class="flex items-start gap-2"><span class="text-emerald-500 font-bold">•</span> Quotation is valid for 15 days from the date of issue.</li>
+                <li class="flex items-start gap-2"><span class="text-emerald-500 font-bold">•</span> GST and Freight charges applicable as per actuals at the time of invoicing.</li>
+                <li class="flex items-start gap-2"><span class="text-emerald-500 font-bold">•</span> Production commences upon drawing approval and purchase order confirmation.</li>
               </ul>
             </div>
-
           </div>
-
-          <!-- Bottom modal buttons -->
-          <div class="flex justify-end gap-3 pt-2 border-t border-gray-200">
-            <button (click)="showQuotationModal.set(false)" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold text-xs text-gray-700">
-              Close
-            </button>
-            <button (click)="printQuotation()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white text-xs shadow-sm flex items-center gap-1">
-              <span>🖨️ Print Quotation</span>
-            </button>
-          </div>
-
         </div>
       </div>
-
     </div>
-  `
+`
 })
 export class InquiriesComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
@@ -731,6 +830,12 @@ export class InquiriesComponent implements OnInit, OnDestroy {
 
   // Drawing Upload parameters
   activeUploadInquiryId: number | null = null;
+
+  // Drawer states
+  isDetailDrawerOpen = signal<boolean>(false);
+  openDropdownId = signal<number | null>(null);
+  isEstimatorDrawerOpen = signal<boolean>(false);
+  selectedDetailInquiry = signal<InquiryItem | null>(null);
 
   // Estimator Form variables
   activeEstimatorInquiryId = signal<number | null>(null);
@@ -803,6 +908,21 @@ export class InquiriesComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
+  @HostListener('document:click')
+  onDocumentClick() {
+    if (this.openDropdownId() !== null) {
+      this.openDropdownId.set(null);
+    }
+  }
+
+  toggleDropdown(id: number) {
+    if (this.openDropdownId() === id) {
+      this.openDropdownId.set(null);
+    } else {
+      this.openDropdownId.set(id);
+    }
+  }
+
   trackInquiry(_index: number, inquiry: InquiryItem): number {
     return inquiry.id;
   }
@@ -855,13 +975,13 @@ export class InquiriesComponent implements OnInit, OnDestroy {
     const companyName = this.newInquiryCompany.trim();
     const customerName = this.newInquiryCustomerName.trim();
     const mobile = this.newInquiryMobile.trim();
-    if (!companyName || !customerName || !mobile) {
-      this.notification.error('Please fill in customer company, name, and mobile.');
+    if (!companyName || !mobile) {
+      this.notification.error('Please fill in customer company and mobile.');
       return;
     }
 
-    if (!/^[6-9]\d{9}$/.test(mobile)) {
-      this.notification.error('Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.');
+    if (!/^\d{10}$/.test(mobile)) {
+      this.notification.error('Please enter a valid 10-digit mobile number.');
       return;
     }
 
@@ -1020,6 +1140,45 @@ export class InquiriesComponent implements OnInit, OnDestroy {
   }
 
   /** Click on inquiry code → open estimator for first drawing, or toggle off if same inquiry already active */
+  openDetailDrawer(inq: InquiryItem) {
+    this.selectedDetailInquiry.set(inq);
+    this.isDetailDrawerOpen.set(true);
+    this.isEstimatorDrawerOpen.set(false);
+  }
+
+  closeDetailDrawer() {
+    this.isDetailDrawerOpen.set(false);
+    this.selectedDetailInquiry.set(null);
+  }
+
+  openEstimatorDrawer(inq: InquiryItem, draw: InquiryDrawing | null = null) {
+    this.isEstimatorDrawerOpen.set(true);
+    // You can keep the detail drawer open underneath if preferred, or close it:
+    // this.isDetailDrawerOpen.set(false);
+    
+    // Pick the given drawing or first drawing available
+    const targetDraw = draw ?? inq.drawings?.[0] ?? null;
+
+    this.activeEstimatorInquiryId.set(inq.id);
+    this.activeEstimatorDrawingId.set(targetDraw?.id ?? null);
+
+    if (targetDraw?.latest_estimation) {
+      this.calculations.set({ ...targetDraw.latest_estimation });
+      if (targetDraw.latest_estimation.profit_margin_pct) {
+        this.estMargin = targetDraw.latest_estimation.profit_margin_pct;
+      }
+    } else {
+      this.calculations.set(null);
+    }
+  }
+
+  closeEstimatorDrawer() {
+    this.isEstimatorDrawerOpen.set(false);
+    this.activeEstimatorInquiryId.set(null);
+    this.activeEstimatorDrawingId.set(null);
+    this.calculations.set(null);
+  }
+
   selectInquiryEstimator(inq: InquiryItem) {
     // Toggle off if already selected
     if (this.activeEstimatorInquiryId() === inq.id) {

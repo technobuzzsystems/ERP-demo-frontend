@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../core/services/api.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { InvoiceDetail } from '../../../features/invoicing-workflow/models/invoice.model';
@@ -21,7 +22,7 @@ import { InvoicePrintComponent } from '../../../features/invoicing-workflow/comp
 @Component({
   selector: 'app-invoice-details-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, InvoicePrintComponent],
+  imports: [CommonModule, FormsModule, InvoicePrintComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './invoice-details-modal.component.html',
   styleUrl: './invoice-details-modal.component.scss',

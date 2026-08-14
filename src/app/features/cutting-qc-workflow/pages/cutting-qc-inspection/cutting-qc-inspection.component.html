@@ -23,7 +23,7 @@
       <div class="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4">
         <p class="text-sm font-bold text-rose-800">Job blocked — awaiting Admin activation</p>
         <p class="text-sm text-rose-700 mt-1">{{ jobCard()?.qc_block_reason || 'QC values differ from the job card.' }}</p>
-        <p class="text-xs text-rose-600 mt-2">Pass / Skip is disabled until an Admin activates this job on the dashboard.</p>
+        <p class="text-xs text-rose-600 mt-2">You can complete the inspection, but the job will remain blocked from production until an Admin activates it.</p>
       </div>
     }
 
@@ -230,16 +230,24 @@
       Save Draft
     </button>
     <div class="flex gap-3 flex-wrap justify-end">
-      <button type="button" (click)="submitAction('skip')" [disabled]="saving()"
-              class="px-5 py-2.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 font-semibold hover:bg-amber-100 transition-colors disabled:opacity-50">
-        Skip
-      </button>
+      @if (!jobCard()?.is_qc_blocked) {
+        <button type="button" (click)="submitAction('skip')" [disabled]="saving()"
+                class="px-5 py-2.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 font-semibold hover:bg-amber-100 transition-colors disabled:opacity-50">
+          Skip
+        </button>
+      }
       <button (click)="submitAction('reject')" [disabled]="saving()" class="px-6 py-2.5 rounded-xl bg-rose-50 text-rose-600 font-semibold border border-rose-200 hover:bg-rose-100 transition-colors disabled:opacity-50">
         Reject
       </button>
-      <button (click)="submitAction('pass')" [disabled]="saving()" class="px-8 py-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-500 transition-colors shadow-sm disabled:opacity-50">
-        Approve & Pass QC
-      </button>
+      @if (!jobCard()?.is_qc_blocked) {
+        <button (click)="submitAction('pass')" [disabled]="saving()" class="px-8 py-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-500 transition-colors shadow-sm disabled:opacity-50">
+          Approve & Pass QC
+        </button>
+      } @else {
+        <button (click)="submitAction('save')" [disabled]="saving()" class="px-8 py-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-500 transition-colors shadow-sm disabled:opacity-50">
+          Save Inspection Report
+        </button>
+      }
     </div>
   </div>
 </div>

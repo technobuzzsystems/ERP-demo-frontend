@@ -614,6 +614,7 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
             </div>
           }
 
+
         </div>
       }
 
@@ -859,6 +860,7 @@ export class CustomerDetailComponent implements OnInit, OnDestroy {
         this.jobsReload$.next();
       });
   }
+
 
   private setupInvoicesLoader(): void {
     this.invoicesReload$

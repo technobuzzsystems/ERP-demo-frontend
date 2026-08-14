@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -10,6 +10,12 @@ import { InvoicePrintComponent } from '../../components/invoice-print/invoice-pr
 import { INVOICING_TABS, InvoicingTab } from '../../constants/invoicing-workflow.config';
 import { InvoiceDetail } from '../../models/invoice.model';
 import { InvoicingWorkflowService } from '../../services/invoicing-workflow.service';
+
+interface CustomerJobGroup {
+  customerId: number;
+  customerName: string;
+  jobs: any[];
+}
 
 @Component({
   selector: 'app-invoicing-workflow',
@@ -45,18 +51,58 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
   actionLoading = signal(false);
   total = signal(0);
   page = signal(1);
-  limit = signal(12);
+  limit = signal(25);
+  limitOptions = [5, 10, 25, 50];
+  Math = Math;
+
+  onLimitChange(newLimit: number | string): void {
+    this.limit.set(Number(newLimit));
+    this.page.set(1);
+    this.reload$.next();
+  }
   totalPages = signal(1);
   searchQuery = '';
 
   showInvoiceDialog = signal(false);
   showInvoiceView = signal(false);
+  showMergeStudio = signal(false);
+  mergePreview = signal<InvoiceDetail | null>(null);
+  mergePreviewLoading = signal(false);
+  mergeInvoiceType = 'Tax Invoice';
+  mergeInvoiceDate = new Date().toISOString().slice(0, 10);
+  private mergePreviewSeq = 0;
   invoiceTargetJob = signal<JobCardDetail | null>(null);
   displayedInvoice = signal<InvoiceDetail | null>(null);
   invoiceIsDraft = signal(false);
   invoiceSubtotal = 0;
   invoiceType = 'Tax Invoice';
   taxRatePct = 18;
+
+  selectedJobsMap = signal<Map<number, any>>(new Map());
+
+  customerGroups = computed<CustomerJobGroup[]>(() => {
+    const groups = new Map<number, CustomerJobGroup>();
+    for (const job of this.jobCards()) {
+      const customerId = Number(job.customer_id || job.customer?.id || 0);
+      const customerName = job.customer?.company_name || job.customer?.name || 'Unknown Customer';
+      if (!groups.has(customerId)) {
+        groups.set(customerId, { customerId, customerName, jobs: [] });
+      }
+      groups.get(customerId)!.jobs.push(job);
+    }
+    return [...groups.values()].sort((a, b) => a.customerName.localeCompare(b.customerName));
+  });
+
+  selectedJobs = computed(() => [...this.selectedJobsMap().values()]);
+  selectedCount = computed(() => this.selectedJobs().length);
+  selectedCustomerId = computed(() => this.selectedJobs()[0]?.customer_id || this.selectedJobs()[0]?.customer?.id || null);
+  selectedCustomerName = computed(() => {
+    const job = this.selectedJobs()[0];
+    return job?.customer?.company_name || job?.customer?.name || 'N/A';
+  });
+  selectedQuantity = computed(() =>
+    this.selectedJobs().reduce((sum, job) => sum + Number(job.job_qty || 0), 0)
+  );
 
   ngOnInit(): void {
     const initialTab = this.route.snapshot.data['invoicingTab'] as InvoicingTab | undefined;
@@ -85,7 +131,7 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
           this.total.set(res.total ?? 0);
           this.page.set(res.page ?? 1);
           this.limit.set(res.limit ?? 12);
-          this.totalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 12))));
+          this.totalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 25))));
           this.loading.set(false);
         },
         error: () => {
@@ -113,6 +159,7 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
           this.activeTab.set(invoicingTab);
           this.page.set(1);
           this.searchQuery = '';
+          this.clearSelection();
           this.reload$.next();
         }
       });
@@ -165,6 +212,186 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
     if (nextPage < 1 || nextPage > this.totalPages()) return;
     this.page.set(nextPage);
     this.reload$.next();
+  }
+
+  isSelected(jobId: number): boolean {
+    return this.selectedJobsMap().has(jobId);
+  }
+
+  canSelectJob(job: any): boolean {
+    const lockedId = this.selectedCustomerId();
+    if (!lockedId) return true;
+    return Number(job.customer_id || job.customer?.id) === Number(lockedId);
+  }
+
+  isGroupFullySelected(group: CustomerJobGroup): boolean {
+    return group.jobs.length > 0 && group.jobs.every((job) => this.isSelected(job.id));
+  }
+
+  isGroupLocked(group: CustomerJobGroup): boolean {
+    const lockedId = this.selectedCustomerId();
+    return lockedId != null && Number(group.customerId) !== Number(lockedId);
+  }
+
+  isGroupPartiallySelected(group: CustomerJobGroup): boolean {
+    const selected = group.jobs.filter((job) => this.isSelected(job.id)).length;
+    return selected > 0 && selected < group.jobs.length;
+  }
+
+  jobsReadyLabel(count: number): string {
+    return count === 1 ? '1 Job Ready for Invoicing' : `${count} Jobs Ready for Invoicing`;
+  }
+
+  cuttingQcLabel(job: any): string {
+    return job?.cutting_qc_status || 'N/A';
+  }
+
+  bendingQcLabel(job: any): string {
+    return job?.bending_qc_status || (job?.bending_required ? 'Pending' : 'N/A');
+  }
+
+  qcBadgeClass(status: string): string {
+    const value = (status || '').toLowerCase();
+    if (value === 'passed' || value === 'approved' || value === 'ok') return 'qc-badge qc-badge--passed';
+    if (value === 'pending' || value === 'in progress') return 'qc-badge qc-badge--pending';
+    if (value === 'failed' || value === 'rejected') return 'qc-badge qc-badge--failed';
+    return 'qc-badge qc-badge--na';
+  }
+
+  mergeJobAmount(jobId: number): number | null {
+    const row = this.mergePreview()?.jobCards?.find((job) => job.id === jobId);
+    if (!row) return null;
+    return Number(row.subtotal || 0);
+  }
+
+  toggleJob(job: any, checked?: boolean): void {
+    if (!this.canSelectJob(job) && !this.isSelected(job.id)) return;
+    const next = new Map(this.selectedJobsMap());
+    const shouldSelect = checked ?? !next.has(job.id);
+    if (shouldSelect) next.set(job.id, job);
+    else next.delete(job.id);
+    this.selectedJobsMap.set(next);
+  }
+
+  toggleGroup(group: CustomerJobGroup, checked: boolean): void {
+    if (this.isGroupLocked(group)) return;
+    const next = new Map(this.selectedJobsMap());
+    for (const job of group.jobs) {
+      if (checked) next.set(job.id, job);
+      else next.delete(job.id);
+    }
+    this.selectedJobsMap.set(next);
+  }
+
+  onJobCheck(job: any, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.toggleJob(job, checked);
+  }
+
+  onGroupCheck(group: CustomerJobGroup, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.toggleGroup(group, checked);
+  }
+
+  clearSelection(): void {
+    this.selectedJobsMap.set(new Map());
+    this.closeMergeStudio();
+  }
+
+  private mergePayload() {
+    const jobs = this.selectedJobs();
+    const customerId = Number(this.selectedCustomerId());
+    if (jobs.length < 2 || !customerId) return null;
+    return {
+      customer_id: customerId,
+      job_card_ids: jobs.map((job) => job.id),
+      invoice_type: this.mergeInvoiceType,
+      invoice_date: this.mergeInvoiceDate,
+    };
+  }
+
+  openMergeStudio(): void {
+    if (!this.mergePayload()) return;
+    this.mergeInvoiceDate = new Date().toISOString().slice(0, 10);
+    this.mergeInvoiceType = 'Tax Invoice';
+    this.showMergeStudio.set(true);
+    this.mergePreview.set(null);
+    this.loadMergePreview();
+  }
+
+  refreshMergePreview(): void {
+    if (!this.showMergeStudio()) return;
+    this.loadMergePreview();
+  }
+
+  removeJobFromMerge(job: any): void {
+    const next = new Map(this.selectedJobsMap());
+    next.delete(job.id);
+    this.selectedJobsMap.set(next);
+    if (this.selectedCount() < 2) {
+      this.closeMergeStudio();
+      return;
+    }
+    this.loadMergePreview();
+  }
+
+  private loadMergePreview(): void {
+    const payload = this.mergePayload();
+    if (!payload) return;
+
+    const seq = ++this.mergePreviewSeq;
+    this.mergePreviewLoading.set(true);
+    this.workflowService.previewMergedInvoice(payload).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (preview) => {
+        if (seq !== this.mergePreviewSeq) return;
+        this.mergePreviewLoading.set(false);
+        this.mergePreview.set({
+          ...preview,
+          invoice_number: preview.invoice_number || 'DRAFT',
+          status: 'Draft',
+        });
+      },
+      error: (err) => {
+        if (seq !== this.mergePreviewSeq) return;
+        this.mergePreviewLoading.set(false);
+        this.notification.error(err?.error?.error || 'Failed to preview combined invoice.');
+        if (!this.mergePreview()) {
+          this.showMergeStudio.set(false);
+        }
+      },
+    });
+  }
+
+  closeMergeStudio(): void {
+    this.mergePreviewSeq += 1;
+    this.showMergeStudio.set(false);
+    this.mergePreview.set(null);
+    this.mergePreviewLoading.set(false);
+  }
+
+  confirmMergeInvoice(): void {
+    const payload = this.mergePayload();
+    if (!payload) return;
+
+    this.actionLoading.set(true);
+    this.workflowService.mergeJobCards(payload).subscribe({
+      next: (invoice) => {
+        this.actionLoading.set(false);
+        this.selectedJobsMap.set(new Map());
+        this.closeMergeStudio();
+        this.notification.success(
+          `Invoice ${invoice.invoice_number} created with ${invoice.job_card_count || payload.job_card_ids.length} Job Cards.`
+        );
+        this.displayedInvoice.set(invoice);
+        this.invoiceIsDraft.set(false);
+        this.showInvoiceView.set(true);
+        this.reload$.next();
+      },
+      error: (err) => {
+        this.actionLoading.set(false);
+        this.notification.error(err?.error?.error || 'Failed to merge Job Cards.');
+      },
+    });
   }
 
   openInvoiceDialog(job: any): void {

@@ -8,13 +8,15 @@ import { NotificationService } from '../../../core/services/notification.service
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { JobCardPrintComponent } from '../../../features/job-card/components/job-card-print/job-card-print.component';
 import { InvoicePrintComponent } from '../../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
+import { billingStatusLabel } from '../../../features/invoicing-workflow/models/invoice.model';
 import { ChallanPrintComponent } from '../../../features/dispatch-workflow/components/challan-print/challan-print.component';
-import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, getAttachmentTypeLabel, resolveInvoiceSubtotal } from '../../../features/job-card/models/job-card.model';
+import { CuttingQualityCheckReportComponent } from '../../../features/cutting-qc-workflow/pages/cutting-quality-check-report/cutting-quality-check-report.component';
+import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, hasProductionReport, meetsCuttingReleaseRequirements, getAttachmentTypeLabel, resolveInvoiceSubtotal } from '../../../features/job-card/models/job-card.model';
 import { JobCardService } from '../../../features/job-card/services/job-card.service';
 import { hasOperationalPermissions, isAdminRole, isDispatchSupervisorRole, canViewJobCharges } from '../../../core/constants/role.constants';
 import { resolveFileUrl } from '../../../core/utils/file-url.util';
 import { extractListItems } from '../../../core/utils/api-response.helper';
-import { JobCostBreakdown, parseSheetSize } from '../../../core/services/job-cost-calculation.service';
+import { JobCostBreakdown, isPlausibleCuttingSize, parseSheetSize, resolveChargeInputDimensions, resolveCuttingSizeDimensions } from '../../../core/services/job-cost-calculation.service';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData,
@@ -87,11 +89,93 @@ import {
         </div>
       </div>
 
-      <div *ngIf="jobCard() as card" class="grid grid-cols-1 lg:grid-cols-3 gap-4 no-print">
-        <!-- Left: Job Card PDF preview -->
-        <div class="lg:col-span-2">
+      <div *ngIf="jobCard() as card" class="grid grid-cols-1 lg:grid-cols-3 gap-4 no-print items-start">
+        <!-- Left: Job Card PDF preview and Files -->
+        <div class="lg:col-span-2 space-y-4">
           <div class="overflow-x-auto">
             <app-job-card-print [jobCard]="card"></app-job-card-print>
+          </div>
+
+          <!-- Uploaded Files moved to left column -->
+          <div *ngIf="!showLimitedDispatchView()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Uploaded Files</h3>
+
+            @if (canManageUploadedFiles()) {
+              <div class="space-y-2 pb-2 border-b border-gray-100">
+                <p class="text-[10px] text-gray-500">
+                  @if (canUploadFiles()) {
+                    Upload files for this job. <span class="font-semibold text-amber-700">NC or NCEX and Production Report are required</span> before releasing to the cutting operator.
+                  } @else {
+                    Upload or replace the Production Report PDF used for job cost calculation.
+                  }
+                </p>
+                <div class="grid grid-cols-1 gap-2">
+                  <select [(ngModel)]="pendingUploadType"
+                          class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 text-[11px] focus:border-emerald-500">
+                    <option *ngFor="let opt of visibleAttachmentOptions" [ngValue]="opt.value">{{ opt.label }}</option>
+                  </select>
+                  <label class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-white text-[11px] text-center cursor-pointer transition-colors">
+                    Upload File
+                    <input type="file" class="hidden" [accept]="getAcceptForType(pendingUploadType)" (change)="onAttachmentSelected($event)" />
+                  </label>
+                </div>
+              </div>
+            }
+
+            <div *ngIf="!hasUploadedFiles(card)" class="text-[11px] text-gray-500">
+              No files uploaded for this job card yet.
+            </div>
+
+            <div *ngIf="card.drawing?.filename" class="flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px]">
+              <div class="flex items-center justify-between">
+                <div class="min-w-0">
+                  <span class="text-emerald-500 font-semibold">Drawing</span>
+                  <span class="text-gray-400 mx-1">·</span>
+                  <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="text-gray-900 truncate hover:text-emerald-600 hover:underline transition-colors cursor-pointer">{{ card.drawing.filename }}</a>
+                  <span *ngIf="!card.drawing.file_path" class="text-gray-900 truncate">{{ card.drawing.filename }}</span>
+                </div>
+                <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Open</a>
+              </div>
+              <div *ngIf="isImage(card.drawing.filename) && card.drawing.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
+                <img [src]="fileUrl(card.drawing.file_path)" alt="Drawing preview" class="w-full h-auto max-h-64 object-contain bg-white">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div *ngFor="let file of card.attachments" class="rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px] flex flex-col justify-between">
+                <div>
+                  <div class="flex items-start justify-between gap-2 mb-2">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-emerald-600 font-semibold">{{ attachmentTypeLabel(file) }}</span>
+                        @if (isCuttingProgramFile(file)) {
+                          <span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 text-[9px] font-bold uppercase tracking-wide">For Cutting</span>
+                        }
+                      </div>
+                      <a [href]="fileUrl(file.file_path)" target="_blank"
+                         class="block mt-1 text-gray-900 hover:text-emerald-600 break-all leading-snug">
+                        {{ file.filename }}
+                      </a>
+                      @if (file.file_size) {
+                        <span class="text-gray-400 text-[10px]">({{ formatFileSize(file.file_size) }})</span>
+                      }
+                    </div>
+                    <div class="flex flex-col items-end gap-2 shrink-0">
+                      <a [href]="fileUrl(file.file_path)" target="_blank" class="text-emerald-600 hover:text-emerald-700 font-semibold whitespace-nowrap">Open</a>
+                      @if (canRemoveAttachment(file)) {
+                        <button type="button" (click)="confirmRemoveAttachment(file)"
+                                class="text-red-500 hover:text-red-600 font-semibold whitespace-nowrap">
+                          Remove
+                        </button>
+                      }
+                    </div>
+                  </div>
+                </div>
+                <div *ngIf="isImage(file.filename) && file.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200 bg-white flex items-center justify-center">
+                  <img [src]="fileUrl(file.file_path)" alt="Attachment preview" class="w-full h-auto max-h-48 object-contain">
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -106,20 +190,20 @@ import {
             </h3>
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-[10px] text-gray-600 mb-1">Sheet Length (mm)</label>
+                <label class="block text-[10px] text-gray-600 mb-1">Cutting Length (mm)</label>
                 <input type="number" min="1" step="1" [(ngModel)]="chargeSheetLengthMm" name="chargeSheetLengthMm"
                        [disabled]="!canEditChargeInputs()"
                        class="w-full px-2 py-1.5 rounded border border-gray-200 text-xs disabled:bg-gray-50" />
               </div>
               <div>
-                <label class="block text-[10px] text-gray-600 mb-1">Sheet Breadth (mm)</label>
+                <label class="block text-[10px] text-gray-600 mb-1">Cutting Breadth (mm)</label>
                 <input type="number" min="1" step="1" [(ngModel)]="chargeSheetBreadthMm" name="chargeSheetBreadthMm"
                        [disabled]="!canEditChargeInputs()"
                        class="w-full px-2 py-1.5 rounded border border-gray-200 text-xs disabled:bg-gray-50" />
               </div>
             </div>
             <p class="text-[10px] text-gray-500">
-              Sheet size (length × breadth){{ jobCard()?.bending_required ? ' and bending charges are' : ' is' }} used in cost calculation.
+              Cutting size (length × breadth){{ jobCard()?.bending_required ? ' and bending charges are' : ' is' }} used in cost calculation.
               Job Cost Breakdown updates only after you click Save Charge Inputs.
             </p>
             <div *ngIf="jobCard()?.bending_required">
@@ -219,7 +303,7 @@ import {
             <ng-container *ngIf="costBreakdown() as breakdown">
               <div class="rounded-lg bg-slate-50 border border-slate-100 p-2 space-y-2 font-mono text-[10px] text-slate-700">
                 <div *ngIf="breakdown.formulas?.materialWeight">
-                  <div class="text-[9px] uppercase tracking-wider text-slate-400 mb-0.5">Material Weight</div>
+                  <div class="text-[9px] uppercase tracking-wider text-slate-400 mb-0.5">Material Weight (Cutting Size)</div>
                   <div>{{ breakdown.formulas?.materialWeight }}</div>
                 </div>
                 <div *ngIf="breakdown.formulas?.materialCost">
@@ -259,7 +343,7 @@ import {
               Add Charges
             </h3>
             <p class="text-[10px] text-gray-500">
-              Review quantity and unit price before invoicing. Sheet size{{ jobCard()?.bending_required ? ' and bending charges are' : ' is' }} entered above.
+              Review quantity and unit price before invoicing. Cutting size{{ jobCard()?.bending_required ? ' and bending charges are' : ' is' }} entered above.
             </p>
             <div>
               <label class="block text-gray-500 mb-1 text-[11px]">Quantity (parts) <span class="text-rose-500">*</span></label>
@@ -293,10 +377,12 @@ import {
                   <span [ngClass]="{
                     'text-emerald-500': getStageStatus(stage) === 'Completed',
                     'text-amber-500': getStageStatus(stage) === 'In Progress',
+                    'text-red-500': getStageStatus(stage) === 'Paused',
                     'text-gray-400': getStageStatus(stage) === 'Pending'
                   }">
                     {{ getStageStatus(stage) === 'Completed' ? '✓ Completed' : 
-                       getStageStatus(stage) === 'In Progress' ? '● In Progress' : '— Pending' }}
+                       getStageStatus(stage) === 'In Progress' ? '● In Progress' : 
+                       getStageStatus(stage) === 'Paused' ? '⏸ Paused' : '— Pending' }}
                   </span>
                 </div>
               </ng-container>
@@ -317,10 +403,12 @@ import {
                 <div class="text-[11px] font-medium" [ngClass]="{
                     'text-emerald-500': getStageStatus('Cutting') === 'Completed',
                     'text-amber-500': getStageStatus('Cutting') === 'In Progress',
+                    'text-red-500': getStageStatus('Cutting') === 'Paused',
                     'text-gray-400': getStageStatus('Cutting') === 'Pending'
                   }">
                     {{ getStageStatus('Cutting') === 'Completed' ? '✓ Completed' : 
-                       getStageStatus('Cutting') === 'In Progress' ? '● In Progress' : '— Pending' }}
+                       getStageStatus('Cutting') === 'In Progress' ? '● In Progress' : 
+                       getStageStatus('Cutting') === 'Paused' ? '⏸ Paused' : '— Pending' }}
                 </div>
               </div>
               
@@ -334,10 +422,12 @@ import {
                   <div class="text-[11px] font-medium" [ngClass]="{
                       'text-emerald-500': getStageStatus('Bending') === 'Completed',
                       'text-amber-500': getStageStatus('Bending') === 'In Progress',
+                      'text-red-500': getStageStatus('Bending') === 'Paused',
                       'text-gray-400': getStageStatus('Bending') === 'Pending'
                     }">
                       {{ getStageStatus('Bending') === 'Completed' ? '✓ Completed' : 
-                         getStageStatus('Bending') === 'In Progress' ? '● In Progress' : '— Pending' }}
+                         getStageStatus('Bending') === 'In Progress' ? '● In Progress' : 
+                         getStageStatus('Bending') === 'Paused' ? '⏸ Paused' : '— Pending' }}
                   </div>
                 </ng-container>
                 <div *ngIf="!card.bending_required" class="text-[11px] text-gray-400 font-medium">Not Required</div>
@@ -404,6 +494,9 @@ import {
                 <li [class.text-emerald-600]="hasCuttingProgramFiles(jobCard()?.attachments)" [class.text-amber-600]="!hasCuttingProgramFiles(jobCard()?.attachments)">
                   {{ hasCuttingProgramFiles(jobCard()?.attachments) ? '✓' : '○' }} NC or NCEX file uploaded (required)
                 </li>
+                <li [class.text-emerald-600]="hasProductionReport(jobCard()?.attachments)" [class.text-amber-600]="!hasProductionReport(jobCard()?.attachments)">
+                  {{ hasProductionReport(jobCard()?.attachments) ? '✓' : '○' }} Production Report uploaded (required)
+                </li>
               </ul>
               <button type="button" (click)="releaseToCutting()" [disabled]="releasingToCutting || !canReleaseToCutting()"
                       class="w-full py-2 bg-teal-600 hover:bg-teal-500 disabled:opacity-50 font-semibold text-white rounded-lg transition-colors">
@@ -412,82 +505,7 @@ import {
             }
           </div>
 
-          <div *ngIf="!showLimitedDispatchView()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
-            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Uploaded Files</h3>
 
-            @if (canManageUploadedFiles()) {
-              <div class="space-y-2 pb-2 border-b border-gray-100">
-                <p class="text-[10px] text-gray-500">
-                  @if (canUploadFiles()) {
-                    Upload files for this job. <span class="font-semibold text-amber-700">NC or NCEX is required</span> before releasing to the cutting operator.
-                  } @else {
-                    Upload or replace the Production Report PDF used for job cost calculation.
-                  }
-                </p>
-                <div class="grid grid-cols-1 gap-2">
-                  <select [(ngModel)]="pendingUploadType"
-                          class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 text-[11px] focus:border-emerald-500">
-                    <option *ngFor="let opt of visibleAttachmentOptions" [ngValue]="opt.value">{{ opt.label }}</option>
-                  </select>
-                  <label class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-white text-[11px] text-center cursor-pointer transition-colors">
-                    Upload File
-                    <input type="file" class="hidden" [accept]="getAcceptForType(pendingUploadType)" (change)="onAttachmentSelected($event)" />
-                  </label>
-                </div>
-              </div>
-            }
-
-            <div *ngIf="!hasUploadedFiles(card)" class="text-[11px] text-gray-500">
-              No files uploaded for this job card yet.
-            </div>
-
-            <div *ngIf="card.drawing?.filename" class="flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px]">
-              <div class="flex items-center justify-between">
-                <div class="min-w-0">
-                  <span class="text-emerald-500 font-semibold">Drawing</span>
-                  <span class="text-gray-400 mx-1">·</span>
-                  <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="text-gray-900 truncate hover:text-emerald-600 hover:underline transition-colors cursor-pointer">{{ card.drawing.filename }}</a>
-                  <span *ngIf="!card.drawing.file_path" class="text-gray-900 truncate">{{ card.drawing.filename }}</span>
-                </div>
-                <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Open</a>
-              </div>
-              <div *ngIf="isImage(card.drawing.filename) && card.drawing.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
-                <img [src]="fileUrl(card.drawing.file_path)" alt="Drawing preview" class="w-full h-auto max-h-64 object-contain bg-white">
-              </div>
-            </div>
-
-            <div *ngFor="let file of card.attachments" class="rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px]">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="text-emerald-600 font-semibold">{{ attachmentTypeLabel(file) }}</span>
-                    @if (isCuttingProgramFile(file)) {
-                      <span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 text-[9px] font-bold uppercase tracking-wide">For Cutting</span>
-                    }
-                  </div>
-                  <a [href]="fileUrl(file.file_path)" target="_blank"
-                     class="block mt-1 text-gray-900 hover:text-emerald-600 break-all leading-snug">
-                    {{ file.filename }}
-                  </a>
-                  @if (file.file_size) {
-                    <span class="text-gray-400 text-[10px]">({{ formatFileSize(file.file_size) }})</span>
-                  }
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  <a [href]="fileUrl(file.file_path)" target="_blank" class="text-emerald-600 hover:text-emerald-700 font-semibold whitespace-nowrap">Open</a>
-                  @if (canRemoveAttachment(file)) {
-                    <button type="button" (click)="confirmRemoveAttachment(file)"
-                            class="text-red-500 hover:text-red-600 font-semibold whitespace-nowrap">
-                      Remove
-                    </button>
-                  }
-                </div>
-              </div>
-              <div *ngIf="isImage(file.filename) && file.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
-                <img [src]="fileUrl(file.file_path)" alt="Attachment preview" class="w-full h-auto max-h-64 object-contain bg-white">
-              </div>
-            </div>
-          </div>
 
             <div *ngIf="!showLimitedDispatchView() && hasQcReports()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
               <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">QC Inspections</h3>
@@ -497,10 +515,10 @@ import {
                     <span class="font-bold text-gray-900">Cutting Quality Report</span>
                     <span class="text-gray-500">Completed • {{ displayDate(jobCard()?.cutting_qc_quality_check_at) }}</span>
                   </div>
-                  <a *ngIf="canViewCuttingQualityCheckReport()" [routerLink]="['/production/quality-check-reports', jobCard()?.id]"
-                     class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors">
+                  <button type="button" *ngIf="canViewCuttingQualityCheckReport()" (click)="openCuttingQualityReport()"
+                     class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors cursor-pointer">
                     View
-                  </a>
+                  </button>
                 </div>
                 <div *ngIf="hasBendingQualityCheckReport()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
                   <div class="flex flex-col">
@@ -524,13 +542,51 @@ import {
               </div>
             </div>
 
-            <div *ngIf="sortedInvoices().length > 0 && canViewInvoices()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
-              <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Generated Invoices</h3>
+            <div *ngIf="stopLogs().length > 0" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+              <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Production Pauses</h3>
+              <div class="space-y-2 text-[11px]">
+                <div *ngFor="let log of stopLogs()" class="flex flex-col border border-gray-100 rounded-lg p-2 bg-gray-50/50 gap-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-gray-900">{{ log.stage }} Stopped: {{ log.stop_reason }}</span>
+                    <span class="text-gray-500">{{ displayDate(log.stopped_at) }}</span>
+                  </div>
+                  <div *ngIf="log.stop_reason_note" class="text-gray-600 text-[10px]">{{ log.stop_reason_note }}</div>
+                  <div class="flex items-center justify-between border-t border-gray-100 pt-1 mt-1">
+                    <span class="text-gray-500">By: {{ log.stoppedByUser?.name || 'Unknown' }}</span>
+                    <span *ngIf="log.resumed_at" class="text-emerald-600 font-semibold">Resumed: {{ displayDate(log.resumed_at) }} ({{ log.resumedByUser?.name || 'Unknown' }})</span>
+                    <span *ngIf="!log.resumed_at" class="text-amber-600 font-semibold">Currently Paused</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div *ngIf="(sortedInvoices().length > 0 || jobCard()?.taxInvoice) && canViewInvoices()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+              <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Billing</h3>
+              <div class="flex items-center justify-between text-[11px] rounded-lg border border-gray-100 bg-gray-50/50 p-2">
+                <span class="text-gray-500">Billing Status</span>
+                <span class="font-bold"
+                      [class.text-emerald-700]="jobCard()?.billing_status === 'FULLY_INVOICED'"
+                      [class.text-amber-700]="jobCard()?.billing_status === 'PARTIALLY_INVOICED'"
+                      [class.text-gray-700]="!jobCard()?.billing_status || jobCard()?.billing_status === 'UNBILLED'">
+                  {{ billingLabel(jobCard()?.billing_status) }}
+                </span>
+              </div>
+              <div *ngIf="showTaxInvoiceFallback() && jobCard()?.taxInvoice as taxInv" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50 gap-2 text-[11px]">
+                <div class="flex flex-col min-w-0">
+                  <span class="text-gray-500">Invoice</span>
+                  <span class="font-bold text-gray-900">{{ taxInv.invoice_number }}</span>
+                </div>
+                <button type="button" (click)="viewInvoice(taxInv)"
+                        class="text-emerald-600 hover:text-emerald-700 font-semibold px-2.5 py-1 bg-emerald-50 rounded-md transition-colors whitespace-nowrap">
+                  View Invoice
+                </button>
+              </div>
               <div class="space-y-2 text-[11px]">
                 <div *ngFor="let invoice of sortedInvoices()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50 gap-2">
                   <div class="flex flex-col min-w-0">
                     <span class="font-bold text-gray-900">{{ invoice.invoice_number }}</span>
                     <span class="text-gray-500">{{ invoice.invoice_type }} • ₹{{ invoice.total_amount | number:'1.2-2' }}</span>
+                    <span *ngIf="(invoice.job_card_count || 0) > 1" class="text-emerald-700">{{ invoice.job_card_count }} Job Cards Included</span>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" (click)="viewInvoice(invoice)"
@@ -542,7 +598,7 @@ import {
               </div>
             </div>
 
-          <div *ngIf="canManageInvoicing() && (jobCard()?.status === 'Invoicing' || jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Completed')" 
+          <div *ngIf="canManageInvoicing() && jobCard()?.billing_status !== 'FULLY_INVOICED' && (jobCard()?.status === 'Invoicing' || jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Completed')" 
                class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2 flex items-center gap-2">
               <span>🧾</span> Generate Finance Invoice
@@ -657,6 +713,7 @@ export class JobCardDetailComponent implements OnInit {
   bendingOperators = signal<any[]>([]);
   designers = signal<any[]>([]);
   qcInspections = signal<any[]>([]);
+  stopLogs = signal<any[]>([]);
   invoices = signal<any[]>([]);
   printTarget = signal<'job-card' | 'invoice' | 'challan' | null>(null);
 
@@ -737,7 +794,7 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   // --- Production Status Helpers ---
-  getStageStatus(stage: string): 'Completed' | 'In Progress' | 'Pending' | 'Not Required' {
+  getStageStatus(stage: string): 'Completed' | 'In Progress' | 'Paused' | 'Pending' | 'Not Required' {
     const card = this.jobCard();
     if (!card) return 'Pending';
     
@@ -749,7 +806,7 @@ export class JobCardDetailComponent implements OnInit {
     }
     if (stage === 'Cutting') {
       if (currentIndex >= statuses.indexOf('Cutting QC')) return 'Completed';
-      if (currentIndex === statuses.indexOf('Cutting')) return 'In Progress';
+      if (currentIndex === statuses.indexOf('Cutting')) return card.is_paused ? 'Paused' : 'In Progress';
       return 'Pending';
     }
     if (stage === 'Cutting QC') {
@@ -763,7 +820,7 @@ export class JobCardDetailComponent implements OnInit {
     if (stage === 'Bending') {
       if (!card.bending_required) return 'Not Required';
       if (currentIndex >= statuses.indexOf('Bending QC')) return 'Completed';
-      if (currentIndex === statuses.indexOf('Bending')) return 'In Progress';
+      if (currentIndex === statuses.indexOf('Bending')) return card.is_paused ? 'Paused' : 'In Progress';
       return 'Pending';
     }
     if (stage === 'Bending QC') {
@@ -897,6 +954,19 @@ export class JobCardDetailComponent implements OnInit {
     return this.canManageCharges();
   }
 
+  private hasInvalidStoredCuttingSize(card: any): boolean {
+    const report = card?.productionReport;
+    if (!report?.sheet_size?.trim()) {
+      return false;
+    }
+    if (!report?.cutting_size?.trim()) {
+      return true;
+    }
+    const sheet = parseSheetSize(report.sheet_size);
+    const cutting = parseSheetSize(report.cutting_size);
+    return !isPlausibleCuttingSize(sheet, cutting);
+  }
+
   initChargeInputs(card: any): void {
     const hasReportFile = (card.attachments || []).some((file: JobCardAttachment) => {
       const type = String(file.attachment_type || '').toUpperCase();
@@ -908,26 +978,9 @@ export class JobCardDetailComponent implements OnInit {
       return;
     }
 
-    if (card.part_length_mm != null && card.part_length_mm !== '') {
-      this.chargeSheetLengthMm = Number(card.part_length_mm);
-    } else {
-      this.chargeSheetLengthMm = null;
-    }
-    if (card.part_width_mm != null && card.part_width_mm !== '') {
-      this.chargeSheetBreadthMm = Number(card.part_width_mm);
-    } else {
-      this.chargeSheetBreadthMm = null;
-    }
-
-    if ((!this.chargeSheetLengthMm || !this.chargeSheetBreadthMm) && card.productionReport?.sheet_size) {
-      const parsed = parseSheetSize(card.productionReport.sheet_size);
-      if (!this.chargeSheetLengthMm && parsed.sheetLengthMm > 0) {
-        this.chargeSheetLengthMm = parsed.sheetLengthMm;
-      }
-      if (!this.chargeSheetBreadthMm && parsed.sheetWidthMm > 0) {
-        this.chargeSheetBreadthMm = parsed.sheetWidthMm;
-      }
-    }
+    const chargeDims = resolveChargeInputDimensions(card);
+    this.chargeSheetLengthMm = chargeDims.sheetLengthMm > 0 ? chargeDims.sheetLengthMm : null;
+    this.chargeSheetBreadthMm = chargeDims.sheetWidthMm > 0 ? chargeDims.sheetWidthMm : null;
 
     this.manualBendingCost = card.bending_required && card.bending_cost != null
       ? Number(card.bending_cost)
@@ -956,12 +1009,19 @@ export class JobCardDetailComponent implements OnInit {
     const card = this.jobCard();
     const params: Record<string, number> = {};
 
-    const length = this.chargeSheetLengthMm != null && this.chargeSheetLengthMm > 0
-      ? Number(this.chargeSheetLengthMm)
-      : (card?.part_length_mm != null && card.part_length_mm !== '' ? Number(card.part_length_mm) : null);
-    const breadth = this.chargeSheetBreadthMm != null && this.chargeSheetBreadthMm > 0
-      ? Number(this.chargeSheetBreadthMm)
-      : (card?.part_width_mm != null && card.part_width_mm !== '' ? Number(card.part_width_mm) : null);
+    const chargeDims = resolveChargeInputDimensions(
+      {
+        part_length_mm: card?.part_length_mm,
+        part_width_mm: card?.part_width_mm,
+        productionReport: card?.productionReport,
+      },
+      {
+        length: this.chargeSheetLengthMm,
+        width: this.chargeSheetBreadthMm,
+      },
+    );
+    const length = chargeDims.sheetLengthMm > 0 ? chargeDims.sheetLengthMm : null;
+    const breadth = chargeDims.sheetWidthMm > 0 ? chargeDims.sheetWidthMm : null;
     const bending = this.isBendingRequired()
       ? (this.manualBendingCost != null && !Number.isNaN(this.manualBendingCost)
         ? Number(this.manualBendingCost)
@@ -985,7 +1045,7 @@ export class JobCardDetailComponent implements OnInit {
     const length = this.chargeSheetLengthMm;
     const breadth = this.chargeSheetBreadthMm;
     if (!length || length <= 0 || !breadth || breadth <= 0) {
-      this.notification.error('Enter valid sheet length and breadth before saving.');
+      this.notification.error('Enter valid cutting length and breadth before saving.');
       return;
     }
 
@@ -1115,8 +1175,8 @@ export class JobCardDetailComponent implements OnInit {
         : (this.reportMetrics.num_of_sheets || 1),
     };
 
-    if (partial.sheet_size) {
-      const parsed = parseSheetSize(partial.sheet_size);
+    if (partial.cutting_size || partial.sheet_size) {
+      const parsed = resolveCuttingSizeDimensions(partial);
       if (parsed.sheetLengthMm > 0) this.chargeSheetLengthMm = parsed.sheetLengthMm;
       if (parsed.sheetWidthMm > 0) this.chargeSheetBreadthMm = parsed.sheetWidthMm;
     }
@@ -1135,15 +1195,16 @@ export class JobCardDetailComponent implements OnInit {
     const job = this.jobCard();
     if (!job?.id) return;
 
-    const sheetSize = this.buildChargeSheetSize();
-    if (!sheetSize) {
-      this.notification.error('Enter sheet length and breadth before saving production report values.');
+    const cuttingSize = this.buildChargeSheetSize();
+    if (!cuttingSize) {
+      this.notification.error('Enter cutting length and breadth before saving production report values.');
       return;
     }
 
     this.savingReportMetrics = true;
     this.api.post<any>(`job-cards/${job.id}/production-report-metrics`, {
-      sheet_size: sheetSize,
+      sheet_size: job.productionReport?.sheet_size || cuttingSize,
+      cutting_size: cuttingSize,
       cut_length_m: this.reportMetrics.cut_length_m,
       punch_num: this.reportMetrics.punch_num,
       thickness: this.reportMetrics.thickness.trim(),
@@ -1210,7 +1271,7 @@ export class JobCardDetailComponent implements OnInit {
     if (!job?.id) return;
 
     if (!this.canSubmitCharges()) {
-      this.notification.error('Enter sheet size, ensure material and cutting costs are calculated, then try again.');
+      this.notification.error('Enter cutting size, ensure material and cutting costs are calculated, then try again.');
       return;
     }
 
@@ -1307,7 +1368,7 @@ export class JobCardDetailComponent implements OnInit {
     if (!this.isAssignedDesigner()) return false;
     if (!job.machine_operator_id) return false;
     if (job.bending_required && !job.bending_operator_id) return false;
-    return hasCuttingProgramFiles(job.attachments);
+    return meetsCuttingReleaseRequirements(job.attachments);
   }
 
   isCuttingProgramFile(file: JobCardAttachment): boolean {
@@ -1315,6 +1376,7 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   hasCuttingProgramFiles = hasCuttingProgramFiles;
+  hasProductionReport = hasProductionReport;
 
   releaseToCutting(): void {
     const job = this.jobCard();
@@ -1415,6 +1477,7 @@ export class JobCardDetailComponent implements OnInit {
 
   applyParsedReportToChargeInputs(report: {
     sheet_size?: string | null;
+    cutting_size?: string | null;
     cut_length_m?: number | string | null;
     punch_num?: number | null;
     thickness?: string | null;
@@ -1422,18 +1485,16 @@ export class JobCardDetailComponent implements OnInit {
   }): void {
     if (!report) return;
 
-    if (report.sheet_size) {
-      const parsed = parseSheetSize(report.sheet_size);
-      if (parsed.sheetLengthMm > 0) {
-        this.chargeSheetLengthMm = parsed.sheetLengthMm;
-      }
-      if (parsed.sheetWidthMm > 0) {
-        this.chargeSheetBreadthMm = parsed.sheetWidthMm;
-      }
+    const parsed = resolveCuttingSizeDimensions(report);
+    if (parsed.sheetLengthMm > 0) {
+      this.chargeSheetLengthMm = parsed.sheetLengthMm;
+    }
+    if (parsed.sheetWidthMm > 0) {
+      this.chargeSheetBreadthMm = parsed.sheetWidthMm;
     }
 
     this.reportMetrics = {
-      sheet_size: report.sheet_size || this.reportMetrics.sheet_size,
+      sheet_size: report.cutting_size || report.sheet_size || this.reportMetrics.sheet_size,
       cut_length_m: report.cut_length_m != null ? String(report.cut_length_m) : this.reportMetrics.cut_length_m,
       punch_num: report.punch_num != null ? Number(report.punch_num) : this.reportMetrics.punch_num,
       thickness: report.thickness || this.reportMetrics.thickness,
@@ -1517,6 +1578,17 @@ export class JobCardDetailComponent implements OnInit {
       return this.auth.hasPermission('production.bending_qc.view') || this.auth.hasPermission('jobcards.view_all');
     }
     return this.auth.hasPermission('production.cutting_qc.view') || this.auth.hasPermission('jobcards.view_all');
+  }
+
+  openCuttingQualityReport() {
+    const job = this.jobCard();
+    if (!job) return;
+    this.dialog.open(CuttingQualityCheckReportComponent, {
+      width: '900px',
+      maxWidth: '95vw',
+      panelClass: 'qc-report-modal',
+      data: { jobCardId: job.id }
+    });
   }
 
   hasCuttingQualityCheckReport(): boolean {
@@ -1610,7 +1682,11 @@ export class JobCardDetailComponent implements OnInit {
           }
         }
         if (this.hasProductionReportFile()) {
-          this.loadCostBreakdown(Number(id), { forceReparse: false });
+          if (this.hasInvalidStoredCuttingSize(res)) {
+            this.loadCostBreakdown(Number(id), { forceReparse: true });
+          } else {
+            this.loadCostBreakdown(Number(id), { forceReparse: false });
+          }
         } else {
           this.clearProductionReportUiState();
         }
@@ -1622,6 +1698,10 @@ export class JobCardDetailComponent implements OnInit {
         this.loadOperatorOptions();
         this.loadQcInspections(Number(id));
         this.loadInvoices(Number(id));
+        this.api.get<any>(`job-cards/${id}/stop-logs`).subscribe({
+          next: (logs) => this.stopLogs.set(logs),
+          error: (err) => console.error('Failed to load stop logs', err),
+        });
       },
       error: () => this.notification.error('Failed to load Job Card details.')
     });
@@ -1653,7 +1733,20 @@ export class JobCardDetailComponent implements OnInit {
         if (syncRes?.partial) {
           this.applyPartialProductionReport(syncRes.partial);
         }
-        this.fetchCostBreakdown(jobCardId);
+        if (syncRes?.report) {
+          this.applyParsedReportToChargeInputs(syncRes.report);
+        }
+        this.api.get<any>(`job-cards/${jobCardId}`).subscribe({
+          next: (res) => {
+            this.jobCard.set(res);
+            this.initChargeInputs(res);
+            if (res.productionReport) {
+              this.applyParsedReportToChargeInputs(res.productionReport);
+            }
+            this.fetchCostBreakdown(jobCardId);
+          },
+          error: () => this.fetchCostBreakdown(jobCardId),
+        });
       },
       error: (err) => {
         this.parsingProductionReport.set(false);
@@ -1725,8 +1818,16 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   viewInvoice(invoice: any) {
-    // If the invoice lacks full customer data, we need to load it. 
-    // Actually, listInvoices includes customer and processes. So it's fine.
+    if (invoice?.id && !invoice.customer) {
+      this.api.get<any>(`invoices/${invoice.id}`).subscribe({
+        next: (full) => {
+          this.selectedInvoice.set(full);
+          this.showInvoiceView.set(true);
+        },
+        error: () => this.notification.error('Failed to load invoice.'),
+      });
+      return;
+    }
     this.selectedInvoice.set(invoice);
     this.showInvoiceView.set(true);
   }
@@ -1760,6 +1861,16 @@ export class JobCardDetailComponent implements OnInit {
 
   documentLabel(invoice: { invoice_type?: string } | null | undefined): string {
     return this.isChallan(invoice) ? 'Challan' : 'Invoice';
+  }
+
+  billingLabel(status?: string | null): string {
+    return billingStatusLabel(status);
+  }
+
+  showTaxInvoiceFallback(): boolean {
+    const taxInvoice = this.jobCard()?.taxInvoice;
+    if (!taxInvoice?.id) return false;
+    return !this.sortedInvoices().some((invoice) => invoice.id === taxInvoice.id);
   }
 
   generateInvoice() {

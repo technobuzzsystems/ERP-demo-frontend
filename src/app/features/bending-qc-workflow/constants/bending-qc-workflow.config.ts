@@ -77,7 +77,10 @@ export function bendingOperatorLabel(job: { bendingOperatorUser?: { full_name?: 
   return job.bendingOperatorUser?.full_name || job.bending_operator || 'N/A';
 }
 
-export function rejectReasonLabel(job: { bending_qc_reject_reason?: string | null; bending_qc_reject_note?: string | null }): string {
+export function rejectReasonLabel(job: any): string {
+  if (job.is_qc_blocked) {
+    return job.qc_block_reason || job.bending_qc_qty_deviation_reason || 'N/A';
+  }
   if (!job.bending_qc_reject_reason) return 'N/A';
   if (job.bending_qc_reject_reason === 'Other' && job.bending_qc_reject_note) {
     return job.bending_qc_reject_note;

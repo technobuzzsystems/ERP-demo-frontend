@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { RouterLink } from '@angular/router';
+import { RouterLink, Router } from '@angular/router';
 import { DatePipe } from '@angular/common';
 
 interface JobCard {
@@ -173,7 +173,9 @@ interface WorkflowStats {
                       </td>
                       <td class="px-6 py-4 text-right">
                         <div class="flex items-center justify-end gap-2">
-                          @if (canStart()) {
+                          @if (isQcRole()) {
+                            <button (click)="openInspectionMenu(job)" class="px-4 py-2 text-[13px] font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-500 transition-colors shadow-sm shadow-emerald-600/20 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">fact_check</span> Start Inspection</button>
+                          } @else if (canStart()) {
                             <button (click)="startJob(job)" class="px-4 py-2 text-[13px] font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-500 transition-colors shadow-sm shadow-emerald-600/20 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">play_arrow</span> Start</button>
                           }
                         </div>
@@ -230,12 +232,69 @@ interface WorkflowStats {
         </div>
       </div>
     </div>
+    
+    @if (showInspectionMenu()) {
+      <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" (click)="closeInspectionMenu()">
+        <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl p-6 space-y-5" (click)="$event.stopPropagation()">
+          <div>
+            <h3 class="text-lg font-bold text-gray-900">Start Inspection</h3>
+            <p class="text-xs text-gray-500 mt-1">
+              Job {{ selectedJob()?.job_number }} — choose one or both reports (both are optional).
+            </p>
+          </div>
+
+          @if (menuLoading()) {
+            <div class="py-6 text-center text-sm text-gray-500">Loading...</div>
+          } @else {
+            <div class="space-y-3">
+              <button type="button" (click)="startQualityCheck()"
+                      class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-gray-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition-all text-left group">
+                <div>
+                  <div class="font-bold text-gray-900 group-hover:text-emerald-700">{{ activeWorkflow() === 'cutting-qc' ? 'Cutting' : 'Bending' }} Quality Report</div>
+                  <div class="text-xs text-gray-500 mt-0.5">Verify job qty, material, thickness & actual qty</div>
+                </div>
+                @if (qualityCheckDone()) {
+                  <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-emerald-100 text-emerald-700">Done</span>
+                } @else {
+                  <span class="shrink-0 text-emerald-600 font-bold text-lg">&rarr;</span>
+                }
+              </button>
+
+              <button type="button" (click)="startInspectionReport()"
+                      class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-gray-200 hover:border-sky-500 hover:bg-sky-50/50 transition-all text-left group">
+                <div>
+                  <div class="font-bold text-gray-900 group-hover:text-sky-700">{{ activeWorkflow() === 'cutting-qc' ? 'Cutting' : 'Bending' }} Inspection Report</div>
+                  <div class="text-xs text-gray-500 mt-0.5">Dimensional & visual inspection form</div>
+                </div>
+                @if (inspectionDone()) {
+                  <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-sky-100 text-sky-700">Done</span>
+                } @else {
+                  <span class="shrink-0 text-sky-600 font-bold text-lg">&rarr;</span>
+                }
+              </button>
+            </div>
+          }
+
+          <button type="button" (click)="closeInspectionMenu()"
+                  class="w-full py-2.5 rounded-xl border border-gray-200 hover:bg-gray-100 text-sm font-semibold text-gray-700">
+            Cancel
+          </button>
+        </div>
+      </div>
+    }
   `
 })
 export class OperatorDashboardComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
+  private readonly router = inject(Router);
+
+  showInspectionMenu = signal(false);
+  selectedJob = signal<JobCard | null>(null);
+  menuLoading = signal(false);
+  qualityCheckDone = signal(false);
+  inspectionDone = signal(false);
 
   currentUser = signal<any>(null);
   activeWorkflow = signal<'cutting' | 'bending' | 'cutting-qc' | 'bending-qc' | 'dispatch' | null>(null);
@@ -303,7 +362,7 @@ export class OperatorDashboardComponent implements OnInit {
   }
 
   canStart(): boolean {
-    return !!this.activeWorkflow();
+    return !!this.activeWorkflow() && !this.isQcRole();
   }
 
   canStop(): boolean {
@@ -312,7 +371,12 @@ export class OperatorDashboardComponent implements OnInit {
   }
 
   canComplete(): boolean {
-    return !!this.activeWorkflow();
+    return !!this.activeWorkflow() && !this.isQcRole();
+  }
+
+  isQcRole(): boolean {
+    const wf = this.activeWorkflow();
+    return wf === 'cutting-qc' || wf === 'bending-qc';
   }
 
   loadDashboardData() {
@@ -469,5 +533,52 @@ export class OperatorDashboardComponent implements OnInit {
         }
       });
     }
+  }
+
+  openInspectionMenu(job: JobCard): void {
+    this.selectedJob.set(job);
+    this.showInspectionMenu.set(true);
+    this.menuLoading.set(true);
+    
+    const wf = this.activeWorkflow();
+    const isCutting = wf === 'cutting-qc';
+    const checkAtField = isCutting ? job['cutting_qc_quality_check_at'] : job['bending_qc_quality_check_at'];
+    this.qualityCheckDone.set(Boolean(checkAtField));
+
+    this.api.get<any[]>(`job-cards/${job.id}/qc-inspections`).subscribe({
+      next: (inspections) => {
+        const inspectionType = isCutting ? 'Cutting' : 'Bending';
+        const inspection = (inspections || []).find((item) => item.inspection_type === inspectionType);
+        this.inspectionDone.set(
+          Boolean(inspection && ['Passed', 'Rejected', 'Rework', 'Skipped'].includes(inspection.status))
+        );
+        this.menuLoading.set(false);
+      },
+      error: () => {
+        this.inspectionDone.set(false);
+        this.menuLoading.set(false);
+      },
+    });
+  }
+
+  closeInspectionMenu(): void {
+    this.showInspectionMenu.set(false);
+    this.selectedJob.set(null);
+  }
+
+  startQualityCheck(): void {
+    const job = this.selectedJob();
+    if (!job) return;
+    this.closeInspectionMenu();
+    const type = this.activeWorkflow() === 'cutting-qc' ? 'cutting-quality-check' : 'bending-quality-check';
+    this.router.navigate(['/production/job-cards', job.id, type]);
+  }
+
+  startInspectionReport(): void {
+    const job = this.selectedJob();
+    if (!job) return;
+    this.closeInspectionMenu();
+    const type = this.activeWorkflow() === 'cutting-qc' ? 'cutting-qc' : 'bending-qc';
+    this.router.navigate(['/production/job-cards', job.id, type]);
   }
 }

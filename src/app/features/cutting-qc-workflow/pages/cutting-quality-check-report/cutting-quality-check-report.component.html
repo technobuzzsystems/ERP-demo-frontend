@@ -1,115 +1,156 @@
-<div class="print:hidden flex items-center justify-between p-4 bg-white border-b border-gray-200">
-  <button type="button" (click)="goBack()" class="flex items-center gap-2 text-gray-600 hover:text-gray-900 font-medium px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-    <lucide-angular [img]="ArrowLeftIcon" size="18"></lucide-angular>
-    Back
-  </button>
-  <button type="button" (click)="printReport()" class="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-500 transition-colors shadow-sm">
-    <lucide-angular [img]="PrinterIcon" size="18"></lucide-angular>
-    Print Report
-  </button>
-</div>
+<div class="flex flex-col h-full bg-slate-50 max-h-[90vh] print:block print:max-h-none print:h-auto print:bg-white">
+  @if (!isEmbedded()) {
+    <!-- Top Modal Header (Hidden in Print) -->
+    <div class="print:hidden flex items-center justify-between px-5 py-3 bg-white border-b border-gray-200 sticky top-0 z-10 rounded-t-xl">
+      <div class="flex items-center gap-3">
+        <div class="text-emerald-600 bg-emerald-50 p-1.5 rounded-md">
+          <lucide-angular [img]="ClipboardCheckIcon" size="18"></lucide-angular>
+        </div>
+        <div>
+          <h2 class="text-base font-bold text-gray-900 leading-none">Cutting Quality Report</h2>
+          <p class="text-[11px] text-gray-500 font-medium mt-0.5">Job Card: {{ jobCard()?.job_number }}</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" (click)="printReport()" class="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white font-semibold rounded-md hover:bg-emerald-500 transition-colors shadow-sm text-xs">
+          <lucide-angular [img]="PrinterIcon" size="14"></lucide-angular>
+          Print Report
+        </button>
+        <button type="button" (click)="goBack()" class="p-1.5 text-gray-400 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors">
+          <lucide-angular [img]="XIcon" size="18"></lucide-angular>
+        </button>
+      </div>
+    </div>
+  }
 
-@if (loading()) {
-  <div class="flex items-center justify-center py-20 print:hidden">
-    <div class="animate-spin rounded-full h-9 w-9 border-2 border-emerald-600 border-t-transparent"></div>
-  </div>
-} @else if (jobCard()) {
-  <div class="qc-report-wrap">
-    <article id="quality-check-report" class="qc-report">
-      <header class="qc-report-header">
-        <div class="qc-report-brand">
-          <span class="qc-report-brand-name">HINDUSTAN LASER</span>
-          <span class="qc-report-brand-sub">Production Quality Control</span>
-        </div>
-        <div class="qc-report-title-block">
-          <h2 class="qc-report-title">Cutting Quality Report</h2>
-          <span class="qc-report-badge">{{ jobCard()?.job_number }}</span>
-        </div>
-      </header>
 
-      <section class="qc-section">
-        <div class="qc-section-head">
-          <lucide-angular [img]="ClipboardCheckIcon" size="16"></lucide-angular>
-          <span>Job Identification</span>
-        </div>
-        <div class="qc-info-grid qc-info-grid--3">
-          <div class="qc-info-cell">
-            <span class="qc-label">Job Card No.</span>
-            <span class="qc-value">{{ jobCard()?.job_number }}</span>
+  <!-- Report Content -->
+  <div class="p-4 overflow-y-auto print:p-0 print:overflow-visible">
+    @if (loading()) {
+      <div class="flex flex-col items-center justify-center py-20 print:hidden space-y-4">
+        <div class="animate-spin rounded-full h-8 w-8 border-3 border-emerald-100 border-t-emerald-600"></div>
+        <p class="text-xs font-medium text-gray-500">Loading Report...</p>
+      </div>
+    } @else if (jobCard()) {
+      <article class="max-w-[210mm] mx-auto bg-white rounded-lg shadow-sm border border-gray-200 p-6 sm:p-8 print:shadow-none print:border-none print:p-0 text-gray-800 text-[11px] leading-relaxed">
+        
+        <!-- Document Header -->
+        <header class="flex justify-between items-end border-b-[1.5px] border-emerald-600 pb-3 mb-5">
+          <div>
+            <h1 class="text-xl font-bold text-gray-900 uppercase tracking-tight leading-none mb-1">HINDUSTAN LASER</h1>
+            <p class="text-[10px] font-bold text-emerald-700 uppercase tracking-widest">Production Quality Control</p>
           </div>
-          <div class="qc-info-cell">
-            <span class="qc-label">Customer</span>
-            <span class="qc-value">{{ jobCard()?.customer?.company_name || jobCard()?.customer?.name || 'N/A' }}</span>
+          <div class="text-right">
+            <h2 class="text-sm font-bold text-gray-800 uppercase tracking-wide">Cutting Quality Report</h2>
+            <div class="mt-1 text-[11px]">
+              <span class="text-gray-500 uppercase mr-1">Job No.</span>
+              <span class="font-bold text-gray-900">{{ jobCard()?.job_number }}</span>
+            </div>
           </div>
-          <div class="qc-info-cell">
-            <span class="qc-label">Gas Type</span>
-            <span class="qc-value">{{ jobCard()?.gas_type || 'N/A' }}</span>
-          </div>
-        </div>
-      </section>
+        </header>
 
-      <section class="qc-section">
-        <div class="qc-section-head">
-          <lucide-angular [img]="LayersIcon" size="16"></lucide-angular>
-          <span>Material Specification</span>
-        </div>
-        <div class="qc-form-grid">
-          <div class="qc-field">
-            <span class="qc-field-label">Material</span>
-            <div class="qc-field-readout">{{ materialName() }}</div>
+        <!-- Job Information -->
+        <section class="mb-5">
+          <div class="grid grid-cols-3 gap-x-6 gap-y-3">
+            <div>
+              <span class="block text-[9px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Customer</span>
+              <span class="block font-semibold text-gray-900 truncate">{{ jobCard()?.customer?.company_name || jobCard()?.customer?.name || 'N/A' }}</span>
+            </div>
+            <div>
+              <span class="block text-[9px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Job Card</span>
+              <span class="block font-semibold text-gray-900">{{ jobCard()?.job_number }}</span>
+            </div>
+            <div>
+              <span class="block text-[9px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Inspection Date</span>
+              <span class="block font-semibold text-gray-900">{{ (reportDate() | date:'mediumDate') || 'N/A' }}</span>
+            </div>
+            <div>
+              <span class="block text-[9px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Gas Type</span>
+              <span class="block font-semibold text-gray-900">{{ jobCard()?.gas_type || 'N/A' }}</span>
+            </div>
+            <div>
+              <span class="block text-[9px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Material</span>
+              <span class="block font-semibold text-gray-900">{{ materialName() }}</span>
+            </div>
+            <div>
+              <span class="block text-[9px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Thickness</span>
+              <span class="block font-semibold text-gray-900">{{ thicknessMm() }} mm</span>
+            </div>
           </div>
-          <div class="qc-field">
-            <span class="qc-field-label">Thickness (mm)</span>
-            <div class="qc-field-readout">{{ thicknessMm() }} mm</div>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <section class="qc-section">
-        <div class="qc-section-head">
-          <lucide-angular [img]="PackageIcon" size="16"></lucide-angular>
-          <span>Quantity Verification</span>
-        </div>
-
-        <div class="qc-qty-panel" [class.qc-qty-panel--mismatch]="qtyMismatch()">
-          <div class="qc-qty-box">
-            <span class="qc-qty-label">Job Quantity</span>
-            <span class="qc-qty-number">{{ jobQty() }}</span>
-            <span class="qc-qty-note">From job card</span>
-          </div>
-          <div class="qc-qty-arrow" aria-hidden="true">→</div>
-          <div class="qc-qty-box qc-qty-box--actual">
-            <span class="qc-qty-label">Actual Quantity</span>
-            <span class="qc-qty-number qc-qty-number--actual">{{ actualQty() }}</span>
-            <span class="qc-qty-note">As inspected</span>
-          </div>
-        </div>
-
-        @if (qtyMismatch() && deviationReason()) {
-          <div class="qc-deviation-box">
-            <span class="qc-field-label">Reason for quantity difference</span>
-            <p class="qc-deviation-text">{{ deviationReason() }}</p>
-          </div>
-        }
-      </section>
-
-      <footer class="qc-report-footer">
-        <div class="qc-sign-block">
-          <span class="qc-label">Inspected By</span>
-          <span class="qc-sign-line">{{ inspectedByName() }}</span>
-        </div>
-        <div class="qc-sign-block">
-          <span class="qc-label">Date</span>
-          <span class="qc-sign-line">
-            @if (reportDate()) {
-              {{ reportDate() | date:'dd MMM yyyy, h:mm a' }}
-            } @else {
-              —
+        <!-- Quantity Verification -->
+        <section class="mb-6">
+          <div class="border border-gray-200 rounded-md overflow-hidden">
+            <div class="bg-gray-50 border-b border-gray-200 px-3 py-1.5 flex items-center justify-between">
+              <span class="text-[10px] font-bold text-gray-700 uppercase tracking-wider">Quantity Verification</span>
+              @if (qtyMismatch()) {
+                <span class="inline-flex items-center gap-1 text-[9px] font-bold text-red-700 bg-red-100 px-1.5 py-0.5 rounded uppercase tracking-wider"><lucide-angular [img]="AlertTriangleIcon" size="10"></lucide-angular> VARIANCE</span>
+              } @else {
+                <span class="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded uppercase tracking-wider"><lucide-angular [img]="CheckCircleIcon" size="10"></lucide-angular> MATCHED</span>
+              }
+            </div>
+            <div class="grid grid-cols-3 divide-x divide-gray-200 bg-white">
+              <div class="p-3 text-center">
+                <span class="block text-[9px] font-semibold text-gray-500 uppercase tracking-wide mb-1">Required Quantity</span>
+                <span class="block text-lg font-bold text-gray-900">{{ jobQty() }}</span>
+              </div>
+              <div class="p-3 text-center">
+                <span class="block text-[9px] font-semibold text-gray-500 uppercase tracking-wide mb-1">Actual Quantity</span>
+                <span class="block text-lg font-bold" [ngClass]="qtyMismatch() ? 'text-red-600' : 'text-gray-900'">{{ actualQty() }}</span>
+              </div>
+              <div class="p-3 text-center bg-gray-50/50">
+                <span class="block text-[9px] font-semibold text-gray-500 uppercase tracking-wide mb-1">Variance</span>
+                <span class="block text-lg font-bold" [ngClass]="qtyMismatch() ? 'text-red-600' : 'text-gray-400'">
+                  {{ actualQty() !== null ? (actualQty()! - jobQty()) : 0 }}
+                </span>
+              </div>
+            </div>
+            @if (qtyMismatch() && deviationReason()) {
+              <div class="px-3 py-2 bg-red-50 border-t border-red-100 text-[10px]">
+                <span class="font-bold text-red-800">Variance Reason:</span> <span class="text-red-900">{{ deviationReason() }}</span>
+              </div>
             }
-          </span>
-        </div>
-        <div class="qc-status-pill qc-status-pill--done">Completed</div>
-      </footer>
-    </article>
+          </div>
+        </section>
+
+        <!-- QC Meta Information -->
+        <section class="mt-8 border-t border-gray-200 pt-5">
+          <div class="grid grid-cols-3 gap-6">
+            <div>
+              <span class="block text-[9px] font-bold text-gray-500 uppercase tracking-widest mb-1">Inspected By</span>
+              <span class="block font-semibold text-gray-900">{{ inspectedByName() }}</span>
+            </div>
+            <div>
+              <span class="block text-[9px] font-bold text-gray-500 uppercase tracking-widest mb-1">Date</span>
+              <span class="block font-semibold text-gray-900">
+                @if (reportDate()) {
+                  {{ reportDate() | date:'medium' }}
+                } @else {
+                  —
+                }
+              </span>
+            </div>
+            <div>
+              <span class="block text-[9px] font-bold text-gray-500 uppercase tracking-widest mb-1">Status</span>
+              <div class="inline-flex items-center gap-1.5 font-bold">
+                @if (qtyMismatch()) {
+                  <span class="text-red-700">Exception</span>
+                } @else {
+                  <span class="text-emerald-700">Completed</span>
+                }
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="pt-4 mt-6 border-t border-gray-200 flex justify-between items-center text-[9px] text-gray-400">
+          <span>Hindustan Laser ERP System • Cutting Quality Control</span>
+          <span>Generated: {{ reportDate() | date:'short' }}</span>
+        </footer>
+
+      </article>
+    }
   </div>
-}
+</div>

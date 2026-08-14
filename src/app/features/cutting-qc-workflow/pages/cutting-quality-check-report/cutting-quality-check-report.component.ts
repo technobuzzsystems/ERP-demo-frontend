@@ -1,7 +1,8 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, Renderer2, OnDestroy, input } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
-import { ClipboardCheckIcon, LayersIcon, PackageIcon, PrinterIcon, ArrowLeftIcon } from 'lucide-angular';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { ClipboardCheckIcon, LayersIcon, PackageIcon, PrinterIcon, ArrowLeftIcon, XIcon, CheckCircleIcon, AlertTriangleIcon } from 'lucide-angular';
 import { LucideAngularModule } from 'lucide-angular';
 import { JobCardService } from '../../../job-card/services/job-card.service';
 import { JobCardDetail } from '../../../job-card/models/job-card.model';
@@ -17,13 +18,23 @@ export class CuttingQualityCheckReportComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
   private readonly jobCardService = inject(JobCardService);
+  private readonly dialogRef = inject(MatDialogRef<CuttingQualityCheckReportComponent>, { optional: true });
+  private readonly dialogData = inject(MAT_DIALOG_DATA, { optional: true }) as { jobCardId: number } | null;
+  private readonly renderer = inject(Renderer2);
 
   readonly PrinterIcon = PrinterIcon;
   readonly ArrowLeftIcon = ArrowLeftIcon;
   readonly ClipboardCheckIcon = ClipboardCheckIcon;
   readonly LayersIcon = LayersIcon;
   readonly PackageIcon = PackageIcon;
+  readonly XIcon = XIcon;
+  readonly CheckCircleIcon = CheckCircleIcon;
+  readonly AlertTriangleIcon = AlertTriangleIcon;
 
+  isEmbedded = input<boolean>(false);
+  jobCardIdInput = input<number | null>(null, { alias: 'jobCardId' });
+
+  jobCardId = signal<number | null>(null);
   jobCard = signal<JobCardDetail | null>(null);
   loading = signal(true);
 
@@ -64,12 +75,24 @@ export class CuttingQualityCheckReportComponent implements OnInit {
   reportDate = computed(() => this.jobCard()?.cutting_qc_quality_check_at || null);
 
   ngOnInit(): void {
-    this.route.paramMap.subscribe((params) => {
-      const id = params.get('jobCardId');
-      if (id) {
-        this.loadJobCard(parseInt(id, 10));
-      }
-    });
+    if (this.jobCardIdInput()) {
+      // Embedded usage
+      this.jobCardId.set(this.jobCardIdInput()!);
+      this.loadJobCard(this.jobCardIdInput()!);
+    } else if (this.dialogData?.jobCardId) {
+      // Modal usage
+      this.renderer.addClass(document.body, 'print-modal');
+      this.jobCardId.set(this.dialogData.jobCardId);
+      this.loadJobCard(this.dialogData.jobCardId);
+    } else {
+      // Direct route usage (fallback)
+      this.route.paramMap.subscribe((params) => {
+        const id = params.get('jobCardId');
+        if (id) {
+          this.loadJobCard(parseInt(id, 10));
+        }
+      });
+    }
   }
 
   loadJobCard(id: number): void {
@@ -90,6 +113,16 @@ export class CuttingQualityCheckReportComponent implements OnInit {
   }
 
   goBack(): void {
-    this.location.back();
+    if (this.dialogRef) {
+      this.dialogRef.close();
+    } else {
+      this.location.back();
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.dialogRef) {
+      this.renderer.removeClass(document.body, 'print-modal');
+    }
   }
 }
