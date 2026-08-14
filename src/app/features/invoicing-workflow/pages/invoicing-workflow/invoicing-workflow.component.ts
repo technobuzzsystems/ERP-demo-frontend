@@ -7,6 +7,7 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { JobCardDetail, resolveInvoiceSubtotal } from '../../../job-card/models/job-card.model';
 import { InvoicePrintComponent } from '../../components/invoice-print/invoice-print.component';
+import { MergeJobCardsModalComponent } from '../../components/merge-job-cards-modal/merge-job-cards-modal.component';
 import { INVOICING_TABS, InvoicingTab } from '../../constants/invoicing-workflow.config';
 import { InvoiceDetail } from '../../models/invoice.model';
 import { InvoicingWorkflowService } from '../../services/invoicing-workflow.service';
@@ -14,7 +15,7 @@ import { InvoicingWorkflowService } from '../../services/invoicing-workflow.serv
 @Component({
   selector: 'app-invoicing-workflow',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, InvoicePrintComponent],
+  imports: [CommonModule, FormsModule, RouterLink, InvoicePrintComponent, MergeJobCardsModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .print-only { display: none; }
@@ -59,6 +60,7 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
 
   showInvoiceDialog = signal(false);
   showInvoiceView = signal(false);
+  showMergeModal = signal(false);
   invoiceTargetJob = signal<JobCardDetail | null>(null);
   displayedInvoice = signal<InvoiceDetail | null>(null);
   invoiceIsDraft = signal(false);
@@ -299,6 +301,22 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
 
   printInvoice(): void {
     setTimeout(() => window.print(), 150);
+  }
+
+  openMergeModal(): void {
+    this.showMergeModal.set(true);
+  }
+
+  closeMergeModal(): void {
+    this.showMergeModal.set(false);
+  }
+
+  onMergedInvoiceCreated(invoice: InvoiceDetail): void {
+    this.showMergeModal.set(false);
+    this.displayedInvoice.set(invoice);
+    this.invoiceIsDraft.set(false);
+    this.showInvoiceView.set(true);
+    this.reload$.next();
   }
 
   private buildDraftInvoice(job: JobCardDetail): InvoiceDetail {

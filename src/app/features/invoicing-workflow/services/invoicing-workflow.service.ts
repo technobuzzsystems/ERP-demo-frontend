@@ -2,7 +2,13 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { JobCardDetail } from '../../job-card/models/job-card.model';
-import { CreateInvoicePayload, InvoiceDetail, InvoiceListResponse } from '../models/invoice.model';
+import {
+  BillableJobCardsResponse,
+  CreateInvoicePayload,
+  InvoiceDetail,
+  InvoiceListResponse,
+  MergeJobCardsPayload,
+} from '../models/invoice.model';
 
 export interface InvoicingWorkflowResponse {
   total: number;
@@ -36,5 +42,17 @@ export class InvoicingWorkflowService {
 
   createInvoice(payload: CreateInvoicePayload): Observable<InvoiceDetail> {
     return this.api.post<InvoiceDetail>('invoices', payload);
+  }
+
+  listBillableJobCards(params: Record<string, string | number> = {}): Observable<BillableJobCardsResponse> {
+    return this.api.get<BillableJobCardsResponse>('job-cards/billable', params);
+  }
+
+  previewMergedInvoice(payload: MergeJobCardsPayload): Observable<InvoiceDetail> {
+    return this.api.post<InvoiceDetail>('invoices/merge-job-cards/preview', payload);
+  }
+
+  mergeJobCards(payload: MergeJobCardsPayload): Observable<InvoiceDetail> {
+    return this.api.post<InvoiceDetail>('invoices/merge-job-cards', payload);
   }
 }

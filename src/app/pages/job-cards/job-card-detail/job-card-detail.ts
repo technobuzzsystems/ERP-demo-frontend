@@ -8,6 +8,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { JobCardPrintComponent } from '../../../features/job-card/components/job-card-print/job-card-print.component';
 import { InvoicePrintComponent } from '../../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
+import { billingStatusLabel } from '../../../features/invoicing-workflow/models/invoice.model';
 import { ChallanPrintComponent } from '../../../features/dispatch-workflow/components/challan-print/challan-print.component';
 import { CuttingQualityCheckReportComponent } from '../../../features/cutting-qc-workflow/pages/cutting-quality-check-report/cutting-quality-check-report.component';
 import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, hasProductionReport, meetsCuttingReleaseRequirements, getAttachmentTypeLabel, resolveInvoiceSubtotal } from '../../../features/job-card/models/job-card.model';
@@ -559,13 +560,33 @@ import {
               </div>
             </div>
 
-            <div *ngIf="sortedInvoices().length > 0 && canViewInvoices()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
-              <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Generated Invoices</h3>
+            <div *ngIf="(sortedInvoices().length > 0 || jobCard()?.taxInvoice) && canViewInvoices()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
+              <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Billing</h3>
+              <div class="flex items-center justify-between text-[11px] rounded-lg border border-gray-100 bg-gray-50/50 p-2">
+                <span class="text-gray-500">Billing Status</span>
+                <span class="font-bold"
+                      [class.text-emerald-700]="jobCard()?.billing_status === 'FULLY_INVOICED'"
+                      [class.text-amber-700]="jobCard()?.billing_status === 'PARTIALLY_INVOICED'"
+                      [class.text-gray-700]="!jobCard()?.billing_status || jobCard()?.billing_status === 'UNBILLED'">
+                  {{ billingLabel(jobCard()?.billing_status) }}
+                </span>
+              </div>
+              <div *ngIf="showTaxInvoiceFallback() && jobCard()?.taxInvoice as taxInv" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50 gap-2 text-[11px]">
+                <div class="flex flex-col min-w-0">
+                  <span class="text-gray-500">Invoice</span>
+                  <span class="font-bold text-gray-900">{{ taxInv.invoice_number }}</span>
+                </div>
+                <button type="button" (click)="viewInvoice(taxInv)"
+                        class="text-emerald-600 hover:text-emerald-700 font-semibold px-2.5 py-1 bg-emerald-50 rounded-md transition-colors whitespace-nowrap">
+                  View Invoice
+                </button>
+              </div>
               <div class="space-y-2 text-[11px]">
                 <div *ngFor="let invoice of sortedInvoices()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50 gap-2">
                   <div class="flex flex-col min-w-0">
                     <span class="font-bold text-gray-900">{{ invoice.invoice_number }}</span>
                     <span class="text-gray-500">{{ invoice.invoice_type }} • ₹{{ invoice.total_amount | number:'1.2-2' }}</span>
+                    <span *ngIf="(invoice.job_card_count || 0) > 1" class="text-emerald-700">{{ invoice.job_card_count }} Job Cards Included</span>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" (click)="viewInvoice(invoice)"
@@ -577,7 +598,7 @@ import {
               </div>
             </div>
 
-          <div *ngIf="canManageInvoicing() && (jobCard()?.status === 'Invoicing' || jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Completed')" 
+          <div *ngIf="canManageInvoicing() && jobCard()?.billing_status !== 'FULLY_INVOICED' && (jobCard()?.status === 'Invoicing' || jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Completed')" 
                class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2 flex items-center gap-2">
               <span>🧾</span> Generate Finance Invoice
@@ -1797,8 +1818,16 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   viewInvoice(invoice: any) {
-    // If the invoice lacks full customer data, we need to load it. 
-    // Actually, listInvoices includes customer and processes. So it's fine.
+    if (invoice?.id && !invoice.customer) {
+      this.api.get<any>(`invoices/${invoice.id}`).subscribe({
+        next: (full) => {
+          this.selectedInvoice.set(full);
+          this.showInvoiceView.set(true);
+        },
+        error: () => this.notification.error('Failed to load invoice.'),
+      });
+      return;
+    }
     this.selectedInvoice.set(invoice);
     this.showInvoiceView.set(true);
   }
@@ -1832,6 +1861,16 @@ export class JobCardDetailComponent implements OnInit {
 
   documentLabel(invoice: { invoice_type?: string } | null | undefined): string {
     return this.isChallan(invoice) ? 'Challan' : 'Invoice';
+  }
+
+  billingLabel(status?: string | null): string {
+    return billingStatusLabel(status);
+  }
+
+  showTaxInvoiceFallback(): boolean {
+    const taxInvoice = this.jobCard()?.taxInvoice;
+    if (!taxInvoice?.id) return false;
+    return !this.sortedInvoices().some((invoice) => invoice.id === taxInvoice.id);
   }
 
   generateInvoice() {

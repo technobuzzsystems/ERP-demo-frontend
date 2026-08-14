@@ -117,6 +117,9 @@ export interface JobCardDetail {
   customer_po_no?: string;
   our_bill_challan?: string;
   billing_date?: string;
+  billing_status?: string;
+  tax_invoice_id?: number | null;
+  taxInvoice?: { id: number; invoice_number: string; invoice_type?: string; total_amount?: number; status?: string } | null;
   invoice_number?: string;
   invoice_date?: string;
   bill_number?: string;

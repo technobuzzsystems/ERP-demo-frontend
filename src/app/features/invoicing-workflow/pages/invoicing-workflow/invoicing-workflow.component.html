@@ -8,9 +8,18 @@
       <h2 class="text-xl font-bold text-gray-900">{{ pageTitle() }}</h2>
       <p class="text-xs text-gray-500 mt-1">{{ pageSubtitle() }}</p>
     </div>
-    <span class="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-400 text-xs font-bold border border-emerald-500/20 self-start">
-      {{ total() }} {{ countLabel() }}
-    </span>
+    <div class="flex items-center gap-2 self-start">
+      @if (activeTab() === 'pending' && canManage()) {
+        <button type="button"
+                (click)="openMergeModal()"
+                class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+          + Merge Job Cards
+        </button>
+      }
+      <span class="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-400 text-xs font-bold border border-emerald-500/20">
+        {{ total() }} {{ countLabel() }}
+      </span>
+    </div>
   </div>
 
   <div class="max-w-md">
@@ -119,8 +128,14 @@
 
             <div class="grid grid-cols-1 gap-2.5 text-xs">
               <div class="flex justify-between gap-3">
-                <span class="text-gray-500 shrink-0">Job Card:</span>
-                <span class="font-semibold text-gray-900">{{ invoice.jobCard?.job_number || 'N/A' }}</span>
+                <span class="text-gray-500 shrink-0">Job Cards:</span>
+                <span class="font-semibold text-gray-900">
+                  @if ((invoice.job_card_count || 0) > 1) {
+                    {{ invoice.job_card_count }} Job Cards Included
+                  } @else {
+                    {{ invoice.jobCard?.job_number || invoice.jobCards?.[0]?.job_number || 'N/A' }}
+                  }
+                </span>
               </div>
               <div class="flex justify-between gap-3">
                 <span class="text-gray-500 shrink-0">Customer:</span>
@@ -141,7 +156,15 @@
             </div>
 
             <div class="flex flex-wrap gap-2 pt-3 border-t border-gray-200 ">
-              @if (invoice.jobCard?.id) {
+              @if ((invoice.jobCards?.length || 0) > 1) {
+                @for (job of invoice.jobCards; track job.id) {
+                  <a [routerLink]="['/production/job-cards', job.id, 'view']"
+                     [queryParams]="{ returnTo: currentRoute() }"
+                     class="px-3 py-2.5 rounded-xl text-[11px] font-semibold bg-gray-200/40 hover:bg-gray-200 text-gray-900 transition-all">
+                    {{ job.job_number }}
+                  </a>
+                }
+              } @else if (invoice.jobCard?.id) {
                 <a [routerLink]="['/production/job-cards', invoice.jobCard!.id, 'view']"
                    [queryParams]="{ returnTo: currentRoute() }"
                    class="px-3 py-2.5 rounded-xl text-[11px] font-semibold bg-gray-200/40 hover:bg-gray-200 text-gray-900 transition-all">
@@ -290,8 +313,23 @@
             {{ invoiceIsDraft() ? 'Invoice Preview' : 'Invoice' }} — {{ invoice.invoice_number }}
           </h3>
           <p class="text-xs text-gray-500 mt-1">
-            Job Card {{ invoice.jobCard?.job_number }} | {{ invoice.customer?.company_name }}
+            @if ((invoice.job_card_count || 0) > 1) {
+              {{ invoice.job_card_count }} Job Cards Included | {{ invoice.customer?.company_name }}
+            } @else {
+              Job Card {{ invoice.jobCard?.job_number }} | {{ invoice.customer?.company_name }}
+            }
           </p>
+          @if ((invoice.jobCards?.length || 0) > 1) {
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              @for (job of invoice.jobCards; track job.id) {
+                <a [routerLink]="['/production/job-cards', job.id, 'view']"
+                   [queryParams]="{ returnTo: currentRoute() }"
+                   class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
+                  {{ job.job_number }} · ₹{{ (job.subtotal || 0) | number:'1.0-0' }}
+                </a>
+              }
+            </div>
+          }
         </div>
         <div class="flex gap-2">
           <button type="button"
@@ -319,3 +357,7 @@
     <app-invoice-print [invoice]="invoice" [isDraft]="invoiceIsDraft()" />
   }
 </div>
+
+@if (showMergeModal()) {
+  <app-merge-job-cards-modal (close)="closeMergeModal()" (created)="onMergedInvoiceCreated($event)" />
+}

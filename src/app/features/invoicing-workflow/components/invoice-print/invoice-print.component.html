@@ -8,7 +8,8 @@
       <p class="text-[10px] leading-relaxed mt-1 font-medium">
         Sr. No. 24, Pasalkar Ind. Estate, Near Nanded City technical Office,<br>
         Nanded, Pune - 411068. Call : Design Dept. - 9588428696<br>
-        Email : hindustanlaser7&#64;gmail.com Web: www.hindustanlaser.com
+        Email : hindustanlaser7&#64;gmail.com Web: www.hindustanlaser.com<br>
+        GSTIN: {{ companyGstin }}
       </p>
     </div>
   </div>
@@ -32,13 +33,27 @@
   </div>
 
   <div class="grid grid-cols-2 border-x border-b border-black text-xs">
-    <div class="p-3 border-r border-black flex gap-2">
-      <span class="font-bold whitespace-nowrap">Job Card No:</span>
-      <span class="font-semibold">{{ invoice.jobCard?.job_number || 'N/A' }}</span>
-    </div>
-    <div class="p-3 flex gap-2">
-      <span class="font-bold">Job Date:</span>
-      <span>{{ displayDate(invoice.jobCard?.job_date) }}</span>
+    @if (isMerged()) {
+      <div class="p-3 border-r border-black">
+        <div class="font-bold mb-0.5">Job Cards Included:</div>
+        <div class="font-semibold leading-snug">{{ includedJobCardsLabel() }}</div>
+        <div class="text-[10px] text-slate-600 mt-0.5">{{ jobCardCount() }} Job Cards Included</div>
+      </div>
+    } @else {
+      <div class="p-3 border-r border-black flex gap-2">
+        <span class="font-bold whitespace-nowrap">Job Card No:</span>
+        <span class="font-semibold">{{ invoice.jobCard?.job_number || 'N/A' }}</span>
+      </div>
+    }
+    <div class="p-3 space-y-1">
+      <div class="flex gap-2">
+        <span class="font-bold">Job Date:</span>
+        <span>{{ displayDate(isMerged() ? linkedJobCards()[0]?.job_date : invoice.jobCard?.job_date) }}</span>
+      </div>
+      <div class="flex gap-2">
+        <span class="font-bold">Due Date:</span>
+        <span>{{ displayDate(invoice.due_date) }}</span>
+      </div>
     </div>
   </div>
 
@@ -62,51 +77,112 @@
   <div class="grid grid-cols-2 border-x border-b border-black text-xs">
     <div class="p-3 border-r border-black flex gap-2">
       <span class="font-bold whitespace-nowrap">Customer PO:</span>
-      <span>{{ invoice.jobCard?.customer_po_no || 'N/A' }}</span>
+      <span>{{ uniquePoNumbers() }}</span>
     </div>
     <div class="p-3 flex gap-2">
       <span class="font-bold">Customer Challan:</span>
-      <span>{{ invoice.jobCard?.customer_challan_no || 'N/A' }}</span>
+      <span>{{ uniqueChallanNumbers() }}</span>
     </div>
   </div>
 
-  <table class="w-full border-x border-b border-black text-xs">
-    <thead>
-      <tr class="bg-slate-100">
-        <th class="p-2 text-left border-b border-black font-bold">Description</th>
-        <th class="p-2 text-center border-b border-l border-black font-bold w-16">Qty</th>
-        <th class="p-2 text-right border-b border-l border-black font-bold w-24">Rate (₹)</th>
-        <th class="p-2 text-right border-b border-l border-black font-bold w-28">Amount (₹)</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td class="p-2 align-top border-b border-black">
-          <div class="font-semibold">{{ serviceDescription() }}</div>
-          <div class="text-[10px] mt-1 text-slate-700 space-y-0.5">
-            <div>Material: {{ invoice.jobCard?.material_name || 'N/A' }} | Thickness: {{ invoice.jobCard?.thickness_mm || 'N/A' }} mm</div>
-            <div>Gas Type: {{ invoice.jobCard?.gas_type || 'N/A' }} | Job Qty: {{ invoice.jobCard?.job_qty ?? 'N/A' }}</div>
-            @if (invoice.jobCard?.bending_required) {
-              <div>Bending Stroke: {{ invoice.jobCard?.bending_stroke ?? 0 }}</div>
-            }
-            @if ((invoice.jobCard?.welding_qty ?? 0) > 0) {
-              <div>Welding Qty: {{ invoice.jobCard?.welding_qty }}</div>
-            }
-            @if ((invoice.jobCard?.buffing_qty ?? 0) > 0) {
-              <div>Buffing Qty: {{ invoice.jobCard?.buffing_qty }}</div>
-            }
-          </div>
-        </td>
-        <td class="p-2 text-center align-top border-b border-l border-black">{{ invoice.jobCard?.job_qty ?? 1 }}</td>
-        <td class="p-2 text-right align-top border-b border-l border-black">
-          {{ (invoice.subtotal / (invoice.jobCard?.job_qty || 1)) | number:'1.2-2' }}
-        </td>
-        <td class="p-2 text-right align-top border-b border-l border-black font-semibold">
-          {{ invoice.subtotal | number:'1.2-2' }}
-        </td>
-      </tr>
-    </tbody>
-  </table>
+  @if (isMerged()) {
+    <table class="w-full border-x border-b border-black text-xs">
+      <thead>
+        <tr class="bg-slate-100">
+          <th class="p-2 text-left border-b border-black font-bold">Description</th>
+          <th class="p-2 text-center border-b border-l border-black font-bold w-16">Qty</th>
+          <th class="p-2 text-right border-b border-l border-black font-bold w-24">Rate (₹)</th>
+          <th class="p-2 text-right border-b border-l border-black font-bold w-28">Amount (₹)</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (job of linkedJobCards(); track job.id) {
+          <tr>
+            <td class="p-2 align-top border-b border-black">
+              <div class="font-semibold">{{ job.job_number }} — {{ serviceTitle(job) }}</div>
+              <div class="text-[10px] mt-1 text-slate-700 space-y-0.5">
+                <div>Material: {{ job.material_name || 'N/A' }} | Thickness: {{ job.thickness_mm || 'N/A' }} mm</div>
+                <div>Gas Type: {{ job.gas_type || 'N/A' }} | Job Qty: {{ job.job_qty ?? 'N/A' }}</div>
+                @if (job.bending_required) {
+                  <div>Bending Stroke: {{ job.bending_stroke ?? 0 }}</div>
+                }
+                @if ((job.welding_qty ?? 0) > 0) {
+                  <div>Welding Qty: {{ job.welding_qty }}</div>
+                }
+                @if ((job.buffing_qty ?? 0) > 0) {
+                  <div>Buffing Qty: {{ job.buffing_qty }}</div>
+                }
+              </div>
+            </td>
+            <td class="p-2 text-center align-top border-b border-l border-black">{{ job.job_qty ?? 1 }}</td>
+            <td class="p-2 text-right align-top border-b border-l border-black">{{ jobRate(job) | number:'1.2-2' }}</td>
+            <td class="p-2 text-right align-top border-b border-l border-black font-semibold">{{ (job.subtotal || 0) | number:'1.2-2' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else if (hasLineItems()) {
+    <table class="w-full border-x border-b border-black text-xs">
+      <thead>
+        <tr class="bg-slate-100">
+          <th class="p-2 text-left border-b border-black font-bold">Item</th>
+          <th class="p-2 text-left border-b border-l border-black font-bold">Description</th>
+          <th class="p-2 text-center border-b border-l border-black font-bold w-16">Qty</th>
+          <th class="p-2 text-right border-b border-l border-black font-bold w-24">Rate (₹)</th>
+          <th class="p-2 text-right border-b border-l border-black font-bold w-28">Amount (₹)</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of items(); track $index) {
+          <tr>
+            <td class="p-2 border-b border-black">{{ item.item_name }}</td>
+            <td class="p-2 border-b border-l border-black">{{ item.description }}</td>
+            <td class="p-2 text-center border-b border-l border-black">{{ item.quantity }}</td>
+            <td class="p-2 text-right border-b border-l border-black">{{ item.rate | number:'1.2-2' }}</td>
+            <td class="p-2 text-right border-b border-l border-black font-semibold">{{ item.amount | number:'1.2-2' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else {
+    <table class="w-full border-x border-b border-black text-xs">
+      <thead>
+        <tr class="bg-slate-100">
+          <th class="p-2 text-left border-b border-black font-bold">Description</th>
+          <th class="p-2 text-center border-b border-l border-black font-bold w-16">Qty</th>
+          <th class="p-2 text-right border-b border-l border-black font-bold w-24">Rate (₹)</th>
+          <th class="p-2 text-right border-b border-l border-black font-bold w-28">Amount (₹)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="p-2 align-top border-b border-black">
+            <div class="font-semibold">{{ serviceDescription() }}</div>
+            <div class="text-[10px] mt-1 text-slate-700 space-y-0.5">
+              <div>Material: {{ invoice.jobCard?.material_name || 'N/A' }} | Thickness: {{ invoice.jobCard?.thickness_mm || 'N/A' }} mm</div>
+              <div>Gas Type: {{ invoice.jobCard?.gas_type || 'N/A' }} | Job Qty: {{ invoice.jobCard?.job_qty ?? 'N/A' }}</div>
+              @if (invoice.jobCard?.bending_required) {
+                <div>Bending Stroke: {{ invoice.jobCard?.bending_stroke ?? 0 }}</div>
+              }
+              @if ((invoice.jobCard?.welding_qty ?? 0) > 0) {
+                <div>Welding Qty: {{ invoice.jobCard?.welding_qty }}</div>
+              }
+              @if ((invoice.jobCard?.buffing_qty ?? 0) > 0) {
+                <div>Buffing Qty: {{ invoice.jobCard?.buffing_qty }}</div>
+              }
+            </div>
+          </td>
+          <td class="p-2 text-center align-top border-b border-l border-black">{{ invoice.jobCard?.job_qty ?? 1 }}</td>
+          <td class="p-2 text-right align-top border-b border-l border-black">
+            {{ (invoice.subtotal / (invoice.jobCard?.job_qty || 1)) | number:'1.2-2' }}
+          </td>
+          <td class="p-2 text-right align-top border-b border-l border-black font-semibold">
+            {{ invoice.subtotal | number:'1.2-2' }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  }
 
   <div class="grid grid-cols-2 border-x border-b border-black text-xs">
     <div class="p-3 border-r border-black">
@@ -118,8 +194,21 @@
     </div>
     <div class="p-3 space-y-1">
       <div class="flex justify-between"><span>Subtotal</span><span>₹{{ invoice.subtotal | number:'1.2-2' }}</span></div>
-      <div class="flex justify-between"><span>CGST ({{ invoice.tax_rate_pct / 2 }}%)</span><span>₹{{ halfTax() | number:'1.2-2' }}</span></div>
-      <div class="flex justify-between"><span>SGST ({{ invoice.tax_rate_pct / 2 }}%)</span><span>₹{{ halfTax() | number:'1.2-2' }}</span></div>
+      @if ((invoice.discount || 0) > 0) {
+        <div class="flex justify-between"><span>Discount</span><span>₹{{ invoice.discount | number:'1.2-2' }}</span></div>
+      }
+      @if (showIgst()) {
+        <div class="flex justify-between"><span>IGST ({{ invoice.tax_rate_pct }}%)</span><span>₹{{ igstAmount() | number:'1.2-2' }}</span></div>
+      } @else {
+        <div class="flex justify-between"><span>CGST ({{ invoice.tax_rate_pct / 2 }}%)</span><span>₹{{ cgstAmount() | number:'1.2-2' }}</span></div>
+        <div class="flex justify-between"><span>SGST ({{ invoice.tax_rate_pct / 2 }}%)</span><span>₹{{ sgstAmount() | number:'1.2-2' }}</span></div>
+      }
+      @if ((invoice.other_charges || 0) > 0) {
+        <div class="flex justify-between"><span>Other Charges</span><span>₹{{ invoice.other_charges | number:'1.2-2' }}</span></div>
+      }
+      @if ((invoice.round_off || 0) !== 0) {
+        <div class="flex justify-between"><span>Round Off</span><span>₹{{ invoice.round_off | number:'1.2-2' }}</span></div>
+      }
       <div class="flex justify-between font-bold text-sm border-t border-black pt-1 mt-1">
         <span>Grand Total</span>
         <span>₹{{ invoice.total_amount | number:'1.2-2' }}</span>
