@@ -99,7 +99,7 @@ export function calculateJobCost(inputs: JobCostInputs): JobCostBreakdown {
   }
 
   if (sheetLength <= 0 || sheetWidth <= 0) {
-    warnings.push('Sheet size (length × breadth) is required for material weight.');
+    warnings.push('Cutting size (length × breadth) is required for material weight.');
   }
   if (thickness <= 0) {
     warnings.push('Thickness is required for cost calculation.');
@@ -174,4 +174,96 @@ export function parseSheetSize(sheetSize: string | null | undefined): { sheetLen
     sheetLengthMm: Math.round(Number(match[1])) || 0,
     sheetWidthMm: Math.round(Number(match[2])) || 0,
   };
+}
+
+/** Reject OCR fragments like "125 x 1230" when sheet is "2500 x 1250". */
+export function isPlausibleCuttingSize(
+  sheet: { sheetLengthMm: number; sheetWidthMm: number },
+  cutting: { sheetLengthMm: number; sheetWidthMm: number },
+): boolean {
+  if (cutting.sheetLengthMm < 500 || cutting.sheetWidthMm < 500) {
+    return false;
+  }
+  if (
+    sheet.sheetLengthMm > 0
+    && cutting.sheetLengthMm === sheet.sheetLengthMm
+    && cutting.sheetWidthMm === sheet.sheetWidthMm
+  ) {
+    return false;
+  }
+  if (sheet.sheetLengthMm >= 1000 && cutting.sheetLengthMm < sheet.sheetLengthMm * 0.5) {
+    return false;
+  }
+  return true;
+}
+
+export function resolveCuttingSizeDimensions(report: {
+  cutting_size?: string | null;
+  sheet_size?: string | null;
+} | null | undefined): { sheetLengthMm: number; sheetWidthMm: number } {
+  const fromSheet = parseSheetSize(report?.sheet_size);
+  if (report?.cutting_size) {
+    const fromCutting = parseSheetSize(report.cutting_size);
+    if (
+      fromCutting.sheetLengthMm > 0
+      && fromCutting.sheetWidthMm > 0
+      && isPlausibleCuttingSize(fromSheet, fromCutting)
+    ) {
+      return fromCutting;
+    }
+  }
+  return fromSheet;
+}
+
+/** Prefer CuttingSize from the production report; ignore stale part_length/part_width that match SheetSize. */
+export function resolveChargeInputDimensions(
+  card: {
+    part_length_mm?: number | string | null;
+    part_width_mm?: number | string | null;
+    productionReport?: { sheet_size?: string | null; cutting_size?: string | null } | null;
+  },
+  formOverrides?: { length?: number | null; width?: number | null },
+): { sheetLengthMm: number; sheetWidthMm: number } {
+  const report = card.productionReport;
+  const fromCutting = resolveCuttingSizeDimensions(report);
+  const fromSheetOnly = parseSheetSize(report?.sheet_size);
+  const cuttingSizeRaw = report?.cutting_size?.trim();
+
+  const overrideLen = formOverrides?.length != null && formOverrides.length > 0
+    ? Number(formOverrides.length)
+    : 0;
+  const overrideWid = formOverrides?.width != null && formOverrides.width > 0
+    ? Number(formOverrides.width)
+    : 0;
+  const savedLen = card.part_length_mm != null && card.part_length_mm !== ''
+    ? Number(card.part_length_mm)
+    : 0;
+  const savedWid = card.part_width_mm != null && card.part_width_mm !== ''
+    ? Number(card.part_width_mm)
+    : 0;
+
+  const candidateLen = overrideLen > 0 ? overrideLen : savedLen;
+  const candidateWid = overrideWid > 0 ? overrideWid : savedWid;
+
+  if (cuttingSizeRaw && fromCutting.sheetLengthMm > 0 && fromCutting.sheetWidthMm > 0) {
+    const matchesStaleSheet =
+      candidateLen > 0
+      && candidateWid > 0
+      && candidateLen === fromSheetOnly.sheetLengthMm
+      && candidateWid === fromSheetOnly.sheetWidthMm
+      && (fromCutting.sheetLengthMm !== candidateLen || fromCutting.sheetWidthMm !== candidateWid);
+
+    const implausibleSaved = candidateLen > 0 && candidateWid > 0
+      && !isPlausibleCuttingSize(fromSheetOnly, { sheetLengthMm: candidateLen, sheetWidthMm: candidateWid });
+
+    if (matchesStaleSheet || implausibleSaved || candidateLen <= 0 || candidateWid <= 0) {
+      return fromCutting;
+    }
+    return { sheetLengthMm: candidateLen, sheetWidthMm: candidateWid };
+  }
+
+  if (candidateLen > 0 && candidateWid > 0) {
+    return { sheetLengthMm: candidateLen, sheetWidthMm: candidateWid };
+  }
+  return fromCutting;
 }

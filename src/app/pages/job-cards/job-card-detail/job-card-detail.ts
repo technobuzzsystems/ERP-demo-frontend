@@ -15,7 +15,7 @@ import { JobCardService } from '../../../features/job-card/services/job-card.ser
 import { hasOperationalPermissions, isAdminRole, isDispatchSupervisorRole, canViewJobCharges } from '../../../core/constants/role.constants';
 import { resolveFileUrl } from '../../../core/utils/file-url.util';
 import { extractListItems } from '../../../core/utils/api-response.helper';
-import { JobCostBreakdown, parseSheetSize } from '../../../core/services/job-cost-calculation.service';
+import { JobCostBreakdown, isPlausibleCuttingSize, parseSheetSize, resolveChargeInputDimensions, resolveCuttingSizeDimensions } from '../../../core/services/job-cost-calculation.service';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData,
@@ -189,20 +189,20 @@ import {
             </h3>
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-[10px] text-gray-600 mb-1">Sheet Length (mm)</label>
+                <label class="block text-[10px] text-gray-600 mb-1">Cutting Length (mm)</label>
                 <input type="number" min="1" step="1" [(ngModel)]="chargeSheetLengthMm" name="chargeSheetLengthMm"
                        [disabled]="!canEditChargeInputs()"
                        class="w-full px-2 py-1.5 rounded border border-gray-200 text-xs disabled:bg-gray-50" />
               </div>
               <div>
-                <label class="block text-[10px] text-gray-600 mb-1">Sheet Breadth (mm)</label>
+                <label class="block text-[10px] text-gray-600 mb-1">Cutting Breadth (mm)</label>
                 <input type="number" min="1" step="1" [(ngModel)]="chargeSheetBreadthMm" name="chargeSheetBreadthMm"
                        [disabled]="!canEditChargeInputs()"
                        class="w-full px-2 py-1.5 rounded border border-gray-200 text-xs disabled:bg-gray-50" />
               </div>
             </div>
             <p class="text-[10px] text-gray-500">
-              Sheet size (length × breadth){{ jobCard()?.bending_required ? ' and bending charges are' : ' is' }} used in cost calculation.
+              Cutting size (length × breadth){{ jobCard()?.bending_required ? ' and bending charges are' : ' is' }} used in cost calculation.
               Job Cost Breakdown updates only after you click Save Charge Inputs.
             </p>
             <div *ngIf="jobCard()?.bending_required">
@@ -302,7 +302,7 @@ import {
             <ng-container *ngIf="costBreakdown() as breakdown">
               <div class="rounded-lg bg-slate-50 border border-slate-100 p-2 space-y-2 font-mono text-[10px] text-slate-700">
                 <div *ngIf="breakdown.formulas?.materialWeight">
-                  <div class="text-[9px] uppercase tracking-wider text-slate-400 mb-0.5">Material Weight</div>
+                  <div class="text-[9px] uppercase tracking-wider text-slate-400 mb-0.5">Material Weight (Cutting Size)</div>
                   <div>{{ breakdown.formulas?.materialWeight }}</div>
                 </div>
                 <div *ngIf="breakdown.formulas?.materialCost">
@@ -342,7 +342,7 @@ import {
               Add Charges
             </h3>
             <p class="text-[10px] text-gray-500">
-              Review quantity and unit price before invoicing. Sheet size{{ jobCard()?.bending_required ? ' and bending charges are' : ' is' }} entered above.
+              Review quantity and unit price before invoicing. Cutting size{{ jobCard()?.bending_required ? ' and bending charges are' : ' is' }} entered above.
             </p>
             <div>
               <label class="block text-gray-500 mb-1 text-[11px]">Quantity (parts) <span class="text-rose-500">*</span></label>
@@ -933,6 +933,19 @@ export class JobCardDetailComponent implements OnInit {
     return this.canManageCharges();
   }
 
+  private hasInvalidStoredCuttingSize(card: any): boolean {
+    const report = card?.productionReport;
+    if (!report?.sheet_size?.trim()) {
+      return false;
+    }
+    if (!report?.cutting_size?.trim()) {
+      return true;
+    }
+    const sheet = parseSheetSize(report.sheet_size);
+    const cutting = parseSheetSize(report.cutting_size);
+    return !isPlausibleCuttingSize(sheet, cutting);
+  }
+
   initChargeInputs(card: any): void {
     const hasReportFile = (card.attachments || []).some((file: JobCardAttachment) => {
       const type = String(file.attachment_type || '').toUpperCase();
@@ -944,26 +957,9 @@ export class JobCardDetailComponent implements OnInit {
       return;
     }
 
-    if (card.part_length_mm != null && card.part_length_mm !== '') {
-      this.chargeSheetLengthMm = Number(card.part_length_mm);
-    } else {
-      this.chargeSheetLengthMm = null;
-    }
-    if (card.part_width_mm != null && card.part_width_mm !== '') {
-      this.chargeSheetBreadthMm = Number(card.part_width_mm);
-    } else {
-      this.chargeSheetBreadthMm = null;
-    }
-
-    if ((!this.chargeSheetLengthMm || !this.chargeSheetBreadthMm) && card.productionReport?.sheet_size) {
-      const parsed = parseSheetSize(card.productionReport.sheet_size);
-      if (!this.chargeSheetLengthMm && parsed.sheetLengthMm > 0) {
-        this.chargeSheetLengthMm = parsed.sheetLengthMm;
-      }
-      if (!this.chargeSheetBreadthMm && parsed.sheetWidthMm > 0) {
-        this.chargeSheetBreadthMm = parsed.sheetWidthMm;
-      }
-    }
+    const chargeDims = resolveChargeInputDimensions(card);
+    this.chargeSheetLengthMm = chargeDims.sheetLengthMm > 0 ? chargeDims.sheetLengthMm : null;
+    this.chargeSheetBreadthMm = chargeDims.sheetWidthMm > 0 ? chargeDims.sheetWidthMm : null;
 
     this.manualBendingCost = card.bending_required && card.bending_cost != null
       ? Number(card.bending_cost)
@@ -992,12 +988,19 @@ export class JobCardDetailComponent implements OnInit {
     const card = this.jobCard();
     const params: Record<string, number> = {};
 
-    const length = this.chargeSheetLengthMm != null && this.chargeSheetLengthMm > 0
-      ? Number(this.chargeSheetLengthMm)
-      : (card?.part_length_mm != null && card.part_length_mm !== '' ? Number(card.part_length_mm) : null);
-    const breadth = this.chargeSheetBreadthMm != null && this.chargeSheetBreadthMm > 0
-      ? Number(this.chargeSheetBreadthMm)
-      : (card?.part_width_mm != null && card.part_width_mm !== '' ? Number(card.part_width_mm) : null);
+    const chargeDims = resolveChargeInputDimensions(
+      {
+        part_length_mm: card?.part_length_mm,
+        part_width_mm: card?.part_width_mm,
+        productionReport: card?.productionReport,
+      },
+      {
+        length: this.chargeSheetLengthMm,
+        width: this.chargeSheetBreadthMm,
+      },
+    );
+    const length = chargeDims.sheetLengthMm > 0 ? chargeDims.sheetLengthMm : null;
+    const breadth = chargeDims.sheetWidthMm > 0 ? chargeDims.sheetWidthMm : null;
     const bending = this.isBendingRequired()
       ? (this.manualBendingCost != null && !Number.isNaN(this.manualBendingCost)
         ? Number(this.manualBendingCost)
@@ -1021,7 +1024,7 @@ export class JobCardDetailComponent implements OnInit {
     const length = this.chargeSheetLengthMm;
     const breadth = this.chargeSheetBreadthMm;
     if (!length || length <= 0 || !breadth || breadth <= 0) {
-      this.notification.error('Enter valid sheet length and breadth before saving.');
+      this.notification.error('Enter valid cutting length and breadth before saving.');
       return;
     }
 
@@ -1151,8 +1154,8 @@ export class JobCardDetailComponent implements OnInit {
         : (this.reportMetrics.num_of_sheets || 1),
     };
 
-    if (partial.sheet_size) {
-      const parsed = parseSheetSize(partial.sheet_size);
+    if (partial.cutting_size || partial.sheet_size) {
+      const parsed = resolveCuttingSizeDimensions(partial);
       if (parsed.sheetLengthMm > 0) this.chargeSheetLengthMm = parsed.sheetLengthMm;
       if (parsed.sheetWidthMm > 0) this.chargeSheetBreadthMm = parsed.sheetWidthMm;
     }
@@ -1171,15 +1174,16 @@ export class JobCardDetailComponent implements OnInit {
     const job = this.jobCard();
     if (!job?.id) return;
 
-    const sheetSize = this.buildChargeSheetSize();
-    if (!sheetSize) {
-      this.notification.error('Enter sheet length and breadth before saving production report values.');
+    const cuttingSize = this.buildChargeSheetSize();
+    if (!cuttingSize) {
+      this.notification.error('Enter cutting length and breadth before saving production report values.');
       return;
     }
 
     this.savingReportMetrics = true;
     this.api.post<any>(`job-cards/${job.id}/production-report-metrics`, {
-      sheet_size: sheetSize,
+      sheet_size: job.productionReport?.sheet_size || cuttingSize,
+      cutting_size: cuttingSize,
       cut_length_m: this.reportMetrics.cut_length_m,
       punch_num: this.reportMetrics.punch_num,
       thickness: this.reportMetrics.thickness.trim(),
@@ -1246,7 +1250,7 @@ export class JobCardDetailComponent implements OnInit {
     if (!job?.id) return;
 
     if (!this.canSubmitCharges()) {
-      this.notification.error('Enter sheet size, ensure material and cutting costs are calculated, then try again.');
+      this.notification.error('Enter cutting size, ensure material and cutting costs are calculated, then try again.');
       return;
     }
 
@@ -1452,6 +1456,7 @@ export class JobCardDetailComponent implements OnInit {
 
   applyParsedReportToChargeInputs(report: {
     sheet_size?: string | null;
+    cutting_size?: string | null;
     cut_length_m?: number | string | null;
     punch_num?: number | null;
     thickness?: string | null;
@@ -1459,18 +1464,16 @@ export class JobCardDetailComponent implements OnInit {
   }): void {
     if (!report) return;
 
-    if (report.sheet_size) {
-      const parsed = parseSheetSize(report.sheet_size);
-      if (parsed.sheetLengthMm > 0) {
-        this.chargeSheetLengthMm = parsed.sheetLengthMm;
-      }
-      if (parsed.sheetWidthMm > 0) {
-        this.chargeSheetBreadthMm = parsed.sheetWidthMm;
-      }
+    const parsed = resolveCuttingSizeDimensions(report);
+    if (parsed.sheetLengthMm > 0) {
+      this.chargeSheetLengthMm = parsed.sheetLengthMm;
+    }
+    if (parsed.sheetWidthMm > 0) {
+      this.chargeSheetBreadthMm = parsed.sheetWidthMm;
     }
 
     this.reportMetrics = {
-      sheet_size: report.sheet_size || this.reportMetrics.sheet_size,
+      sheet_size: report.cutting_size || report.sheet_size || this.reportMetrics.sheet_size,
       cut_length_m: report.cut_length_m != null ? String(report.cut_length_m) : this.reportMetrics.cut_length_m,
       punch_num: report.punch_num != null ? Number(report.punch_num) : this.reportMetrics.punch_num,
       thickness: report.thickness || this.reportMetrics.thickness,
@@ -1658,7 +1661,11 @@ export class JobCardDetailComponent implements OnInit {
           }
         }
         if (this.hasProductionReportFile()) {
-          this.loadCostBreakdown(Number(id), { forceReparse: false });
+          if (this.hasInvalidStoredCuttingSize(res)) {
+            this.loadCostBreakdown(Number(id), { forceReparse: true });
+          } else {
+            this.loadCostBreakdown(Number(id), { forceReparse: false });
+          }
         } else {
           this.clearProductionReportUiState();
         }
@@ -1705,7 +1712,20 @@ export class JobCardDetailComponent implements OnInit {
         if (syncRes?.partial) {
           this.applyPartialProductionReport(syncRes.partial);
         }
-        this.fetchCostBreakdown(jobCardId);
+        if (syncRes?.report) {
+          this.applyParsedReportToChargeInputs(syncRes.report);
+        }
+        this.api.get<any>(`job-cards/${jobCardId}`).subscribe({
+          next: (res) => {
+            this.jobCard.set(res);
+            this.initChargeInputs(res);
+            if (res.productionReport) {
+              this.applyParsedReportToChargeInputs(res.productionReport);
+            }
+            this.fetchCostBreakdown(jobCardId);
+          },
+          error: () => this.fetchCostBreakdown(jobCardId),
+        });
       },
       error: (err) => {
         this.parsingProductionReport.set(false);
