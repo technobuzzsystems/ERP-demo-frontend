@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { JobCardService } from '../../../../features/job-card/services/job-card.service';
@@ -37,6 +37,7 @@ interface VisualChecks {
 export class CuttingQcInspectionComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private location = inject(Location);
   private jobCardService = inject(JobCardService);
   private api = inject(ApiService);
   private notification = inject(NotificationService);
@@ -265,7 +266,7 @@ export class CuttingQcInspectionComponent implements OnInit {
               ? 'Inspection report saved successfully'
               : `QC Inspection ${action === 'pass' ? 'Passed' : (action === 'rework' ? 'Sent to Rework' : 'Rejected')} successfully`;
           this.notification.success(message);
-          this.router.navigate(['/production/cutting-qc']);
+          this.location.back();
         },
         error: (err: any) => {
           this.notification.error(err?.error?.error || 'Failed to submit QC Inspection');

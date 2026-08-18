@@ -95,8 +95,11 @@ import {
           <div class="overflow-x-auto">
             <app-job-card-print [jobCard]="card"></app-job-card-print>
           </div>
+        </div>
 
-          <!-- Uploaded Files moved to left column -->
+        <!-- Right: Assignments and Files -->
+        <div class="space-y-4">
+          <!-- Uploaded Files moved to top right -->
           <div *ngIf="!showLimitedDispatchView()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Uploaded Files</h3>
 
@@ -141,7 +144,7 @@ import {
               </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 gap-3">
               <div *ngFor="let file of card.attachments" class="rounded-lg border border-gray-100 bg-gray-50/50 p-3 text-[11px] flex flex-col justify-between">
                 <div>
                   <div class="flex items-start justify-between gap-2 mb-2">
@@ -177,10 +180,7 @@ import {
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Right: Assignments -->
-        <div class="space-y-4">
           <!-- Admin charge inputs -->
           <div *ngIf="canViewCharges() && !showLimitedDispatchView() && hasProductionReportFile()"
                class="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-3 text-[11px]">
