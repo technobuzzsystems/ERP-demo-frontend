@@ -19,7 +19,7 @@ export class JobCardService {
     return this.api.put<JobCardDetail>(`job-cards/${id}`, payload);
   }
 
-  getAssignableOperators(type: 'machine' | 'bending' | 'designer'): Observable<{ operators: any[] }> {
+  getAssignableOperators(type: 'machine' | 'bending' | 'designer' | 'dispatch'): Observable<{ operators: any[] }> {
     return this.api.get<{ operators: any[] }>('job-cards/assignable-operators', { type });
   }
 

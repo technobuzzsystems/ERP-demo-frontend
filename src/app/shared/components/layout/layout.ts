@@ -673,7 +673,8 @@ export class LayoutComponent implements OnInit, OnDestroy {
     }
 
     const hasDispatch = this.auth.hasPermission('production.dispatch.view')
-      || this.auth.hasPermission('production.dispatch.manage');
+      || this.auth.hasPermission('production.dispatch.manage')
+      || this.auth.hasPermission('production.dispatch.assign');
     if (!hasDispatch) {
       return false;
     }
@@ -698,12 +699,21 @@ export class LayoutComponent implements OnInit, OnDestroy {
     return !workflowPermissions.some((code) => this.auth.hasPermission(code));
   }
 
+  private dispatchQueueLabel(item: { label: string; assignLabel?: string; dispatchTab?: string }): string {
+    if (item.dispatchTab !== 'ready_for_dispatch' || !item.assignLabel) {
+      return item.label;
+    }
+    const isDispatchUser = this.auth.hasPermission('production.dispatch.view')
+      || this.auth.hasPermission('production.dispatch.manage');
+    return isDispatchUser ? item.label : item.assignLabel;
+  }
+
   private mapWorkflowMenuItems(
-    items: Array<{ label: string; path: string; icon: string; permission: string }>
+    items: Array<{ label: string; assignLabel?: string; path: string; icon: string; permission: string | string[]; dispatchTab?: string }>
   ): MenuItem[] {
     return items
       .map((item) => ({
-        label: item.label,
+        label: this.dispatchQueueLabel(item),
         path: item.path,
         icon: item.icon,
         iconClass: '',
@@ -836,7 +846,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
     children.push(
       ...DISPATCH_PRODUCTION_MENU.map(item => ({
-        label: item.label,
+        label: this.dispatchQueueLabel(item),
         path: item.path,
         icon: item.icon,
         iconClass: '',

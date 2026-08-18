@@ -57,6 +57,10 @@ export interface JobCardDetail {
   machine_operator?: string;
   machine_operator_id?: number | null;
   machineOperatorUser?: { id: number; full_name?: string; username?: string } | null;
+  dispatch_user_id?: number | null;
+  dispatch_user?: string | null;
+  dispatchUser?: { id: number; full_name?: string; username?: string } | null;
+  dispatchAssignedByUser?: { id: number; full_name?: string; username?: string } | null;
   bending_required: boolean;
   bending_drawing_attached: boolean;
   bending_operator?: string;
@@ -116,6 +120,7 @@ export interface JobCardDetail {
   customer_challan_no?: string;
   customer_po_no?: string;
   our_bill_challan?: string;
+  challan_number?: string | null;
   billing_date?: string;
   billing_status?: string;
   tax_invoice_id?: number | null;

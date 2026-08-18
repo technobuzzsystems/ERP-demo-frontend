@@ -133,7 +133,8 @@ interface DashboardData {
         <div class="space-y-4 sm:space-y-6">
 
         <!-- Core KPI Statistics Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 sm:gap-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5"
+             [ngClass]="isBillingOnlyUser() ? 'xl:grid-cols-3' : 'xl:grid-cols-6'">
           
           <!-- Card 1: Active Job Cards (shop floor) -->
           @if ((hasPermission('jobcards.view') || isAdmin()) && !isBillingOnlyUser()) {
@@ -480,8 +481,8 @@ interface DashboardData {
         <!-- Main Middle Section: Filtered Active Jobs & Workstation Statuses (2 cols) vs Material Mix & Activity (1 col) -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
-          <!-- Left 2 Columns: Selected Stage Jobs Table & Workstations -->
-          <div class="lg:col-span-2 space-y-6">
+          <!-- Left Columns: Selected Stage Jobs Table & Workstations -->
+          <div class="space-y-6" [ngClass]="(hasPermission('production.view') || isAdmin()) ? 'lg:col-span-2' : 'lg:col-span-3'">
             
             <!-- Live Active Jobs Table (Filtered by selected stage or showing all) -->
             @if (hasPermission('jobcards.view') || isAdmin()) {

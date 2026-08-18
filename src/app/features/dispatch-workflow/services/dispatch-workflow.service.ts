@@ -45,6 +45,16 @@ export class DispatchWorkflowService {
     return this.runAction(jobCardId, 'create_delivery_challan', payload);
   }
 
+  assignDispatch(jobCardId: number, dispatchUserId: number): Observable<any> {
+    return this.api.put<any>(`job-cards/${jobCardId}/assign-dispatch`, {
+      dispatch_user_id: dispatchUserId,
+    });
+  }
+
+  getDispatchUsers(): Observable<{ operators: Array<{ id: number; full_name?: string; username?: string; role?: string | null }> }> {
+    return this.api.get('job-cards/assignable-operators', { type: 'dispatch' });
+  }
+
   markDispatched(jobCardId: number): Observable<any> {
     return this.runAction(jobCardId, 'mark_dispatched');
   }

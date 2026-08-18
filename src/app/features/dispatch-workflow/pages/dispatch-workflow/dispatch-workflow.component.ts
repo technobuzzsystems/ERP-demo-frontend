@@ -85,6 +85,12 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
   showChallanPrintDialog = signal(false);
   challanPrintTargetJob = signal<any | null>(null);
 
+  showAssignDialog = signal(false);
+  assignTargetJob = signal<any | null>(null);
+  dispatchUsers = signal<Array<{ id: number; full_name?: string; username?: string; role?: string | null }>>([]);
+  selectedDispatchUserId: number | '' = '';
+  loadingDispatchUsers = signal(false);
+
   ngOnInit(): void {
     const initialTab = this.route.snapshot.data['dispatchTab'] as DispatchTab | undefined;
     if (initialTab) {
@@ -145,12 +151,49 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
     return this.auth.hasPermission('production.dispatch.manage');
   }
 
+  canAssign(): boolean {
+    return this.auth.hasPermission('production.dispatch.assign')
+      || this.auth.hasPermission('jobcards.view_all');
+  }
+
+  isAssignedToCurrentUser(job: any): boolean {
+    const userId = this.auth.currentUser()?.id;
+    return Boolean(userId && Number(job?.dispatch_user_id) === Number(userId));
+  }
+
+  canCreateChallan(job: any): boolean {
+    if (!this.canManage() || !job?.dispatch_user_id) return false;
+    return this.isAssignedToCurrentUser(job) || this.auth.hasPermission('jobcards.view_all');
+  }
+
+  assignedDispatchLabel(job: any): string {
+    return job?.dispatchUser?.full_name
+      || job?.dispatch_user
+      || 'Unassigned';
+  }
+
   pageTitle(): string {
-    return this.tabConfig(this.activeTab())?.label ?? 'Dispatch';
+    const config = this.tabConfig(this.activeTab());
+    if (!config) return 'Dispatch';
+    if (this.activeTab() === 'ready_for_dispatch' && this.isAssignOnlyUser()) {
+      return config.assignLabel || config.label;
+    }
+    return config.label;
   }
 
   pageSubtitle(): string {
-    return this.tabConfig(this.activeTab())?.subtitle ?? '';
+    const config = this.tabConfig(this.activeTab());
+    if (!config) return '';
+    if (this.activeTab() === 'ready_for_dispatch' && this.isAssignOnlyUser()) {
+      return config.assignSubtitle || config.subtitle;
+    }
+    return config.subtitle;
+  }
+
+  isAssignOnlyUser(): boolean {
+    return this.canAssign()
+      && !this.auth.hasPermission('production.dispatch.view')
+      && !this.auth.hasPermission('production.dispatch.manage');
   }
 
   tabConfig(tab: DispatchTab) {
@@ -237,6 +280,57 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
   closeChallanPrintDialog(): void {
     this.showChallanPrintDialog.set(false);
     this.challanPrintTargetJob.set(null);
+  }
+
+  canMarkDispatched(job: any): boolean {
+    if (!this.canManage()) return false;
+    return this.isAssignedToCurrentUser(job) || this.auth.hasPermission('jobcards.view_all');
+  }
+
+  openAssignDialog(job: any): void {
+    this.assignTargetJob.set(job);
+    this.selectedDispatchUserId = job?.dispatch_user_id || '';
+    this.showAssignDialog.set(true);
+    this.loadingDispatchUsers.set(true);
+    this.workflowService.getDispatchUsers().subscribe({
+      next: (res) => {
+        this.dispatchUsers.set(res.operators ?? []);
+        this.loadingDispatchUsers.set(false);
+      },
+      error: (err: { error?: { error?: string } }) => {
+        this.loadingDispatchUsers.set(false);
+        this.notification.error(err?.error?.error || 'Failed to load dispatch users.');
+      },
+    });
+  }
+
+  closeAssignDialog(): void {
+    this.showAssignDialog.set(false);
+    this.assignTargetJob.set(null);
+    this.selectedDispatchUserId = '';
+  }
+
+  saveDispatchAssignment(): void {
+    const job = this.assignTargetJob();
+    if (!job) return;
+    if (!this.selectedDispatchUserId) {
+      this.notification.error('Select a dispatch user.');
+      return;
+    }
+
+    this.actionLoading.set(true);
+    this.workflowService.assignDispatch(job.id, Number(this.selectedDispatchUserId)).subscribe({
+      next: () => {
+        this.notification.success('Job assigned to the dispatch user.');
+        this.actionLoading.set(false);
+        this.closeAssignDialog();
+        this.reload$.next();
+      },
+      error: (err: { error?: { error?: string } }) => {
+        this.actionLoading.set(false);
+        this.notification.error(err?.error?.error || 'Failed to assign dispatch user.');
+      },
+    });
   }
 
   confirmMarkDispatched(job: any): void {

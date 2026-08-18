@@ -27,11 +27,35 @@ export class JobCardPrintComponent {
     return value;
   }
 
+  private trimmed(value?: string | null): string {
+    return String(value || '').trim();
+  }
+
+  customerChallanDisplay(): string {
+    return this.trimmed(this.jobCard.customer_challan_no) || this.trimmed(this.jobCard.challan_number);
+  }
+
   billDisplay(): string {
-    if (this.jobCard.our_bill_challan) return this.jobCard.our_bill_challan;
-    if (this.jobCard.bill_number) return this.jobCard.bill_number;
-    if (this.jobCard.invoice_number) return this.jobCard.invoice_number;
-    return 'N/A';
+    const customerChallan = this.customerChallanDisplay();
+    const invoice = this.trimmed(this.jobCard.invoice_number);
+    const bill = this.trimmed(this.jobCard.bill_number);
+    const ourBill = this.trimmed(this.jobCard.our_bill_challan);
+    const challan = this.trimmed(this.jobCard.challan_number);
+
+    const parts: string[] = [];
+    const pushUnique = (value: string) => {
+      if (value && value !== customerChallan && !parts.includes(value)) {
+        parts.push(value);
+      }
+    };
+
+    pushUnique(invoice);
+    pushUnique(bill);
+    pushUnique(ourBill);
+    pushUnique(challan);
+
+    if (parts.length) return parts.join(' / ');
+    return ourBill || challan || 'N/A';
   }
 
   billDateDisplay(): string {

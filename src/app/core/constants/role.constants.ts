@@ -85,6 +85,7 @@ export const JOB_CARD_VIEW_PERMISSIONS = [
   'production.cutting_qc.view',
   'production.bending_qc.view',
   'production.dispatch.view',
+  'production.dispatch.assign',
   'production.charges.view',
   'production.charges.manage',
   'production.invoicing.view',

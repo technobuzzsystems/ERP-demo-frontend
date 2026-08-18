@@ -3,7 +3,9 @@ export type DispatchTab = 'ready_for_dispatch' | 'ready_to_dispatch' | 'dispatch
 export interface DispatchTabConfig {
   key: DispatchTab;
   label: string;
+  assignLabel?: string;
   subtitle: string;
+  assignSubtitle?: string;
   badgeClass: string;
   emptyMessage: string;
 }
@@ -18,9 +20,11 @@ export const DISPATCH_TABS: DispatchTabConfig[] = [
   {
     key: 'ready_for_dispatch',
     label: 'Ready for Dispatch',
-    subtitle: 'Invoiced jobs waiting for delivery challan creation.',
+    assignLabel: 'Assign Dispatch User',
+    subtitle: 'Invoiced jobs assigned to you, waiting for delivery challan.',
+    assignSubtitle: 'Assign invoiced jobs to a dispatch user.',
     badgeClass: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-    emptyMessage: 'No invoiced jobs waiting for delivery challan.',
+    emptyMessage: 'No invoiced jobs waiting for assignment or challan.',
   },
   {
     key: 'ready_to_dispatch',
@@ -41,10 +45,11 @@ export const DISPATCH_TABS: DispatchTabConfig[] = [
 export const DISPATCH_PRODUCTION_MENU = [
   {
     label: 'Ready for Dispatch',
+    assignLabel: 'Assign Dispatch User',
     path: '/production/dispatch/ready-for-dispatch',
     icon: '📋',
     dispatchTab: 'ready_for_dispatch' as DispatchTab,
-    permission: 'production.dispatch.view',
+    permission: ['production.dispatch.view', 'production.dispatch.assign'],
   },
   {
     label: 'Ready to Dispatch',

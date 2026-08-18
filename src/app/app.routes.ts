@@ -111,6 +111,7 @@ export const routes: Routes = [
           'production.charges.view',
           'production.charges.manage',
           'production.dispatch.view',
+          'production.dispatch.assign',
         ])],
         loadComponent: () =>
           import('./features/job-card/pages/job-card-view/job-card-view.component').then(
@@ -298,7 +299,7 @@ export const routes: Routes = [
       },
       {
         path: 'production/dispatch/ready-for-dispatch',
-        canActivate: [permissionGuard('production.dispatch.view')],
+        canActivate: [permissionGuard(['production.dispatch.view', 'production.dispatch.assign'])],
         loadComponent: () => import('./features/dispatch-workflow/pages/dispatch-workflow/dispatch-workflow.component').then(m => m.DispatchWorkflowComponent),
         data: { dispatchTab: 'ready_for_dispatch' },
       },

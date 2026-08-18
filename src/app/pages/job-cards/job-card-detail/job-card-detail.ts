@@ -658,9 +658,9 @@ import {
       </div>
       
       @if (showInvoiceView() && selectedInvoice(); as invoice) {
-        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm no-print"
+        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4 no-print bg-slate-900/50 backdrop-blur-sm"
              (click)="closeInvoiceView()">
-          <div class="w-full rounded-2xl bg-white border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4"
+          <div class="w-full rounded-2xl bg-white border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4 overflow-hidden"
                [class.max-w-md]="isChallan(invoice)"
                [class.max-w-4xl]="!isChallan(invoice)"
                [class.max-h-[90vh]]="!isChallan(invoice)"
@@ -683,11 +683,19 @@ import {
                   }
                 </p>
               </div>
-              <button type="button"
-                      (click)="printSelectedDocument()"
-                      class="shrink-0 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
-                Print
-              </button>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button"
+                        (click)="printSelectedDocument()"
+                        class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+                  Print
+                </button>
+                <button type="button"
+                        (click)="closeInvoiceView()"
+                        class="w-9 h-9 rounded-xl border border-gray-200 text-gray-500 hover:text-gray-900 hover:bg-gray-100 text-xl leading-none flex items-center justify-center"
+                        aria-label="Close">
+                  ×
+                </button>
+              </div>
             </div>
             <div class="rounded-xl border border-gray-200 bg-white"
                  [class.overflow-x-auto]="!isChallan(invoice)"
