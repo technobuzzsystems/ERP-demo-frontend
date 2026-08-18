@@ -93,16 +93,57 @@ import {
         </div>
       </div>
 
-      <div *ngIf="jobCard() as card" class="grid grid-cols-1 lg:grid-cols-3 gap-4 no-print items-start">
-        <!-- Left: Job Card PDF preview and Files -->
-        <div class="lg:col-span-2 space-y-4">
+      <div *ngIf="jobCard() as card" class="grid grid-cols-1 lg:grid-cols-12 gap-6 no-print items-start">
+        <!-- Left: Job Card PDF preview, Workflow, Timeline -->
+        <div class="lg:col-span-8 space-y-6">
           <div class="overflow-x-auto">
             <app-job-card-print [jobCard]="card"></app-job-card-print>
+          </div>
+
+          <!-- Production Workflow -->
+          <div *ngIf="!showLimitedDispatchView() && !isOperator()" class="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-4">
+            <h3 class="font-semibold text-sm text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-3">Production Workflow</h3>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-4 text-xs font-medium">
+              <ng-container *ngFor="let stage of ['Design', 'Cutting', 'Cutting QC', 'Bending', 'Bending QC', 'Dispatch']">
+                <div class="flex flex-col gap-1 p-3 rounded-xl border border-gray-100 bg-gray-50/50" *ngIf="getStageStatus(stage) !== 'Not Required'">
+                  <span class="text-gray-500 uppercase tracking-wider text-[10px]">{{ stage }}</span>
+                  <span class="text-sm font-bold" [ngClass]="{
+                    'text-emerald-600': getStageStatus(stage) === 'Completed',
+                    'text-amber-600': getStageStatus(stage) === 'In Progress',
+                    'text-red-600': getStageStatus(stage) === 'Paused',
+                    'text-gray-400': getStageStatus(stage) === 'Pending'
+                  }">
+                    {{ getStageStatus(stage) === 'Completed' ? '✓ Completed' : 
+                       getStageStatus(stage) === 'In Progress' ? '● In Progress' : 
+                       getStageStatus(stage) === 'Paused' ? '⏸ Paused' : '— Pending' }}
+                  </span>
+                </div>
+              </ng-container>
+            </div>
+          </div>
+
+          <!-- Activity Timeline (Production Pauses) -->
+          <div *ngIf="stopLogs().length > 0" class="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-4">
+            <h3 class="font-semibold text-sm text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-3">Activity Timeline</h3>
+            <div class="space-y-3 text-xs">
+              <div *ngFor="let log of stopLogs()" class="flex flex-col border border-gray-100 rounded-xl p-3 bg-gray-50/50 gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-gray-900 text-sm">{{ log.stage }} Stopped: {{ log.stop_reason }}</span>
+                  <span class="text-gray-500 font-medium">{{ displayDate(log.stopped_at) }}</span>
+                </div>
+                <div *ngIf="log.stop_reason_note" class="text-gray-600">{{ log.stop_reason_note }}</div>
+                <div class="flex items-center justify-between border-t border-gray-100 pt-2 mt-1">
+                  <span class="text-gray-500">By: {{ log.stoppedByUser?.name || 'Unknown' }}</span>
+                  <span *ngIf="log.resumed_at" class="text-emerald-600 font-semibold">Resumed: {{ displayDate(log.resumed_at) }} ({{ log.resumedByUser?.name || 'Unknown' }})</span>
+                  <span *ngIf="!log.resumed_at" class="text-amber-600 font-semibold">Currently Paused</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
         <!-- Right: Assignments and Files -->
-        <div class="space-y-4">
+        <div class="lg:col-span-4 space-y-4 sticky top-6">
           <!-- Uploaded Files moved to top right -->
           <div *ngIf="!showLimitedDispatchView()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Uploaded Files</h3>
@@ -143,9 +184,7 @@ import {
                 </div>
                 <a *ngIf="card.drawing.file_path" [href]="fileUrl(card.drawing.file_path)" target="_blank" class="shrink-0 text-emerald-500 hover:text-emerald-600 font-semibold">Open</a>
               </div>
-              <div *ngIf="isImage(card.drawing.filename) && card.drawing.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200">
-                <img [src]="fileUrl(card.drawing.file_path)" alt="Drawing preview" class="w-full h-auto max-h-64 object-contain bg-white">
-              </div>
+
             </div>
 
             <div class="grid grid-cols-1 gap-3">
@@ -178,9 +217,7 @@ import {
                     </div>
                   </div>
                 </div>
-                <div *ngIf="isImage(file.filename) && file.file_path" class="mt-2 rounded-md overflow-hidden border border-gray-200 bg-white flex items-center justify-center">
-                  <img [src]="fileUrl(file.file_path)" alt="Attachment preview" class="w-full h-auto max-h-48 object-contain">
-                </div>
+
               </div>
             </div>
           </div>
@@ -371,27 +408,7 @@ import {
             </button>
           </div>
 
-          <!-- Production Status -->
-          <div *ngIf="!showLimitedDispatchView() && !isOperator()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
-            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Production Status</h3>
-            <div class="space-y-2 text-[11px] font-medium">
-              <ng-container *ngFor="let stage of ['Design', 'Cutting', 'Cutting QC', 'Bending', 'Bending QC', 'Dispatch']">
-                <div class="flex justify-between items-center" *ngIf="getStageStatus(stage) !== 'Not Required'">
-                  <span class="text-gray-600">{{ stage }}</span>
-                  <span [ngClass]="{
-                    'text-emerald-500': getStageStatus(stage) === 'Completed',
-                    'text-amber-500': getStageStatus(stage) === 'In Progress',
-                    'text-red-500': getStageStatus(stage) === 'Paused',
-                    'text-gray-400': getStageStatus(stage) === 'Pending'
-                  }">
-                    {{ getStageStatus(stage) === 'Completed' ? '✓ Completed' : 
-                       getStageStatus(stage) === 'In Progress' ? '● In Progress' : 
-                       getStageStatus(stage) === 'Paused' ? '⏸ Paused' : '— Pending' }}
-                  </span>
-                </div>
-              </ng-container>
-            </div>
-          </div>
+
 
           <!-- Production Assignment -->
           <div *ngIf="!showLimitedDispatchView() && !isOperator()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
@@ -546,23 +563,7 @@ import {
               </div>
             </div>
 
-            <div *ngIf="stopLogs().length > 0" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
-              <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Production Pauses</h3>
-              <div class="space-y-2 text-[11px]">
-                <div *ngFor="let log of stopLogs()" class="flex flex-col border border-gray-100 rounded-lg p-2 bg-gray-50/50 gap-1">
-                  <div class="flex items-center justify-between">
-                    <span class="font-bold text-gray-900">{{ log.stage }} Stopped: {{ log.stop_reason }}</span>
-                    <span class="text-gray-500">{{ displayDate(log.stopped_at) }}</span>
-                  </div>
-                  <div *ngIf="log.stop_reason_note" class="text-gray-600 text-[10px]">{{ log.stop_reason_note }}</div>
-                  <div class="flex items-center justify-between border-t border-gray-100 pt-1 mt-1">
-                    <span class="text-gray-500">By: {{ log.stoppedByUser?.name || 'Unknown' }}</span>
-                    <span *ngIf="log.resumed_at" class="text-emerald-600 font-semibold">Resumed: {{ displayDate(log.resumed_at) }} ({{ log.resumedByUser?.name || 'Unknown' }})</span>
-                    <span *ngIf="!log.resumed_at" class="text-amber-600 font-semibold">Currently Paused</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+
 
             <div *ngIf="(sortedInvoices().length > 0 || jobCard()?.taxInvoice) && canViewInvoices()" class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
               <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2">Billing</h3>
