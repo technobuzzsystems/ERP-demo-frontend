@@ -75,24 +75,6 @@ interface InquiryListResponse {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="h-full bg-slate-50 flex flex-col relative overflow-hidden">
-      <!-- 1. PAGE HEADER -->
-      <div class="px-6 py-4 flex items-center justify-between border-b border-slate-200 bg-white shadow-sm z-10 shrink-0">
-        <div>
-          <h1 class="text-xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-            Inquiries <span class="text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded text-xs font-bold uppercase tracking-widest border border-emerald-100">Hindustan ERP</span>
-          </h1>
-        </div>
-        <div class="flex items-center gap-4">
-          <div class="text-sm font-medium text-slate-500 border-r border-slate-200 pr-4">{{ today | date:'dd MMM yyyy' }}</div>
-          <button class="relative text-slate-400 hover:text-slate-600 transition-colors">
-            <span class="material-symbols-outlined text-[20px]">notifications</span>
-            <span class="absolute top-0 right-0 w-2 h-2 bg-rose-500 rounded-full border-2 border-white"></span>
-          </button>
-          <div class="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-slate-600 font-bold text-xs uppercase border border-slate-300">
-            AD
-          </div>
-        </div>
-      </div>
 
       <!-- 2. SUMMARY SECTION & 3. SEARCH + FILTER BAR (Combined Header Area) -->
       <div class="px-6 py-3 bg-white border-b border-slate-200 shadow-[0_4px_20px_-15px_rgba(0,0,0,0.1)] z-10 shrink-0 flex flex-col gap-3">
@@ -147,7 +129,7 @@ interface InquiryListResponse {
       </div>
 
       <!-- 4. MAIN INQUIRY LIST -->
-      <div class="flex-1 overflow-auto p-6">
+      <div class="flex-1 flex flex-col p-6 min-h-0">
         
         <!-- Loading State -->
         <div *ngIf="loading()" class="flex items-center justify-center h-40">
@@ -161,7 +143,7 @@ interface InquiryListResponse {
         </div>
 
         <!-- Compact Table Layout -->
-        <div *ngIf="!loading() && inquiries().length > 0" class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
+        <div *ngIf="!loading() && inquiries().length > 0" class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col flex-1 min-h-0">
           
           <!-- Table Header -->
           <div class="grid grid-cols-12 gap-4 px-5 py-3 border-b border-slate-200 bg-slate-50 text-[11px] font-extrabold text-slate-500 uppercase tracking-widest shrink-0">
@@ -175,7 +157,7 @@ interface InquiryListResponse {
           </div>
           
           <!-- Table Body -->
-          <div class="flex flex-col divide-y divide-slate-100">
+          <div class="flex-1 overflow-y-auto flex flex-col divide-y divide-slate-100 relative">
             <div *ngFor="let inq of inquiries(); trackBy: trackInquiry" 
                  class="grid grid-cols-12 gap-4 px-5 py-3 items-center hover:bg-slate-50/80 transition-colors cursor-pointer"
                  [class.bg-emerald-50]="selectedDetailInquiry()?.id === inq.id"
@@ -337,14 +319,6 @@ interface InquiryListResponse {
             </div>
           </div>
 
-          <!-- Action Button -->
-          <div>
-            <button *ngIf="selectedDetailInquiry()?.status === 'Received'" (click)="approveInquiry(selectedDetailInquiry()!.id)" 
-              class="w-full mt-3 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-sm font-bold transition-colors">
-              Approve & Register Customer
-            </button>
-          </div>
-
           <!-- Drawings -->
           <div>
             <div class="flex items-center justify-between border-b border-slate-200 pb-1 mb-3">
@@ -355,7 +329,7 @@ interface InquiryListResponse {
             </div>
             
             <div *ngIf="(selectedDetailInquiry()?.drawings?.length || 0) === 0" class="text-sm font-medium text-slate-500 italic bg-slate-50 p-3 rounded-lg border border-slate-100 text-center">
-              No drawings uploaded yet.
+              No drawings uploaded yet. Please upload a drawing to create a quotation.
             </div>
 
             <div *ngFor="let draw of selectedDetailInquiry()?.drawings; trackBy: trackDrawing" class="bg-white border border-slate-200 rounded-lg p-3 shadow-sm mb-2 hover:border-slate-300 transition-colors">
@@ -401,6 +375,14 @@ interface InquiryListResponse {
                 </button>
               </div>
             </div>
+          </div>
+
+          <!-- Action Button -->
+          <div>
+            <button *ngIf="selectedDetailInquiry()?.status === 'Received'" (click)="approveInquiry(selectedDetailInquiry()!.id)" 
+              class="w-full mt-3 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-sm font-bold transition-colors">
+              Approve & Register Customer
+            </button>
           </div>
 
         </div>

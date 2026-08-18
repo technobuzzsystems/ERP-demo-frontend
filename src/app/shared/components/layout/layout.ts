@@ -1,10 +1,12 @@
-import { Component, inject, signal, computed, OnInit, OnDestroy, Input } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, OnDestroy, Input, HostListener, ElementRef } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet, NavigationEnd } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { filter, Subscription } from 'rxjs';
+import { FormsModule } from '@angular/forms';
+import { filter, Subscription, Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { PageTitleService } from '../../../core/services/page-title.service';
+import { GlobalSearchService, GlobalSearchResult } from '../../../core/services/global-search.service';
 
 import { PRODUCTION_STAGES } from '../../../features/production/constants/production-stages.config';
 import { CUTTING_PRODUCTION_MENU } from '../../../features/cutting-workflow/constants/cutting-workflow.config';
@@ -118,6 +120,7 @@ export class SidebarIconComponent {
   standalone: true,
   imports: [
     CommonModule, 
+    FormsModule,
     RouterOutlet, 
     RouterLink, 
     RouterLinkActive,
@@ -260,9 +263,45 @@ export class SidebarIconComponent {
               </div>
 
               <!-- Search Bar -->
-              <div class="relative w-full max-w-sm">
+              <div class="relative w-full max-w-sm" #searchContainer>
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 material-symbols-outlined text-[18px]">search</span>
-                <input type="text" placeholder="Search everywhere..." class="w-full bg-gray-50 border border-gray-200 text-sm rounded-lg pl-9 pr-4 py-2 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all placeholder:text-gray-400">
+                <input type="text" 
+                       [(ngModel)]="globalSearchQuery"
+                       (ngModelChange)="onGlobalSearchChange($event)"
+                       (focus)="onSearchFocus()"
+                       placeholder="Search everywhere..." 
+                       class="w-full bg-gray-50 border border-gray-200 text-sm rounded-lg pl-9 pr-4 py-2 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all placeholder:text-gray-400">
+                
+                <!-- Search Results Dropdown -->
+                <div *ngIf="isSearchDropdownOpen" class="absolute top-full left-0 right-0 mt-2 bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden z-50 max-h-[400px] overflow-y-auto">
+                  <div *ngIf="isSearchLoading" class="p-4 text-center text-sm text-gray-500">
+                    <span class="w-5 h-5 rounded-full border-2 border-gray-200 border-t-primary-500 animate-spin inline-block mb-2"></span>
+                    <p>Searching...</p>
+                  </div>
+                  
+                  <div *ngIf="!isSearchLoading && globalSearchResults.length === 0 && globalSearchQuery.length >= 2" class="p-4 text-center text-sm text-gray-500">
+                    No results found for "{{ globalSearchQuery }}"
+                  </div>
+
+                  <ng-container *ngIf="!isSearchLoading && globalSearchResults.length > 0">
+                    <div *ngFor="let result of globalSearchResults" 
+                         (click)="onSearchResultClick(result)"
+                         class="p-3 border-b border-gray-50 hover:bg-gray-50 cursor-pointer transition-colors last:border-b-0 flex items-start gap-3">
+                      <div class="mt-0.5 shrink-0">
+                        <span *ngIf="result.type === 'JobCard'" class="material-symbols-outlined text-blue-500 text-[18px]">content_paste</span>
+                        <span *ngIf="result.type === 'Customer'" class="material-symbols-outlined text-emerald-500 text-[18px]">person</span>
+                        <span *ngIf="result.type === 'Inquiry'" class="material-symbols-outlined text-purple-500 text-[18px]">mail</span>
+                      </div>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-2">
+                          <h4 class="text-sm font-semibold text-gray-900 truncate">{{ result.title }}</h4>
+                          <span *ngIf="result.status" class="text-[10px] uppercase font-bold text-gray-500 shrink-0">{{ result.status }}</span>
+                        </div>
+                        <p class="text-xs text-gray-500 truncate mt-0.5">{{ result.subtitle }}</p>
+                      </div>
+                    </div>
+                  </ng-container>
+                </div>
               </div>
             </div>
 
@@ -429,10 +468,26 @@ export class LayoutComponent implements OnInit, OnDestroy {
   sidebarOpen = signal<boolean>(false);
   expandedGroups = signal<Set<string>>(new Set());
 
+  // Global Search
+  globalSearchQuery = '';
+  isSearchDropdownOpen = false;
+  isSearchLoading = false;
+  globalSearchResults: GlobalSearchResult[] = [];
+  private searchSubject = new Subject<string>();
+  private globalSearchService = inject(GlobalSearchService);
+
   menuSections = computed(() => {
     this.auth.permissions();
     return this.buildMenuSections();
   });
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent) {
+    const target = event.target as HTMLElement;
+    if (!target.closest('.relative.w-full.max-w-sm')) {
+      this.isSearchDropdownOpen = false;
+    }
+  }
 
   ngOnInit() {
     this.autoExpandActiveGroup(this.router.url);
@@ -442,7 +497,30 @@ export class LayoutComponent implements OnInit, OnDestroy {
         this.autoExpandActiveGroup(event.urlAfterRedirects);
         this.closeMobileSidebar();
         this.notificationsOpen.set(false);
+        this.isSearchDropdownOpen = false;
       });
+
+    this.searchSubject.pipe(
+      debounceTime(300),
+      distinctUntilChanged()
+    ).subscribe(query => {
+      if (query.trim().length < 2) {
+        this.globalSearchResults = [];
+        this.isSearchLoading = false;
+        return;
+      }
+      this.isSearchLoading = true;
+      this.globalSearchService.search(query).subscribe({
+        next: (res) => {
+          this.globalSearchResults = res.results || [];
+          this.isSearchLoading = false;
+        },
+        error: () => {
+          this.globalSearchResults = [];
+          this.isSearchLoading = false;
+        }
+      });
+    });
 
     if (isDesignerRole(this.auth)) {
       this.designerDashboard.load();
@@ -450,6 +528,23 @@ export class LayoutComponent implements OnInit, OnDestroy {
     if (this.isAdminUser()) {
       this.adminNotificationService.load();
     }
+  }
+
+  onGlobalSearchChange(query: string) {
+    this.searchSubject.next(query);
+    this.isSearchDropdownOpen = query.trim().length >= 2;
+  }
+
+  onSearchFocus() {
+    if (this.globalSearchQuery.trim().length >= 2) {
+      this.isSearchDropdownOpen = true;
+    }
+  }
+
+  onSearchResultClick(result: GlobalSearchResult) {
+    this.router.navigateByUrl(result.route);
+    this.isSearchDropdownOpen = false;
+    // We intentionally do NOT clear this.globalSearchQuery to keep the search box active as requested by the user.
   }
 
   toggleNotifications(): void {
