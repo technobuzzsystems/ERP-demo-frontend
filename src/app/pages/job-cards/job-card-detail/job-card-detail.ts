@@ -11,7 +11,7 @@ import { InvoicePrintComponent } from '../../../features/invoicing-workflow/comp
 import { billingStatusLabel } from '../../../features/invoicing-workflow/models/invoice.model';
 import { ChallanPrintComponent } from '../../../features/dispatch-workflow/components/challan-print/challan-print.component';
 import { CuttingQualityCheckReportComponent } from '../../../features/cutting-qc-workflow/pages/cutting-quality-check-report/cutting-quality-check-report.component';
-import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, hasProductionReport, meetsCuttingReleaseRequirements, getAttachmentTypeLabel, resolveInvoiceSubtotal } from '../../../features/job-card/models/job-card.model';
+import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, hasProductionReport, meetsCuttingReleaseRequirements, getAttachmentTypeLabel, resolveInvoiceSubtotal, jobHasPurchaseOrder } from '../../../features/job-card/models/job-card.model';
 import { JobCardService } from '../../../features/job-card/services/job-card.service';
 import { hasOperationalPermissions, isAdminRole, isDispatchSupervisorRole, canViewJobCharges } from '../../../core/constants/role.constants';
 import { resolveFileUrl } from '../../../core/utils/file-url.util';
@@ -30,7 +30,11 @@ import {
     .print-only { display: none; }
     @media print {
       .no-print { display: none !important; }
-      .print-only { display: block !important; }
+      .print-only {
+        display: block !important;
+        width: 100%;
+        min-height: calc(297mm - 16mm);
+      }
     }
   `],
   template: `
@@ -181,8 +185,8 @@ import {
             </div>
           </div>
 
-          <!-- Admin charge inputs -->
-          <div *ngIf="canViewCharges() && !showLimitedDispatchView() && hasProductionReportFile()"
+          <!-- Admin charge inputs (jobs without a PO only) -->
+          <div *ngIf="canViewCharges() && !showLimitedDispatchView() && !jobHasPo() && hasProductionReportFile()"
                class="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-3 text-[11px]">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-slate-100 pb-2 flex items-center gap-2">
               <span class="material-symbols-outlined text-slate-600 text-[16px]">tune</span>
@@ -220,8 +224,8 @@ import {
             </button>
           </div>
 
-          <!-- Job Cost Breakdown -->
-          <div *ngIf="canViewCharges() && !showLimitedDispatchView() && showCostBreakdown() && hasProductionReportFile()"
+          <!-- Job Cost Breakdown (jobs without a PO only) -->
+          <div *ngIf="canViewCharges() && !showLimitedDispatchView() && !jobHasPo() && showCostBreakdown() && hasProductionReportFile()"
                class="p-4 rounded-xl bg-white border border-emerald-100 shadow-sm space-y-2 text-[11px]">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-emerald-50 pb-2 flex items-center gap-2">
               <span class="material-symbols-outlined text-emerald-600 text-[16px]">calculate</span>
@@ -335,8 +339,8 @@ import {
             </ng-container>
           </div>
 
-          <!-- Add Charges (when job is in Charges stage) -->
-          <div *ngIf="canViewCharges() && !showLimitedDispatchView() && canManageCharges() && card.status === 'Charges'"
+          <!-- Add Charges (when job without PO is in Charges stage) -->
+          <div *ngIf="canViewCharges() && !showLimitedDispatchView() && canManageCharges() && card.status === 'Charges' && !jobHasPo()"
                class="p-4 rounded-xl bg-white border-2 border-amber-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-amber-100 pb-2 flex items-center gap-2">
               <span class="material-symbols-outlined text-amber-600 text-[16px]">payments</span>
@@ -598,17 +602,40 @@ import {
               </div>
             </div>
 
-          <div *ngIf="canManageInvoicing() && jobCard()?.billing_status !== 'FULLY_INVOICED' && (jobCard()?.status === 'Invoicing' || jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Completed')" 
+          <div *ngIf="canManageInvoicing() && jobCard()?.billing_status !== 'FULLY_INVOICED' && canIssueInvoice()" 
                class="p-4 rounded-xl bg-white border border-gray-200 shadow-sm space-y-3">
             <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-2 flex items-center gap-2">
               <span>🧾</span> Generate Finance Invoice
             </h3>
             
             <form (ngSubmit)="generateInvoice()" class="space-y-3 text-[11px]">
-              <div>
-                <label class="block text-gray-500 mb-1">Subtotal Amount (₹)</label>
-                <input type="number" [(ngModel)]="invoiceSubtotal" name="invoiceSubtotal" required class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500">
-              </div>
+              <ng-container *ngIf="jobHasPo(); else invoiceSubtotalOnly">
+                <p class="text-[10px] text-gray-500">
+                  This job has a PO. Enter quantity and unit price to create the invoice. It will not go through Add Charges.
+                </p>
+                <div>
+                  <label class="block text-gray-500 mb-1">Quantity (parts) <span class="text-rose-500">*</span></label>
+                  <input type="number" min="1" step="1" [(ngModel)]="invoiceQty" name="invoiceQty" required
+                         class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                  <label class="block text-gray-500 mb-1">Unit Price (₹) <span class="text-rose-500">*</span></label>
+                  <input type="number" min="0.01" step="0.01" [(ngModel)]="invoiceUnitPrice" name="invoiceUnitPrice" required
+                         class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500"
+                         placeholder="Price per part">
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <div class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">Subtotal</div>
+                  <div class="text-2xl font-black text-emerald-700 mt-0.5">₹{{ invoiceLineTotal() | number:'1.2-2' }}</div>
+                  <div class="text-[10px] text-emerald-700/80 mt-1">{{ invoiceQty || 0 }} parts × ₹{{ (invoiceUnitPrice || 0) | number:'1.2-2' }}</div>
+                </div>
+              </ng-container>
+              <ng-template #invoiceSubtotalOnly>
+                <div>
+                  <label class="block text-gray-500 mb-1">Subtotal Amount (₹)</label>
+                  <input type="number" [(ngModel)]="invoiceSubtotal" name="invoiceSubtotal" required class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none focus:border-emerald-500">
+                </div>
+              </ng-template>
               <div>
                 <label class="block text-gray-500 mb-1">Invoice Type</label>
                 <select [(ngModel)]="invoiceType" name="invoiceType" required class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 focus:border-emerald-500">
@@ -734,6 +761,8 @@ export class JobCardDetailComponent implements OnInit {
   // Invoice variables
   invoiceSubtotal: number = 0;
   invoiceType: string = 'Tax Invoice';
+  invoiceQty: number | null = null;
+  invoiceUnitPrice: number | null = null;
 
   chargeQty: number | null = null;
   chargeUnitPrice: number | null = null;
@@ -869,6 +898,25 @@ export class JobCardDetailComponent implements OnInit {
 
   canManageInvoicing(): boolean {
     return this.auth.hasPermission('production.invoicing.manage');
+  }
+
+  jobHasPo(): boolean {
+    return jobHasPurchaseOrder(this.jobCard());
+  }
+
+  canIssueInvoice(): boolean {
+    const card = this.jobCard();
+    if (!card) return false;
+    if (card.status === 'Invoicing' || card.status === 'Dispatch' || card.status === 'Completed') {
+      return true;
+    }
+    return this.jobHasPo() && card.status === 'Charges';
+  }
+
+  invoiceLineTotal(): number {
+    const qty = Number(this.invoiceQty) || 0;
+    const price = Number(this.invoiceUnitPrice) || 0;
+    return Math.round(qty * price * 100) / 100;
   }
 
   canViewCharges(): boolean {
@@ -1673,15 +1721,17 @@ export class JobCardDetailComponent implements OnInit {
         this.jobCard.set(res);
         this.chargeQty = this.resolveChargeQuantity(res);
         this.chargeUnitPrice = res.unit_price != null ? Number(res.unit_price) : null;
+        this.invoiceQty = this.chargeQty;
+        this.invoiceUnitPrice = this.chargeUnitPrice;
         this.initChargeInputs(res);
         this.applyStoredCostBreakdown(res);
-        if (res.status === 'Charges') {
+        if (res.status === 'Charges' && !jobHasPurchaseOrder(res)) {
           const storedTotal = Number(res.total_job_cost) || Number(res.charges_amount) || 0;
           if (storedTotal > 0) {
             this.syncChargesFromTotalJobCost(storedTotal, res);
           }
         }
-        if (this.hasProductionReportFile()) {
+        if (this.hasProductionReportFile() && !jobHasPurchaseOrder(res)) {
           if (this.hasInvalidStoredCuttingSize(res)) {
             this.loadCostBreakdown(Number(id), { forceReparse: true });
           } else {
@@ -1781,7 +1831,7 @@ export class JobCardDetailComponent implements OnInit {
           + (Number(res.punchCost) || 0)
           + (Number(res.bendingCost) || 0)
         );
-        if (card?.status === 'Charges' && autoTotal > 0) {
+        if (card?.status === 'Charges' && autoTotal > 0 && !jobHasPurchaseOrder(card)) {
           this.syncChargesFromTotalJobCost(autoTotal, card);
         }
       },
@@ -1874,24 +1924,42 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   generateInvoice() {
-    if (this.invoiceSubtotal <= 0) {
+    const isPoJob = this.jobHasPo();
+    const subtotal = isPoJob ? this.invoiceLineTotal() : this.invoiceSubtotal;
+
+    if (isPoJob) {
+      if (this.invoiceQty == null || Number.isNaN(Number(this.invoiceQty)) || Number(this.invoiceQty) <= 0) {
+        this.notification.error('Please enter a valid quantity.');
+        return;
+      }
+      if (this.invoiceUnitPrice == null || Number.isNaN(Number(this.invoiceUnitPrice)) || Number(this.invoiceUnitPrice) <= 0) {
+        this.notification.error('Please enter a valid unit price.');
+        return;
+      }
+    }
+
+    if (subtotal <= 0) {
       this.notification.error('Invoice subtotal must be greater than zero.');
       return;
     }
 
-    const payload = {
+    const payload: Record<string, unknown> = {
       job_card_id: this.jobCard().id,
       customer_id: this.jobCard().customer_id,
       invoice_type: this.invoiceType,
-      subtotal: this.invoiceSubtotal
+      subtotal,
     };
+    if (isPoJob) {
+      payload['quantity'] = Number(this.invoiceQty);
+      payload['unit_price'] = Number(this.invoiceUnitPrice);
+    }
 
     this.api.post<any>('invoices', payload).subscribe({
       next: () => {
         this.notification.success('Invoice issued successfully!');
         this.loadJobCard();
       },
-      error: () => this.notification.error('Invoice generation failed.')
+      error: (err) => this.notification.error(err?.error?.error || 'Invoice generation failed.')
     });
   }
 

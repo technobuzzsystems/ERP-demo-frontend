@@ -87,6 +87,8 @@ interface DashboardData {
   totalOutstanding?: number;
   activeJobCards: number;
   pendingChargesCount: number;
+  pendingInvoicingCount?: number;
+  createdInvoicesCount?: number;
   pendingInquiries: number;
   totalCustomers: number;
   blockedCustomersCount?: number;
@@ -133,9 +135,9 @@ interface DashboardData {
         <!-- Core KPI Statistics Grid -->
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 sm:gap-5">
           
-          <!-- Card 1: Active Job Cards -->
-          @if (hasPermission('jobcards.view') || isAdmin()) {
-            <a routerLink="/job-cards"
+          <!-- Card 1: Active Job Cards (shop floor) -->
+          @if ((hasPermission('jobcards.view') || isAdmin()) && !isBillingOnlyUser()) {
+            <a [routerLink]="jobRegisterLink()"
                class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-emerald-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Job Cards</span>
@@ -151,6 +153,66 @@ interface DashboardData {
                 <div class="flex items-center gap-2 mt-1.5 text-[11px] text-slate-500">
                   <span class="font-semibold text-emerald-700">{{ dashboardData()?.jobsInCutting || 0 }}</span> in Cutting •
                   <span class="font-semibold text-blue-700">{{ dashboardData()?.jobsInBending || 0 }}</span> in Bending
+                </div>
+              </div>
+            </a>
+          }
+
+          @if (isBillingOnlyUser() && canViewCharges()) {
+            <a routerLink="/production/charges"
+               class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-amber-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pending Charges</span>
+                <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-100 group-hover:bg-amber-100 transition-colors">
+                  <span class="material-symbols-outlined text-[20px]">payments</span>
+                </div>
+              </div>
+              <div class="mt-3">
+                <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                  {{ pendingChargesTotal() }}
+                </div>
+                <div class="mt-1.5 text-[11px] text-slate-500 font-medium">
+                  Jobs waiting for add charges
+                </div>
+              </div>
+            </a>
+          }
+
+          @if (isBillingOnlyUser() && hasPermission('production.invoicing.view')) {
+            <a routerLink="/production/invoicing/pending"
+               class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-emerald-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pending Invoicing</span>
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-100 group-hover:bg-emerald-100 transition-colors">
+                  <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+                </div>
+              </div>
+              <div class="mt-3">
+                <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                  {{ pendingInvoicingTotal() }}
+                </div>
+                <div class="mt-1.5 text-[11px] text-slate-500 font-medium">
+                  Jobs ready to invoice
+                </div>
+              </div>
+            </a>
+          }
+
+          @if (isBillingOnlyUser() && hasPermission('production.invoicing.view')) {
+            <a routerLink="/production/invoicing/created"
+               class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-blue-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Created Invoices</span>
+                <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center border border-blue-100 group-hover:bg-blue-100 transition-colors">
+                  <span class="material-symbols-outlined text-[20px]">description</span>
+                </div>
+              </div>
+              <div class="mt-3">
+                <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                  {{ dashboardData()?.createdInvoicesCount || 0 }}
+                </div>
+                <div class="mt-1.5 text-[11px] text-slate-500 font-medium">
+                  Invoices already generated
                 </div>
               </div>
             </a>
@@ -340,26 +402,33 @@ interface DashboardData {
         }
 
         <!-- Production Workflow Pipeline with Direct Navigation to Job Cards -->
-        @if (hasPermission('production.view') || isAdmin()) {
+        @if (hasPermission('production.view') || isAdmin() || isBillingOnlyUser()) {
           <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
-                <h2 class="text-sm sm:text-base font-bold text-slate-900">Production Workflow Pipeline</h2>
-                <p class="text-xs text-slate-400 mt-0.5">Click any stage to view matching job cards in the Job Cards screen</p>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900">
+                  {{ isBillingOnlyUser() ? 'Billing Queue' : 'Production Workflow Pipeline' }}
+                </h2>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  {{ isBillingOnlyUser()
+                    ? 'Jobs waiting for charges or invoice'
+                    : 'Click any stage to view matching job cards in the Job Cards screen' }}
+                </p>
               </div>
 
               <div class="flex items-center gap-2">
-                <a routerLink="/job-cards"
+                <a [routerLink]="jobRegisterLink()"
                    class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer">
-                  <span>View All Job Cards</span>
+                  <span>{{ isBillingOnlyUser() ? 'Open Invoicing' : 'View All Job Cards' }}</span>
                   <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
                 </a>
               </div>
             </div>
 
-            <!-- 8 Pipeline Stage Cards -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-              @for (stage of dashboardData()?.pipeline; track stage.key) {
+            <!-- Pipeline Stage Cards -->
+            <div class="grid gap-2.5"
+                 [ngClass]="isBillingOnlyUser() ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-8'">
+              @for (stage of visiblePipeline(); track stage.key) {
                 <div (click)="navigateToStageJobCards(stage)"
                      class="p-3 rounded-xl border border-slate-200/80 bg-slate-50/40 hover:bg-emerald-50/40 hover:border-emerald-300 hover:shadow-sm transition-all text-left flex flex-col justify-between cursor-pointer select-none relative group">
                   
@@ -423,6 +492,8 @@ interface DashboardData {
                       <h3 class="font-bold text-slate-900 text-sm sm:text-base">
                         @if (selectedStage()) {
                           {{ selectedStage()?.label }} Jobs
+                        } @else if (isBillingOnlyUser()) {
+                          Jobs Awaiting Billing
                         } @else {
                           Live Active Jobs
                         }
@@ -434,6 +505,8 @@ interface DashboardData {
                     <p class="text-xs text-slate-400 mt-0.5">
                       @if (selectedStage()) {
                         Showing top 10 job cards at the <strong>{{ selectedStage()?.label }}</strong> stage.
+                      } @else if (isBillingOnlyUser()) {
+                        Jobs waiting for add charges or invoice (showing top 10).
                       } @else {
                         Real-time status of jobs currently on the shop floor (showing top 10).
                       }
@@ -448,9 +521,9 @@ interface DashboardData {
                         <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
                       </button>
                     } @else {
-                      <a routerLink="/job-cards"
+                      <a [routerLink]="jobRegisterLink()"
                          class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 transition-colors cursor-pointer">
-                        View All in Register →
+                        {{ isBillingOnlyUser() ? 'Open invoicing queue →' : 'View All in Register →' }}
                       </a>
                     }
                   </div>
@@ -505,6 +578,8 @@ interface DashboardData {
                           <td colspan="5" class="py-10 text-center text-slate-400 text-xs">
                             @if (selectedStage()) {
                               No active jobs in <strong>{{ selectedStage()?.label }}</strong> stage right now.
+                            } @else if (isBillingOnlyUser()) {
+                              No jobs are waiting for charges or invoicing.
                             } @else {
                               No active jobs currently in production.
                             }
@@ -517,7 +592,7 @@ interface DashboardData {
                   @if (totalMatchingJobsCount() > 10) {
                     <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                       <span>Showing top <strong>10</strong> of <strong>{{ totalMatchingJobsCount() }}</strong> active jobs</span>
-                      <a routerLink="/job-cards" class="font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
+                      <a [routerLink]="jobRegisterLink()" class="font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
                         <span>View all {{ totalMatchingJobsCount() }} in register</span>
                         <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
                       </a>
@@ -864,17 +939,39 @@ export class DashboardComponent implements OnInit {
     return stages.find(s => s.key === key) || null;
   });
 
+  public visiblePipeline = computed(() => {
+    const pipeline = this.dashboardData()?.pipeline || [];
+    if (this.isBillingOnlyUser()) {
+      return pipeline.filter(s => s.key === 'charges' || s.key === 'invoicing');
+    }
+    return pipeline;
+  });
+
+  public billingJobs = computed(() => {
+    const stages = this.visiblePipeline();
+    return stages.flatMap(stage => stage.jobs || []);
+  });
+
   public totalMatchingJobsCount = computed(() => {
     const stage = this.selectedStage();
     if (stage && stage.jobs) {
       return stage.count || stage.jobs.length;
+    }
+    if (this.isBillingOnlyUser()) {
+      return this.billingJobs().length;
     }
     return this.dashboardData()?.activeJobCards || this.dashboardData()?.criticalJobs?.length || 0;
   });
 
   public displayedJobs = computed(() => {
     const stage = this.selectedStage();
-    const list = (stage && stage.jobs) ? stage.jobs : (this.dashboardData()?.criticalJobs || []);
+    if (stage && stage.jobs) {
+      return stage.jobs.slice(0, 10);
+    }
+    if (this.isBillingOnlyUser()) {
+      return this.billingJobs().slice(0, 10);
+    }
+    const list = this.dashboardData()?.criticalJobs || [];
     return list.slice(0, 10);
   });
 
@@ -907,6 +1004,41 @@ export class DashboardComponent implements OnInit {
     return hasOperationalPermissions(this.auth);
   }
 
+  isBillingUser(): boolean {
+    return this.hasPermission('production.charges.view')
+      || this.hasPermission('production.charges.manage')
+      || this.hasPermission('production.invoicing.view')
+      || this.hasPermission('production.invoicing.manage');
+  }
+
+  isBillingOnlyUser(): boolean {
+    return this.isBillingUser() && !this.isAdmin() && !this.hasPermission('production.view');
+  }
+
+  canLoadDashboard(): boolean {
+    return this.isAdmin()
+      || this.hasPermission('production.view')
+      || this.hasPermission('jobcards.view')
+      || this.isBillingUser();
+  }
+
+  jobRegisterLink(): string {
+    if (this.auth.hasPermission('jobcards.create')) {
+      return '/job-cards';
+    }
+    return this.fallbackJobListRoute();
+  }
+
+  pendingChargesTotal(): number {
+    return this.dashboardData()?.pendingChargesCount ?? this.pendingChargesCount();
+  }
+
+  pendingInvoicingTotal(): number {
+    return this.dashboardData()?.pendingInvoicingCount
+      ?? this.visiblePipeline().find(s => s.key === 'invoicing')?.count
+      ?? 0;
+  }
+
   isAdmin(): boolean {
     const user = this.currentUser();
     return user?.role?.toLowerCase() === 'admin' || user?.role_code?.toLowerCase() === 'admin';
@@ -921,7 +1053,7 @@ export class DashboardComponent implements OnInit {
       if (this.canViewCharges()) {
         this.fetchPendingChargesCount();
       }
-      if (this.hasPermission('production.view') || this.isAdmin()) {
+      if (this.canLoadDashboard()) {
         this.fetchAdminDashboard();
       }
     }
@@ -934,16 +1066,24 @@ export class DashboardComponent implements OnInit {
   navigateToStageJobCards(stage: PipelineStage) {
     if (stage.route && stage.route !== '/job-cards') {
       this.router.navigate([stage.route]);
-    } else {
-      const status = stage.statusParam || stage.label;
-      this.router.navigate(['/job-cards'], {
-        queryParams: { status }
-      });
+      return;
     }
+    if (!this.auth.hasPermission('jobcards.create')) {
+      this.router.navigateByUrl(this.fallbackJobListRoute());
+      return;
+    }
+    const status = stage.statusParam || stage.label;
+    this.router.navigate(['/job-cards'], {
+      queryParams: { status }
+    });
   }
 
   navigateToJobSearch(jobNumber: string, stage: PipelineStage, event: MouseEvent) {
     event.stopPropagation();
+    if (!this.auth.hasPermission('jobcards.create')) {
+      this.router.navigateByUrl(this.fallbackJobListRoute());
+      return;
+    }
     this.router.navigate(['/job-cards'], {
       queryParams: { search: jobNumber }
     });
@@ -970,11 +1110,21 @@ export class DashboardComponent implements OnInit {
 
   openJobCard(jobId: number) {
     if (!jobId) return;
-    if (this.auth.hasPermission('jobcards.create')) {
+    if (this.auth.hasPermission('jobcards.create') || this.auth.hasPermission('production.charges.manage') || this.auth.hasPermission('production.invoicing.manage')) {
       this.router.navigate(['/job-cards', jobId]);
       return;
     }
     this.router.navigate(['/production/job-cards', jobId, 'view']);
+  }
+
+  private fallbackJobListRoute(): string {
+    if (this.auth.hasPermission('production.invoicing.view')) {
+      return '/production/invoicing/pending';
+    }
+    if (this.auth.hasPermission('production.charges.view')) {
+      return '/production/charges';
+    }
+    return '/dashboard';
   }
 
   formatDate(value?: string | null): string {

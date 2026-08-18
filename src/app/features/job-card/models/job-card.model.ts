@@ -316,12 +316,51 @@ export function formPayloadToApi(payload: JobCardFormPayload) {
   };
 }
 
-/** Invoice subtotal from calculated total job cost (material + cutting + punch + bending). */
+export function jobHasPurchaseOrder(job: {
+  with_po?: boolean | null;
+  customer_po_no?: string | null;
+} | null | undefined): boolean {
+  if (!job) return false;
+  return Boolean(job.with_po) || Boolean(String(job.customer_po_no || '').trim());
+}
+
+export function resolveInvoiceQuantity(job: {
+  charge_qty?: number | null;
+  job_qty?: number | null;
+  processes?: JobCardProcess[] | null;
+} | null | undefined): number | null {
+  if (!job) return null;
+  const processQty = (job.processes || []).find((process) => process.particular === 'Job Qty')?.required_qty;
+  for (const value of [job.charge_qty, job.job_qty, processQty]) {
+    const qty = value == null ? NaN : Number(value);
+    if (Number.isFinite(qty) && qty > 0) return qty;
+  }
+  return null;
+}
+
+/** Invoice subtotal. PO jobs use qty × unit price only — manufacturing cost is not billed. */
 export function resolveInvoiceSubtotal(job: {
   total_job_cost?: number | null;
   charges_amount?: number | null;
   thickness_mm?: number | null;
+  with_po?: boolean | null;
+  customer_po_no?: string | null;
+  charge_qty?: number | null;
+  unit_price?: number | null;
 }): number {
+  if (jobHasPurchaseOrder(job)) {
+    const chargesAmount = job.charges_amount != null ? Number(job.charges_amount) : NaN;
+    if (Number.isFinite(chargesAmount) && chargesAmount > 0) {
+      return Math.round(chargesAmount * 100) / 100;
+    }
+    const qty = job.charge_qty != null ? Number(job.charge_qty) : NaN;
+    const unitPrice = job.unit_price != null ? Number(job.unit_price) : NaN;
+    if (Number.isFinite(qty) && qty > 0 && Number.isFinite(unitPrice) && unitPrice > 0) {
+      return Math.round(qty * unitPrice * 100) / 100;
+    }
+    return 0;
+  }
+
   const totalJobCost = job.total_job_cost != null ? Number(job.total_job_cost) : NaN;
   if (Number.isFinite(totalJobCost) && totalJobCost > 0) {
     return Math.round(totalJobCost * 100) / 100;

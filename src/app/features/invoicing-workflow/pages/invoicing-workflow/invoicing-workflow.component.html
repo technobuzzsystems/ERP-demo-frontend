@@ -82,6 +82,7 @@
                     <th>Job Card</th>
                     <th>Material / Thickness</th>
                     <th class="text-right">Quantity</th>
+                    <th>PO</th>
                     <th>Cutting QC</th>
                     <th>Bending QC</th>
                     <th class="text-right">Actions</th>
@@ -95,7 +96,7 @@
                         @if (canManage()) {
                           <input type="checkbox"
                                  [checked]="isSelected(job.id)"
-                                 [disabled]="!canSelectJob(job) && !isSelected(job.id)"
+                                 [disabled]="!canSelectForMerge(job) && !isSelected(job.id)"
                                  (change)="onJobCheck(job, $event)"
                                  class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
                         }
@@ -106,6 +107,13 @@
                       </td>
                       <td class="text-slate-800">{{ job.material_name }} / {{ job.thickness_mm }}mm</td>
                       <td class="text-right text-slate-800 tabular-nums">{{ job.job_qty ?? '—' }}</td>
+                      <td>
+                        @if (jobHasPo(job)) {
+                          <span class="qc-badge qc-badge--passed">With PO</span>
+                        } @else {
+                          <span class="qc-badge qc-badge--na">No PO</span>
+                        }
+                      </td>
                       <td><span [class]="qcBadgeClass(cuttingQcLabel(job))">{{ cuttingQcLabel(job) }}</span></td>
                       <td><span [class]="qcBadgeClass(bendingQcLabel(job))">{{ bendingQcLabel(job) }}</span></td>
                       <td>
@@ -140,7 +148,7 @@
                     @if (canManage()) {
                       <input type="checkbox"
                              [checked]="isSelected(job.id)"
-                             [disabled]="!canSelectJob(job) && !isSelected(job.id)"
+                             [disabled]="!canSelectForMerge(job) && !isSelected(job.id)"
                              (change)="onJobCheck(job, $event)"
                              class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
                     }
@@ -153,6 +161,9 @@
                         <div class="text-xs text-slate-800 tabular-nums">Qty {{ job.job_qty ?? '—' }}</div>
                       </div>
                       <div class="mt-1 text-xs text-slate-700">{{ job.material_name }} / {{ job.thickness_mm }}mm</div>
+                      @if (jobHasPo(job)) {
+                        <div class="mt-1 text-[10px] font-semibold text-emerald-700">With PO — enter qty and price to invoice</div>
+                      }
                       <div class="mt-1.5 flex flex-wrap items-center gap-2">
                         <span class="inline-flex items-center gap-1">
                           <span class="text-[10px] text-slate-400">Cutting</span>
@@ -445,7 +456,11 @@
         <div>
           <h3 class="text-lg font-bold text-gray-900">Create Invoice</h3>
           <p class="text-xs text-gray-500 mt-1">
-            Job {{ invoiceTargetJob()?.job_number }} will move to Dispatch after invoice creation.
+            @if (jobHasPo(invoiceTargetJob())) {
+              Job {{ invoiceTargetJob()?.job_number }} has a PO. Enter quantity and unit price, then create the invoice.
+            } @else {
+              Job {{ invoiceTargetJob()?.job_number }} will move to Dispatch after invoice creation.
+            }
           </p>
         </div>
         <button type="button"
@@ -465,15 +480,40 @@
               <option value="Proforma Invoice">Proforma Invoice</option>
             </select>
           </div>
-          <div>
-            <label class="block text-gray-500 mb-1">Subtotal Amount (₹)</label>
-            <input type="number"
-                   [(ngModel)]="invoiceSubtotal"
-                   min="0"
-                   step="0.01"
-                   class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-emerald-500/50" />
-          </div>
+          @if (jobHasPo(invoiceTargetJob())) {
+            <div>
+              <label class="block text-gray-500 mb-1">Quantity (parts)</label>
+              <input type="number"
+                     [(ngModel)]="invoiceQty"
+                     (ngModelChange)="onInvoiceLineChange()"
+                     min="1"
+                     step="1"
+                     class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-emerald-500/50" />
+            </div>
+            <div>
+              <label class="block text-gray-500 mb-1">Unit Price (₹)</label>
+              <input type="number"
+                     [(ngModel)]="invoiceUnitPrice"
+                     (ngModelChange)="onInvoiceLineChange()"
+                     min="0.01"
+                     step="0.01"
+                     class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-emerald-500/50" />
+            </div>
+          } @else {
+            <div>
+              <label class="block text-gray-500 mb-1">Subtotal Amount (₹)</label>
+              <input type="number"
+                     [(ngModel)]="invoiceSubtotal"
+                     min="0"
+                     step="0.01"
+                     class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-emerald-500/50" />
+            </div>
+          }
           <div class="rounded-xl bg-white/50 border border-gray-200 p-3 space-y-1 text-gray-900">
+            @if (jobHasPo(invoiceTargetJob())) {
+              <div class="flex justify-between"><span>Qty × Price</span><span>{{ invoiceQty || 0 }} × ₹{{ (invoiceUnitPrice || 0) | number:'1.2-2' }}</span></div>
+              <div class="flex justify-between"><span>Subtotal</span><span>₹{{ invoiceLineTotal() | number:'1.2-2' }}</span></div>
+            }
             <div class="flex justify-between"><span>GST ({{ taxRatePct }}%)</span><span>₹{{ estimatedTax() | number:'1.2-2' }}</span></div>
             <div class="flex justify-between font-bold text-emerald-400"><span>Total</span><span>₹{{ estimatedTotal() | number:'1.2-2' }}</span></div>
           </div>
@@ -482,6 +522,9 @@
             <div><span class="text-gray-500">Job Card:</span> {{ invoiceTargetJob()?.job_number }}</div>
             <div><span class="text-gray-500">Customer:</span> {{ invoiceTargetJob()?.customer?.company_name }}</div>
             <div><span class="text-gray-500">Material:</span> {{ invoiceTargetJob()?.material_name }} / {{ invoiceTargetJob()?.thickness_mm }}mm</div>
+            @if (invoiceTargetJob()?.customer_po_no) {
+              <div><span class="text-gray-500">Customer PO:</span> {{ invoiceTargetJob()?.customer_po_no }}</div>
+            }
           </div>
         </div>
 

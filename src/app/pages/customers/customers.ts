@@ -263,7 +263,7 @@ interface CustomerListResponse {
                            class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500" />
                   </div>
                 }
-                <p class="text-[10px] text-gray-500">Cutting rate pre-fills job cost at the Charges stage. Material rate is set in Material Master.</p>
+                <p class="text-[10px] text-gray-500">Cutting rate pre-fills job cost at Add Charges for jobs without a PO. Material rate is set in Material Master.</p>
               </div>
             }
 

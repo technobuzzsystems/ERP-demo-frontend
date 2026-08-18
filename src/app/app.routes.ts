@@ -107,6 +107,9 @@ export const routes: Routes = [
           'production.cutting.view',
           'production.bending.view',
           'production.invoicing.view',
+          'production.invoicing.manage',
+          'production.charges.view',
+          'production.charges.manage',
           'production.dispatch.view',
         ])],
         loadComponent: () =>

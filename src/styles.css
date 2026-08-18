@@ -165,6 +165,33 @@ body:has(.fixed.inset-0) {
     break-inside: avoid;
   }
 
+  /* Tax invoice: fill the A4 sheet instead of shrinking to content. */
+  .print-container.invoice-sheet {
+    display: grid !important;
+    grid-template-rows: auto 1fr auto;
+    box-sizing: border-box !important;
+    min-height: calc(297mm - 16mm) !important;
+    height: calc(297mm - 16mm) !important;
+    padding: 0 !important;
+    border: none !important;
+    page-break-inside: auto;
+    break-inside: auto;
+  }
+
+  .print-container.invoice-sheet .invoice-items-section {
+    display: flex !important;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .print-container.invoice-sheet .invoice-fill {
+    flex: 1 1 auto;
+    min-height: 60mm;
+    border-left: 1px solid #000;
+    border-right: 1px solid #000;
+  }
+
   /* Force clean monochrome printing for table borders */
   table {
     border-collapse: collapse !important;

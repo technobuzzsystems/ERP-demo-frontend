@@ -106,6 +106,8 @@ export interface CreateInvoicePayload {
   invoice_type: string;
   subtotal: number;
   tax_rate_pct?: number;
+  quantity?: number;
+  unit_price?: number;
 }
 
 export interface BillableJobCard {

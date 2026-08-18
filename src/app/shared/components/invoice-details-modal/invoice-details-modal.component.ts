@@ -152,21 +152,22 @@ export class InvoiceDetailsModalComponent implements OnInit, OnChanges {
           <style>
             @page {
               size: A4 portrait;
-              margin: 10mm 12mm 12mm 12mm;
+              margin: 8mm;
             }
-            body {
+            html, body {
               background: #ffffff !important;
               color: #000000 !important;
               margin: 0 !important;
               padding: 0 !important;
+              height: 100%;
               -webkit-print-color-adjust: exact !important;
               print-color-adjust: exact !important;
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
             }
-            .print-container {
+            body > .print-container {
               width: 100% !important;
-              max-width: 100% !important;
-              margin: 0 auto !important;
+              max-width: none !important;
+              margin: 0 !important;
               padding: 0 !important;
               border: none !important;
               box-shadow: none !important;
@@ -174,9 +175,7 @@ export class InvoiceDetailsModalComponent implements OnInit, OnChanges {
           </style>
         </head>
         <body>
-          <div class="print-container">
-            ${printArea.innerHTML}
-          </div>
+          ${printArea.innerHTML}
           <script>
             window.onload = function() {
               window.focus();

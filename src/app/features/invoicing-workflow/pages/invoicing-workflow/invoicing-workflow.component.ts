@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
-import { JobCardDetail, resolveInvoiceSubtotal } from '../../../job-card/models/job-card.model';
+import { JobCardDetail, resolveInvoiceSubtotal, jobHasPurchaseOrder, resolveInvoiceQuantity } from '../../../job-card/models/job-card.model';
 import { InvoicePrintComponent } from '../../components/invoice-print/invoice-print.component';
 import { INVOICING_TABS, InvoicingTab } from '../../constants/invoicing-workflow.config';
 import { InvoiceDetail } from '../../models/invoice.model';
@@ -26,7 +26,11 @@ interface CustomerJobGroup {
     .print-only { display: none; }
     @media print {
       .no-print { display: none !important; }
-      .print-only { display: block !important; }
+      .print-only {
+        display: block !important;
+        width: 100%;
+        min-height: calc(297mm - 16mm);
+      }
     }
   `],
   templateUrl: './invoicing-workflow.component.html',
@@ -75,6 +79,8 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
   displayedInvoice = signal<InvoiceDetail | null>(null);
   invoiceIsDraft = signal(false);
   invoiceSubtotal = 0;
+  invoiceQty: number | null = null;
+  invoiceUnitPrice: number | null = null;
   invoiceType = 'Tax Invoice';
   taxRatePct = 18;
 
@@ -224,8 +230,29 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
     return Number(job.customer_id || job.customer?.id) === Number(lockedId);
   }
 
+  canSelectForMerge(job: any): boolean {
+    if (!this.canSelectJob(job)) return false;
+    if (this.jobHasPo(job) && resolveInvoiceSubtotal(job) <= 0) return false;
+    return true;
+  }
+
+  jobHasPo(job: any): boolean {
+    return jobHasPurchaseOrder(job);
+  }
+
+  invoiceLineTotal(): number {
+    const job = this.invoiceTargetJob();
+    if (job && jobHasPurchaseOrder(job)) {
+      const qty = Number(this.invoiceQty) || 0;
+      const price = Number(this.invoiceUnitPrice) || 0;
+      return Math.round(qty * price * 100) / 100;
+    }
+    return this.invoiceSubtotal;
+  }
+
   isGroupFullySelected(group: CustomerJobGroup): boolean {
-    return group.jobs.length > 0 && group.jobs.every((job) => this.isSelected(job.id));
+    const mergeable = group.jobs.filter((job) => this.canSelectForMerge(job) || this.isSelected(job.id));
+    return mergeable.length > 0 && mergeable.every((job) => this.isSelected(job.id));
   }
 
   isGroupLocked(group: CustomerJobGroup): boolean {
@@ -265,7 +292,7 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
   }
 
   toggleJob(job: any, checked?: boolean): void {
-    if (!this.canSelectJob(job) && !this.isSelected(job.id)) return;
+    if (!this.canSelectForMerge(job) && !this.isSelected(job.id)) return;
     const next = new Map(this.selectedJobsMap());
     const shouldSelect = checked ?? !next.has(job.id);
     if (shouldSelect) next.set(job.id, job);
@@ -277,8 +304,11 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
     if (this.isGroupLocked(group)) return;
     const next = new Map(this.selectedJobsMap());
     for (const job of group.jobs) {
-      if (checked) next.set(job.id, job);
-      else next.delete(job.id);
+      if (checked) {
+        if (this.canSelectForMerge(job)) next.set(job.id, job);
+      } else {
+        next.delete(job.id);
+      }
     }
     this.selectedJobsMap.set(next);
   }
@@ -400,7 +430,11 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
       next: (detail) => {
         this.actionLoading.set(false);
         this.invoiceTargetJob.set(detail);
-        this.invoiceSubtotal = resolveInvoiceSubtotal(detail);
+        this.invoiceQty = resolveInvoiceQuantity(detail);
+        this.invoiceUnitPrice = detail.unit_price != null ? Number(detail.unit_price) : null;
+        this.invoiceSubtotal = jobHasPurchaseOrder(detail)
+          ? this.invoiceLineTotal()
+          : resolveInvoiceSubtotal(detail);
         this.invoiceType = 'Tax Invoice';
         this.taxRatePct = 18;
         this.showInvoiceDialog.set(true);
@@ -455,6 +489,12 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
   closeInvoiceDialog(): void {
     this.showInvoiceDialog.set(false);
     this.invoiceTargetJob.set(null);
+    this.invoiceQty = null;
+    this.invoiceUnitPrice = null;
+  }
+
+  onInvoiceLineChange(): void {
+    this.invoiceSubtotal = this.invoiceLineTotal();
   }
 
   closeInvoiceView(): void {
@@ -464,11 +504,11 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
   }
 
   estimatedTax(): number {
-    return (this.invoiceSubtotal * this.taxRatePct) / 100;
+    return (this.invoiceLineTotal() * this.taxRatePct) / 100;
   }
 
   estimatedTotal(): number {
-    return this.invoiceSubtotal + this.estimatedTax();
+    return this.invoiceLineTotal() + this.estimatedTax();
   }
 
   draftInvoicePreview(): InvoiceDetail | null {
@@ -481,7 +521,21 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
     const job = this.invoiceTargetJob();
     if (!job?.id || !job.customer_id) return;
 
-    if (this.invoiceSubtotal <= 0) {
+    const isPoJob = jobHasPurchaseOrder(job);
+    const subtotal = this.invoiceLineTotal();
+
+    if (isPoJob) {
+      if (this.invoiceQty == null || Number.isNaN(Number(this.invoiceQty)) || Number(this.invoiceQty) <= 0) {
+        this.notification.error('Please enter a valid quantity.');
+        return;
+      }
+      if (this.invoiceUnitPrice == null || Number.isNaN(Number(this.invoiceUnitPrice)) || Number(this.invoiceUnitPrice) <= 0) {
+        this.notification.error('Please enter a valid unit price.');
+        return;
+      }
+    }
+
+    if (subtotal <= 0) {
       this.notification.error('Invoice subtotal must be greater than zero.');
       return;
     }
@@ -491,8 +545,11 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
       job_card_id: job.id,
       customer_id: job.customer_id,
       invoice_type: this.invoiceType,
-      subtotal: this.invoiceSubtotal,
+      subtotal,
       tax_rate_pct: this.taxRatePct,
+      ...(isPoJob
+        ? { quantity: Number(this.invoiceQty), unit_price: Number(this.invoiceUnitPrice) }
+        : {}),
     }).subscribe({
       next: (invoice) => {
         this.actionLoading.set(false);
@@ -522,7 +579,7 @@ export class InvoicingWorkflowComponent implements OnInit, OnDestroy {
 
   private buildDraftInvoice(job: JobCardDetail): InvoiceDetail {
     const subtotal = this.showInvoiceDialog()
-      ? this.invoiceSubtotal
+      ? this.invoiceLineTotal()
       : resolveInvoiceSubtotal(job);
     const taxRate = this.showInvoiceDialog() ? this.taxRatePct : 18;
     const taxAmount = (subtotal * taxRate) / 100;

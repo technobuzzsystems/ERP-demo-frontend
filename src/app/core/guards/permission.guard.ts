@@ -1,14 +1,8 @@
 import { inject } from '@angular/core';
-import { Router, CanActivateFn, UrlTree } from '@angular/router';
+import { Router, CanActivateFn } from '@angular/router';
 import { map } from 'rxjs/operators';
 import { AuthService } from '../services/auth.service';
 import { resolveUnauthorizedRedirect } from '../utils/navigation.helper';
-
-function redirectMissingPermission(): UrlTree {
-  const auth = inject(AuthService);
-  const router = inject(Router);
-  return router.createUrlTree([resolveUnauthorizedRedirect(auth)]);
-}
 
 export const permissionGuard = (requiredPermission: string | string[]): CanActivateFn => {
   return () => {
@@ -33,7 +27,7 @@ export const permissionGuard = (requiredPermission: string | string[]): CanActiv
         }
 
         console.warn(`Access denied: missing permission(s) ${codes.join(', ')}`);
-        return redirectMissingPermission();
+        return router.createUrlTree([resolveUnauthorizedRedirect(authService)]);
       })
     );
   };

@@ -84,7 +84,11 @@ export const JOB_CARD_VIEW_PERMISSIONS = [
   'production.bending.view',
   'production.cutting_qc.view',
   'production.bending_qc.view',
-  'production.dispatch.view'
+  'production.dispatch.view',
+  'production.charges.view',
+  'production.charges.manage',
+  'production.invoicing.view',
+  'production.invoicing.manage',
 ];
 
 export function hasOperationalPermissions(auth: { hasPermission: (code: string) => boolean, currentUser: () => any }): boolean {

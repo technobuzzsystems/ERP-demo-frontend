@@ -394,7 +394,7 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
                       </button>
 
                       <p class="text-[11px] text-slate-400 leading-relaxed pt-1">
-                        After bending QC, jobs still go to the Charges stage. These rates pre-fill the cost breakdown for admin review.
+                        After cutting QC or bending QC, jobs without a PO go to Add Charges. These rates pre-fill that cost breakdown. Jobs with a PO skip charges and go straight to invoicing.
                       </p>
                     </div>
                   </div>
