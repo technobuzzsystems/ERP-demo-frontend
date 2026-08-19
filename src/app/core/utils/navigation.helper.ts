@@ -7,9 +7,9 @@ export interface LandingRouteOption {
 }
 
 export const LANDING_ROUTE_OPTIONS: LandingRouteOption[] = [
+  { path: '/dashboard', canAccess: (auth) => auth.permissions().length > 0 },
   { path: '/production/invoicing/pending', canAccess: (auth) => auth.hasPermission('production.invoicing.manage') },
   { path: '/production/dispatch/ready-for-dispatch', canAccess: (auth) => auth.hasPermission('production.dispatch.manage') || auth.hasPermission('production.dispatch.assign') || auth.hasPermission('production.dispatch.view') },
-  { path: '/dashboard', canAccess: (auth) => auth.permissions().length > 0 },
   { path: '/purchase-orders', canAccess: (auth) => auth.hasPermission('purchase_orders.view') },
   { path: '/inquiries', canAccess: (auth) => auth.hasPermission('inquiries.view') },
   { path: '/job-cards', canAccess: (auth) => canAccessJobCardRegister(auth) },

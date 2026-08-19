@@ -1,5 +1,5 @@
 <div class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-  <div class="w-full max-w-5xl bg-gray-100 border border-gray-300 shadow-2xl rounded-2xl flex flex-col max-h-[95vh] overflow-hidden">
+  <div class="w-full max-w-5xl bg-gray-100 border border-gray-300 shadow-2xl rounded-2xl flex flex-col max-h-[95vh] min-h-0 overflow-hidden">
     
     <!-- Top Header -->
     <div class="bg-white px-5 py-4 border-b border-gray-200 flex items-center justify-between shrink-0">
@@ -23,7 +23,7 @@
       </div>
     </div>
 
-    <div class="flex flex-col lg:flex-row flex-1 overflow-hidden">
+    <div class="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden">
       <!-- Left: Invoice Preview -->
       <div class="flex-1 overflow-y-auto bg-gray-100 p-4 custom-scrollbar relative flex justify-center">
         @if (loading()) {

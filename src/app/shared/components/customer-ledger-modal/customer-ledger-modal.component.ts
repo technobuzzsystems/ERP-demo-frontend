@@ -92,7 +92,7 @@ type InvoiceFilterStatus = 'all' | 'unpaid' | 'paid';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-md transition-all">
-      <div class="w-full max-w-5xl rounded-3xl bg-white border border-slate-200/80 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div class="w-full max-w-5xl rounded-3xl bg-white border border-slate-200/80 shadow-2xl flex flex-col max-h-[92vh] min-h-0 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         
         <!-- Top Header Bar -->
         <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white p-5 sm:px-7 shrink-0 flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80">
@@ -308,7 +308,7 @@ type InvoiceFilterStatus = 'all' | 'unpaid' | 'paid';
         </div>
 
         <!-- Scrollable Tab Content Area -->
-        <div class="flex-1 overflow-y-auto p-5 sm:px-7 bg-slate-50/50">
+        <div class="flex-1 min-h-0 overflow-y-auto p-5 sm:px-7 bg-slate-50/50">
           
           @if (loading()) {
             <div class="py-16 flex flex-col items-center justify-center gap-3 text-slate-500">

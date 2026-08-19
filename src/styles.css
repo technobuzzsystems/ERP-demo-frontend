@@ -24,6 +24,29 @@ body:has(.fixed.inset-0) {
   overflow: hidden;
 }
 
+/*
+ * The app header is z-80 and the shell clips overflow. Full-screen overlays
+ * inside routed pages (z-50/z-60) were painting under the header and getting
+ * cropped. Lift stacking and clipping while any page overlay is open.
+ */
+body:has(app-layout main .fixed.inset-0) app-layout > div,
+body:has(.inquiry-quotation-overlay) app-layout > div {
+  overflow: visible !important;
+}
+
+body:has(app-layout main .fixed.inset-0) app-layout main,
+body:has(.inquiry-quotation-overlay) app-layout main {
+  overflow: visible !important;
+}
+
+app-layout main .fixed.inset-0 {
+  z-index: 100 !important;
+}
+
+app-layout main .inquiry-quotation-overlay {
+  z-index: 110 !important;
+}
+
 .material-symbols-outlined {
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
@@ -112,6 +135,49 @@ body:has(.fixed.inset-0) {
     overflow: visible !important;
     max-height: none !important;
     height: auto !important;
+  }
+
+  /* Inquiry quotation: print only the document, never the app chrome / estimator */
+  body:has(#printableQuotation) * {
+    visibility: hidden !important;
+  }
+
+  body:has(#printableQuotation) #printableQuotation,
+  body:has(#printableQuotation) #printableQuotation * {
+    visibility: visible !important;
+  }
+
+  body:has(#printableQuotation) .inquiry-quotation-overlay,
+  body:has(#printableQuotation) .inquiry-quotation-overlay > div {
+    visibility: visible !important;
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    transform: none !important;
+  }
+
+  body:has(#printableQuotation) #printableQuotation {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
   }
 
   /* Hide app shell: sidebar, header, mobile backdrop */

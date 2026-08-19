@@ -73,8 +73,14 @@ interface InquiryListResponse {
   standalone: true,
   imports: [CommonModule, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [`
+    :host {
+      display: block;
+      height: 100%;
+    }
+  `],
   template: `
-    <div class="h-full bg-slate-50 flex flex-col relative overflow-hidden">
+    <div class="h-full bg-slate-50 flex flex-col relative overflow-hidden no-print">
 
       <!-- 2. SUMMARY SECTION & 3. SEARCH + FILTER BAR (Combined Header Area) -->
       <div class="px-6 py-3 bg-white border-b border-slate-200 shadow-[0_4px_20px_-15px_rgba(0,0,0,0.1)] z-10 shrink-0 flex flex-col gap-3">
@@ -152,7 +158,7 @@ interface InquiryListResponse {
             <div class="col-span-2">Source / Date</div>
             <div class="col-span-1">Drawings</div>
             <div class="col-span-1">Status</div>
-            <div class="col-span-2 text-right">Estimator</div>
+            <div class="col-span-2 text-right">Quoted Price</div>
             <div class="col-span-2 text-right">Actions</div>
           </div>
           
@@ -209,10 +215,10 @@ interface InquiryListResponse {
                 </div>
               </div>
               
-              <!-- Estimator -->
+              <!-- Quoted Price -->
               <div class="col-span-2 text-right text-sm font-bold text-slate-800">
-                <ng-container *ngIf="inq.drawings?.[0]?.latest_estimation?.total_estimated_cost as cost; else noQuote">
-                  ₹{{ cost | number:'1.2-2' }}
+                <ng-container *ngIf="inq.drawings?.[0]?.latest_estimation?.quoted_price as quote; else noQuote">
+                  ₹{{ quote | number:'1.2-2' }}
                 </ng-container>
                 <ng-template #noQuote>
                   <span class="text-slate-300">—</span>
@@ -265,7 +271,7 @@ interface InquiryListResponse {
 
       <!-- 8. RIGHT-SIDE DETAIL DRAWER -->
       <div *ngIf="isDetailDrawerOpen() && selectedDetailInquiry()" 
-           class="absolute inset-y-0 right-0 w-[460px] bg-white border-l border-slate-200 shadow-2xl z-20 flex flex-col transform transition-transform"
+           class="absolute inset-y-0 right-0 w-[460px] bg-white border-l border-slate-200 shadow-2xl z-20 flex flex-col transform transition-transform no-print"
            style="box-shadow: -10px 0 30px -10px rgba(0,0,0,0.1);">
         
         <!-- Drawer Header -->
@@ -359,7 +365,7 @@ interface InquiryListResponse {
               <!-- Drawing Quotaion Info -->
               <div *ngIf="draw.latest_estimation" class="mt-2 pt-2 border-t border-slate-100 flex justify-between items-center">
                 <div class="text-[11px] font-bold text-slate-600">Est: {{ draw.latest_estimation.estimation_code }}</div>
-                <div class="text-sm font-black text-slate-800">₹{{ draw.latest_estimation.total_estimated_cost | number:'1.2-2' }}</div>
+                <div class="text-sm font-black text-emerald-700">₹{{ draw.latest_estimation.quoted_price | number:'1.2-2' }}</div>
               </div>
 
               <!-- Drawing Actions -->
@@ -398,10 +404,106 @@ interface InquiryListResponse {
         </div>
       </div>
 
-      <!-- 9. COST ESTIMATOR DRAWER -->
-      <div *ngIf="isEstimatorDrawerOpen() && activeEstimatorInquiryId()" 
-           class="absolute inset-y-0 right-0 w-[420px] bg-white border-l border-slate-200 shadow-2xl z-30 flex flex-col transform transition-transform"
-           style="box-shadow: -15px 0 40px -15px rgba(0,0,0,0.2);">
+      <!-- Hidden File Input for Drawing Uploads -->
+      <input type="file" id="drawingFileInput" class="hidden" (change)="onFileSelected($event)" accept=".dxf,.pdf,.dwg" />
+
+      <!-- Create Inquiry Modal (Retained existing design) -->
+      <div *ngIf="showCreateInquiryModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
+          <!-- Modal Header -->
+          <div class="px-6 py-5 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
+            <h2 class="text-lg font-black text-slate-800 flex items-center gap-2">
+              <span class="material-symbols-outlined text-slate-500">note_add</span> Record New Inquiry
+            </h2>
+            <button (click)="showCreateInquiryModal.set(false)" class="text-slate-400 hover:text-slate-600 bg-white hover:bg-slate-100 rounded-lg p-1.5 transition-colors border border-slate-200 shadow-sm">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+          
+          <!-- Modal Body -->
+          <div class="p-6 overflow-y-auto bg-white flex-1">
+            <div class="grid grid-cols-2 gap-6">
+              <!-- Company Info -->
+              <div class="space-y-4">
+                <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-2">Client Information</h3>
+                
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Company / Business Name *</label>
+                  <input type="text" [(ngModel)]="newInquiryCompany" placeholder="e.g. Hindustan Laser" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400">
+                </div>
+                
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Contact Person</label>
+                  <input type="text" [(ngModel)]="newInquiryCustomerName" placeholder="e.g. Rahul Sharma" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400">
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">GST Number (Optional)</label>
+                  <input type="text" [(ngModel)]="newInquiryGST" placeholder="22AAAAA0000A1Z5" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400 uppercase">
+                </div>
+              </div>
+
+              <!-- Contact & Source -->
+              <div class="space-y-4">
+                <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-2">Contact Details</h3>
+                
+                <div class="grid grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Mobile No *</label>
+                    <input type="tel" [(ngModel)]="newInquiryMobile" placeholder="9876543210" maxlength="10" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400">
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Email Address</label>
+                    <input type="email" [(ngModel)]="newInquiryEmail" placeholder="info@company.com" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400">
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Inquiry Source</label>
+                  <select [(ngModel)]="newInquirySource" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 appearance-none bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2394a3b8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E')] bg-[length:12px_12px] bg-no-repeat bg-[position:right_16px_center]">
+                    <option value="Manual">Walk-in / Manual</option>
+                    <option value="WhatsApp">WhatsApp</option>
+                    <option value="Email">Email</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Full Width Details -->
+              <div class="col-span-2 space-y-4">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Billing/Shipping Address</label>
+                  <textarea [(ngModel)]="newInquiryAddress" rows="2" placeholder="Full address for future invoicing and delivery..." class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400 resize-none"></textarea>
+                </div>
+                
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Internal Notes / Requirements</label>
+                  <textarea [(ngModel)]="newInquiryNotes" rows="2" placeholder="Material preferences, thickness, urgent delivery required..." class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400 resize-none"></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Modal Footer -->
+          <div class="p-5 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 rounded-b-2xl">
+            <button (click)="showCreateInquiryModal.set(false)" class="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors">
+              Cancel
+            </button>
+            <button (click)="onCreateInquiry()" class="px-6 py-2.5 rounded-xl text-sm font-black text-white bg-slate-800 hover:bg-slate-900 shadow-sm hover:shadow transition-all flex items-center gap-2">
+              <span class="material-symbols-outlined text-[18px]">save</span>
+              Save Inquiry Record
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+      <!-- Cost Estimator: full-screen overlay so it never stacks on the inquiry details drawer -->
+      <div *ngIf="isEstimatorDrawerOpen() && activeEstimatorInquiryId()"
+           class="inquiry-estimator-overlay no-print fixed inset-0 z-[100] flex justify-end">
+        <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" (click)="closeEstimatorDrawer()"></div>
+        <div class="relative w-full max-w-[420px] h-full bg-white border-l border-slate-200 shadow-2xl flex flex-col min-h-0"
+             (click)="$event.stopPropagation()">
         
         <!-- Estimator Header -->
         <div class="px-5 py-4 bg-gradient-to-r from-slate-900 to-slate-800 flex justify-between items-center shrink-0">
@@ -415,7 +517,7 @@ interface InquiryListResponse {
         </div>
 
         <!-- Estimator Body -->
-        <div class="flex-1 overflow-y-auto p-5 bg-slate-50/50">
+        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 bg-slate-50/50">
           <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-4">
             
             <div class="grid grid-cols-2 gap-4">
@@ -514,6 +616,14 @@ interface InquiryListResponse {
                 <span>Machine / Labour</span>
                 <span class="text-slate-800">₹{{ (calculations().machine_cost || calculations().labour_cost || 0) | number:'1.2-2' }}</span>
               </div>
+              <div class="flex justify-between text-xs font-bold text-slate-600 pb-2 border-b border-slate-200/60 border-dashed" *ngIf="calculations().overhead_cost">
+                <span>Overhead (10%)</span>
+                <span class="text-slate-800">₹{{ calculations().overhead_cost | number:'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-xs font-extrabold text-slate-700 pt-1">
+                <span>Production Cost</span>
+                <span>₹{{ calculations().total_estimated_cost | number:'1.2-2' }}</span>
+              </div>
             </div>
 
             <div class="bg-white rounded-lg p-3 border border-emerald-100 shadow-sm relative z-10 mb-4">
@@ -526,114 +636,26 @@ interface InquiryListResponse {
             </button>
           </div>
         </div>
-      </div>
-
-      <!-- Hidden File Input for Drawing Uploads -->
-      <input type="file" id="drawingFileInput" class="hidden" (change)="onFileSelected($event)" accept=".dxf,.pdf,.dwg" />
-
-      <!-- Create Inquiry Modal (Retained existing design) -->
-      <div *ngIf="showCreateInquiryModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
-          <!-- Modal Header -->
-          <div class="px-6 py-5 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
-            <h2 class="text-lg font-black text-slate-800 flex items-center gap-2">
-              <span class="material-symbols-outlined text-slate-500">note_add</span> Record New Inquiry
-            </h2>
-            <button (click)="showCreateInquiryModal.set(false)" class="text-slate-400 hover:text-slate-600 bg-white hover:bg-slate-100 rounded-lg p-1.5 transition-colors border border-slate-200 shadow-sm">
-              <span class="material-symbols-outlined text-[20px]">close</span>
-            </button>
-          </div>
-          
-          <!-- Modal Body -->
-          <div class="p-6 overflow-y-auto bg-white flex-1">
-            <div class="grid grid-cols-2 gap-6">
-              <!-- Company Info -->
-              <div class="space-y-4">
-                <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-2">Client Information</h3>
-                
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Company / Business Name *</label>
-                  <input type="text" [(ngModel)]="newInquiryCompany" placeholder="e.g. Hindustan Laser" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400">
-                </div>
-                
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Contact Person</label>
-                  <input type="text" [(ngModel)]="newInquiryCustomerName" placeholder="e.g. Rahul Sharma" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400">
-                </div>
-
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">GST Number (Optional)</label>
-                  <input type="text" [(ngModel)]="newInquiryGST" placeholder="22AAAAA0000A1Z5" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400 uppercase">
-                </div>
-              </div>
-
-              <!-- Contact & Source -->
-              <div class="space-y-4">
-                <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-2">Contact Details</h3>
-                
-                <div class="grid grid-cols-2 gap-4">
-                  <div>
-                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Mobile No *</label>
-                    <input type="tel" [(ngModel)]="newInquiryMobile" placeholder="9876543210" maxlength="10" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400">
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Email Address</label>
-                    <input type="email" [(ngModel)]="newInquiryEmail" placeholder="info@company.com" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400">
-                  </div>
-                </div>
-
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Inquiry Source</label>
-                  <select [(ngModel)]="newInquirySource" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 appearance-none bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2394a3b8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E')] bg-[length:12px_12px] bg-no-repeat bg-[position:right_16px_center]">
-                    <option value="Manual">Walk-in / Manual</option>
-                    <option value="WhatsApp">WhatsApp</option>
-                    <option value="Email">Email</option>
-                  </select>
-                </div>
-              </div>
-
-              <!-- Full Width Details -->
-              <div class="col-span-2 space-y-4">
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Billing/Shipping Address</label>
-                  <textarea [(ngModel)]="newInquiryAddress" rows="2" placeholder="Full address for future invoicing and delivery..." class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400 resize-none"></textarea>
-                </div>
-                
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Internal Notes / Requirements</label>
-                  <textarea [(ngModel)]="newInquiryNotes" rows="2" placeholder="Material preferences, thickness, urgent delivery required..." class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all outline-none text-slate-800 placeholder-slate-400 resize-none"></textarea>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <!-- Modal Footer -->
-          <div class="p-5 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 rounded-b-2xl">
-            <button (click)="showCreateInquiryModal.set(false)" class="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors">
-              Cancel
-            </button>
-            <button (click)="onCreateInquiry()" class="px-6 py-2.5 rounded-xl text-sm font-black text-white bg-slate-800 hover:bg-slate-900 shadow-sm hover:shadow transition-all flex items-center gap-2">
-              <span class="material-symbols-outlined text-[18px]">save</span>
-              Save Inquiry Record
-            </button>
-          </div>
         </div>
       </div>
 
-      <!-- Formal Quotation Modal (Retained existing design) -->
-      <div *ngIf="showQuotationModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[95vh]">
+      <!-- Formal Quotation Modal: rendered as a sibling so page overflow-hidden cannot clip it -->
+      <div *ngIf="showQuotationModal()"
+           class="inquiry-quotation-overlay fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/60 backdrop-blur-sm"
+           (click)="showQuotationModal.set(false)">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-3rem)] min-h-0 overflow-hidden flex flex-col"
+             (click)="$event.stopPropagation()">
           
           <!-- Quotation Action Bar -->
-          <div class="px-6 py-4 bg-slate-800 text-white flex justify-between items-center shrink-0">
-            <div class="flex items-center gap-3">
+          <div class="no-print px-6 py-4 bg-slate-800 text-white flex justify-between items-center gap-3 shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
               <span class="material-symbols-outlined text-emerald-400 text-[24px]">request_quote</span>
-              <div>
+              <div class="min-w-0">
                 <h2 class="text-lg font-black tracking-tight">Formal Quotation</h2>
-                <div class="text-[11px] text-slate-300 font-medium">Ref: {{ selectedQuotationData()?.estimation_code || 'PROFORMA' }}</div>
+                <div class="text-[11px] text-slate-300 font-medium truncate">Ref: {{ selectedQuotationData()?.estimation_code || 'PROFORMA' }}</div>
               </div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 shrink-0">
               <button (click)="copyQuotationSummary()" class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 border border-white/10">
                 <span class="material-symbols-outlined text-[16px]">content_copy</span> Copy Text
               </button>
@@ -652,7 +674,7 @@ interface InquiryListResponse {
           </div>
 
           <!-- Printable Area -->
-          <div class="flex-1 overflow-y-auto p-8 bg-white" id="printableQuotation">
+          <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-8 pb-10 bg-white" id="printableQuotation">
             <!-- Company Header -->
             <div class="flex justify-between items-start border-b-2 border-slate-800 pb-6 mb-6">
               <div>
@@ -718,41 +740,45 @@ interface InquiryListResponse {
             <!-- Cost Breakdown Table -->
             <div class="mb-8">
               <h4 class="font-black text-sm text-slate-800 mb-3 uppercase tracking-widest">Manufacturing Breakdown</h4>
-              <table class="w-full text-sm text-left border-2 border-slate-100 rounded-xl overflow-hidden shadow-sm">
+              <table class="w-full text-sm text-left border-2 border-slate-100 rounded-xl overflow-hidden shadow-sm table-fixed">
+                <colgroup>
+                  <col>
+                  <col class="w-[180px]">
+                </colgroup>
                 <thead class="bg-slate-100 text-slate-600 font-extrabold text-xs uppercase tracking-widest">
                   <tr>
                     <th class="px-4 py-3">Description of Work</th>
-                    <th class="px-4 py-3 text-right">Amount (₹)</th>
+                    <th class="px-4 py-3 pr-5 text-right">Amount (₹)</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
                   <tr class="hover:bg-slate-50 transition-colors">
                     <td class="px-4 py-3">Raw Material (Sheet / Plate)</td>
-                    <td class="px-4 py-3 text-right font-bold">₹{{ selectedQuotationData()?.material_cost | number:'1.2-2' }}</td>
+                    <td class="px-4 py-3 pr-5 text-right font-bold whitespace-nowrap">₹{{ selectedQuotationData()?.material_cost | number:'1.2-2' }}</td>
                   </tr>
                   <tr class="hover:bg-slate-50 transition-colors">
                     <td class="px-4 py-3">CNC Laser Cutting Operations</td>
-                    <td class="px-4 py-3 text-right font-bold">₹{{ selectedQuotationData()?.cutting_cost | number:'1.2-2' }}</td>
+                    <td class="px-4 py-3 pr-5 text-right font-bold whitespace-nowrap">₹{{ selectedQuotationData()?.cutting_cost | number:'1.2-2' }}</td>
                   </tr>
                   <tr class="hover:bg-slate-50 transition-colors">
                     <td class="px-4 py-3">CNC Press Brake Bending</td>
-                    <td class="px-4 py-3 text-right font-bold">₹{{ selectedQuotationData()?.bending_cost | number:'1.2-2' }}</td>
+                    <td class="px-4 py-3 pr-5 text-right font-bold whitespace-nowrap">₹{{ selectedQuotationData()?.bending_cost | number:'1.2-2' }}</td>
                   </tr>
                   <tr class="hover:bg-slate-50 transition-colors">
                     <td class="px-4 py-3">Machining, Labour & Handling</td>
-                    <td class="px-4 py-3 text-right font-bold">₹{{ (selectedQuotationData()?.machine_cost || selectedQuotationData()?.labour_cost || 0) | number:'1.2-2' }}</td>
+                    <td class="px-4 py-3 pr-5 text-right font-bold whitespace-nowrap">₹{{ (selectedQuotationData()?.machine_cost || selectedQuotationData()?.labour_cost || 0) | number:'1.2-2' }}</td>
                   </tr>
                   <tr class="hover:bg-slate-50 transition-colors">
                     <td class="px-4 py-3">Factory Overhead & Consumables</td>
-                    <td class="px-4 py-3 text-right font-bold">₹{{ selectedQuotationData()?.overhead_cost | number:'1.2-2' }}</td>
+                    <td class="px-4 py-3 pr-5 text-right font-bold whitespace-nowrap">₹{{ selectedQuotationData()?.overhead_cost | number:'1.2-2' }}</td>
                   </tr>
                   <tr class="bg-slate-100/50 font-extrabold text-slate-800 border-t-2 border-slate-200">
                     <td class="px-4 py-4 text-right">Total Estimated Production Cost</td>
-                    <td class="px-4 py-4 text-right text-base">₹{{ selectedQuotationData()?.total_estimated_cost | number:'1.2-2' }}</td>
+                    <td class="px-4 py-4 pr-5 text-right text-base whitespace-nowrap">₹{{ selectedQuotationData()?.total_estimated_cost | number:'1.2-2' }}</td>
                   </tr>
                   <tr class="bg-gradient-to-r from-emerald-50 to-teal-50 text-emerald-900 font-black border-t-2 border-emerald-300">
                     <td class="px-4 py-5 text-right text-base tracking-wide">FINAL QUOTED PRICE (Excl. Taxes)</td>
-                    <td class="px-4 py-5 text-right text-xl text-emerald-700">₹{{ selectedQuotationData()?.quoted_price | number:'1.2-2' }}</td>
+                    <td class="px-4 py-5 pr-5 text-right text-xl text-emerald-700 whitespace-nowrap">₹{{ selectedQuotationData()?.quoted_price | number:'1.2-2' }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -770,7 +796,6 @@ interface InquiryListResponse {
           </div>
         </div>
       </div>
-    </div>
 `
 })
 export class InquiriesComponent implements OnInit, OnDestroy {
@@ -870,12 +895,14 @@ export class InquiriesComponent implements OnInit, OnDestroy {
   private handleInquiryResponse() {
     return {
       next: (res: InquiryListResponse) => {
-        this.inquiries.set(res.inquiries ?? []);
+        const inquiries = res.inquiries ?? [];
+        this.inquiries.set(inquiries);
         this.total.set(res.total ?? 0);
         this.page.set(res.page ?? 1);
         this.limit.set(res.limit ?? 10);
         this.totalPages.set(Math.max(1, Math.ceil((res.total ?? 0) / (res.limit || 10))));
         this.loading.set(false);
+        this.syncOpenInquiry(inquiries);
       },
       error: (err: unknown) => {
         console.error(err);
@@ -1066,24 +1093,51 @@ export class InquiriesComponent implements OnInit, OnDestroy {
   }
 
   onFileSelected(event: any) {
-    const file = event.target.files[0];
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
     if (!file || !this.activeUploadInquiryId) return;
 
+    const uploadInquiryId = this.activeUploadInquiryId;
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('inquiry_id', String(this.activeUploadInquiryId));
+    formData.append('inquiry_id', String(uploadInquiryId));
     formData.append('filename', file.name);
     formData.append('file_type', file.name.split('.').pop()?.toUpperCase() || 'DXF');
     formData.append('version', '1');
 
-    this.api.uploadFile<any>('inquiries/drawings/upload', formData).subscribe({
-      next: () => {
+    this.api.uploadFile<InquiryDrawing>('inquiries/drawings/upload', formData).subscribe({
+      next: (drawing) => {
         this.notification.success('Drawing file uploaded successfully!');
+        this.attachDrawingToOpenInquiry(uploadInquiryId, drawing);
         this.loadInquiries();
         this.activeUploadInquiryId = null;
+        input.value = '';
       },
-      error: () => this.notification.error('Drawing upload failed.')
+      error: () => {
+        this.notification.error('Drawing upload failed.');
+        input.value = '';
+      }
     });
+  }
+
+  private attachDrawingToOpenInquiry(inquiryId: number, drawing: InquiryDrawing) {
+    const current = this.selectedDetailInquiry();
+    if (!current || current.id !== inquiryId || !drawing?.id) return;
+
+    const drawings = [...(current.drawings || [])];
+    if (!drawings.some(d => d.id === drawing.id)) {
+      drawings.push(drawing);
+    }
+    this.selectedDetailInquiry.set({ ...current, drawings });
+  }
+
+  private syncOpenInquiry(list: InquiryItem[]) {
+    const current = this.selectedDetailInquiry();
+    if (!current) return;
+    const updated = list.find(i => i.id === current.id);
+    if (updated) {
+      this.selectedDetailInquiry.set(updated);
+    }
   }
 
   approveDrawing(drawingId: number) {
@@ -1135,8 +1189,10 @@ export class InquiriesComponent implements OnInit, OnDestroy {
 
   openEstimatorDrawer(inq: InquiryItem, draw: InquiryDrawing | null = null) {
     this.isEstimatorDrawerOpen.set(true);
-    // You can keep the detail drawer open underneath if preferred, or close it:
-    // this.isDetailDrawerOpen.set(false);
+    this.isDetailDrawerOpen.set(false);
+    if (!this.selectedDetailInquiry()) {
+      this.selectedDetailInquiry.set(inq);
+    }
     
     // Pick the given drawing or first drawing available
     const targetDraw = draw ?? inq.drawings?.[0] ?? null;
@@ -1159,6 +1215,9 @@ export class InquiriesComponent implements OnInit, OnDestroy {
     this.activeEstimatorInquiryId.set(null);
     this.activeEstimatorDrawingId.set(null);
     this.calculations.set(null);
+    if (this.selectedDetailInquiry()) {
+      this.isDetailDrawerOpen.set(true);
+    }
   }
 
   selectInquiryEstimator(inq: InquiryItem) {
@@ -1234,7 +1293,62 @@ Hindustan Laser ERP`;
   }
 
   printQuotation() {
-    window.print();
+    const printArea = document.getElementById('printableQuotation');
+    if (!printArea) {
+      window.print();
+      return;
+    }
+
+    const printWindow = window.open('', '_blank', 'width=900,height=1100');
+    if (!printWindow) {
+      window.print();
+      return;
+    }
+
+    const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+      .map((el) => el.outerHTML)
+      .join('\n');
+    const title = this.selectedQuotationData()?.estimation_code || 'Quotation';
+
+    printWindow.document.open();
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${title}</title>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          ${styles}
+          <style>
+            @page { size: A4 portrait; margin: 12mm; }
+            html, body {
+              background: #ffffff !important;
+              color: #000000 !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            body { padding: 8mm; }
+            .inquiry-quotation-overlay,
+            .no-print { display: none !important; }
+          </style>
+        </head>
+        <body>
+          ${printArea.outerHTML}
+          <script>
+            window.onload = function() {
+              window.focus();
+              setTimeout(function() {
+                window.print();
+                window.close();
+              }, 250);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
   }
 
   calculateCost() {
