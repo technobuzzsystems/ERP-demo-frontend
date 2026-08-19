@@ -16,7 +16,7 @@ import { JobCardService } from '../../../features/job-card/services/job-card.ser
 import { hasOperationalPermissions, isAdminRole, isDispatchSupervisorRole, canViewJobCharges } from '../../../core/constants/role.constants';
 import { resolveFileUrl } from '../../../core/utils/file-url.util';
 import { extractListItems } from '../../../core/utils/api-response.helper';
-import { JobCostBreakdown, isPlausibleCuttingSize, parseSheetSize, resolveChargeInputDimensions, resolveCuttingSizeDimensions } from '../../../core/services/job-cost-calculation.service';
+import { JobCostBreakdown, resolveChargeInputDimensions, resolveCuttingSizeDimensions } from '../../../core/services/job-cost-calculation.service';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData,
@@ -299,7 +299,7 @@ import {
               <p class="pt-1">Compare with the production report image and confirm values below. PDF exports read more reliably than PNG screenshots.</p>
             </div>
 
-            <div *ngIf="canManageCharges() && card.status === 'Charges' && showProductionReportForm()"
+            <div *ngIf="canManageCharges() && card.status === 'Charges' && !parsingProductionReport() && showProductionReportForm()"
                  class="rounded-lg border border-amber-200 bg-amber-50/40 p-3 space-y-2">
               <div class="text-[10px] font-bold uppercase tracking-wider text-amber-800">Confirm Production Report Values</div>
               <div>
@@ -338,7 +338,12 @@ import {
 
             <div *ngIf="!parsingProductionReport() && !costBreakdown() && !productionReportErrors().length && !customerRateErrors().length"
                  class="rounded-lg bg-slate-50 border border-slate-100 p-3 text-[10px] text-slate-600">
-              Upload a Production Report PDF to calculate job costs automatically.
+              <ng-container *ngIf="hasProductionReportFile(); else uploadProductionReportHint">
+                Could not extract values from the production report automatically. Enter CutLength, PunchNum, and cutting size, then save.
+              </ng-container>
+              <ng-template #uploadProductionReportHint>
+                Upload a Production Report PDF to calculate job costs automatically.
+              </ng-template>
             </div>
 
             <ng-container *ngIf="costBreakdown() as breakdown">
@@ -783,6 +788,7 @@ export class JobCardDetailComponent implements OnInit {
   costBreakdownErrors = signal<string[]>([]);
   costBreakdownWarnings = signal<string[]>([]);
   parsingProductionReport = signal(false);
+  private productionReportSyncAttempted = new Set<number>();
   savingReportMetrics = false;
   reportMetrics = {
     sheet_size: '',
@@ -940,6 +946,19 @@ export class JobCardDetailComponent implements OnInit {
     });
   }
 
+  hasCompleteParsedReport(card: any = this.jobCard()): boolean {
+    const report = card?.productionReport;
+    if (!report) return false;
+    const cutLength = Number(report.cut_length_m);
+    return Number.isFinite(cutLength) && cutLength > 0 && report.punch_num != null && report.punch_num !== '';
+  }
+
+  needsProductionReportParse(card: any = this.jobCard()): boolean {
+    if (!card?.id || !this.hasProductionReportFile()) return false;
+    if (this.hasCompleteParsedReport(card)) return false;
+    return !this.productionReportSyncAttempted.has(Number(card.id));
+  }
+
   clearProductionReportUiState(): void {
     this.costBreakdown.set(null);
     this.partialProductionReport.set(null);
@@ -1009,19 +1028,6 @@ export class JobCardDetailComponent implements OnInit {
 
   canEditChargeInputs(): boolean {
     return this.canManageCharges();
-  }
-
-  private hasInvalidStoredCuttingSize(card: any): boolean {
-    const report = card?.productionReport;
-    if (!report?.sheet_size?.trim()) {
-      return false;
-    }
-    if (!report?.cutting_size?.trim()) {
-      return true;
-    }
-    const sheet = parseSheetSize(report.sheet_size);
-    const cutting = parseSheetSize(report.cutting_size);
-    return !isPlausibleCuttingSize(sheet, cutting);
   }
 
   initChargeInputs(card: any): void {
@@ -1169,6 +1175,27 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   applyCostBreakdownResponse(res: any): void {
+    const errors = res?.errors || [];
+    this.costBreakdownErrors.set(errors);
+    this.costBreakdownWarnings.set(res?.warnings || []);
+    if (res?.partialProductionReport) {
+      this.applyPartialProductionReport(res.partialProductionReport);
+    }
+
+    const hasCostValues = [
+      res?.materialWeight,
+      res?.materialCost,
+      res?.cuttingCost,
+      res?.punchCost,
+      res?.bendingCost,
+      res?.totalJobCost,
+    ].some((value) => Number(value) > 0);
+
+    if (!hasCostValues && errors.length) {
+      this.costBreakdown.set(null);
+      return;
+    }
+
     this.costBreakdown.set({
       materialWeight: Number(res.materialWeight) || 0,
       materialCost: Number(res.materialCost) || 0,
@@ -1176,12 +1203,10 @@ export class JobCardDetailComponent implements OnInit {
       punchCost: Number(res.punchCost) || 0,
       bendingCost: Number(res.bendingCost) || 0,
       totalJobCost: Number(res.totalJobCost) || 0,
-      errors: res.errors || [],
+      errors,
       warnings: res.warnings || [],
       formulas: res.formulas || {},
     });
-    this.costBreakdownErrors.set(res.errors || []);
-    this.costBreakdownWarnings.set(res.warnings || []);
   }
 
   canSubmitCharges(): boolean {
@@ -1196,11 +1221,16 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   showProductionReportForm(): boolean {
+    if (this.parsingProductionReport()) return false;
     if (this.productionReportErrors().length > 0 || Boolean(this.partialProductionReport())) {
       return true;
     }
 
     const card = this.jobCard();
+    if (this.hasProductionReportFile() && !this.hasCompleteParsedReport(card) && !this.costBreakdown()) {
+      return true;
+    }
+
     const breakdown = this.costBreakdown();
     return Boolean(
       this.canManageCharges()
@@ -1267,10 +1297,14 @@ export class JobCardDetailComponent implements OnInit {
       thickness: this.reportMetrics.thickness.trim(),
       num_of_sheets: this.reportMetrics.num_of_sheets,
     }).subscribe({
-      next: () => {
+      next: (res) => {
         this.savingReportMetrics = false;
         this.partialProductionReport.set(null);
         this.costBreakdownErrors.set([]);
+        if (res?.report) {
+          this.jobCard.update((current) => current ? { ...current, productionReport: res.report } : current);
+          this.applyParsedReportToChargeInputs(res.report);
+        }
         this.notification.success('Production report values saved. Costs recalculated.');
         this.loadCostBreakdown(job.id);
       },
@@ -1490,6 +1524,7 @@ export class JobCardDetailComponent implements OnInit {
 
   /** Parse production report after upload, then refresh Job Cost Breakdown. */
   private parseUploadedProductionReport(jobCardId: number): void {
+    this.productionReportSyncAttempted.add(Number(jobCardId));
     this.parsingProductionReport.set(true);
     this.api.post<any>(`job-cards/${jobCardId}/sync-production-report`, { force_reparse: true }).subscribe({
       next: (syncRes) => {
@@ -1506,9 +1541,6 @@ export class JobCardDetailComponent implements OnInit {
         if (syncRes?.report) {
           this.applyParsedReportToChargeInputs(syncRes.report);
         }
-        this.parsingProductionReport.set(false);
-        this.fetchCostBreakdown(jobCardId);
-        // Reload job so productionReport + cleared/updated fields are in sync
         this.api.get<any>(`job-cards/${jobCardId}`).subscribe({
           next: (res) => {
             this.jobCard.set(res);
@@ -1517,10 +1549,10 @@ export class JobCardDetailComponent implements OnInit {
             }
             this.fetchCostBreakdown(jobCardId);
           },
+          error: () => this.fetchCostBreakdown(jobCardId),
         });
       },
       error: (err) => {
-        this.parsingProductionReport.set(false);
         const message = err?.error?.error || 'Could not read production report file.';
         this.costBreakdownErrors.set([message]);
         if (err?.error?.partial) {
@@ -1741,11 +1773,7 @@ export class JobCardDetailComponent implements OnInit {
           }
         }
         if (this.hasProductionReportFile() && !jobHasPurchaseOrder(res)) {
-          if (this.hasInvalidStoredCuttingSize(res)) {
-            this.loadCostBreakdown(Number(id), { forceReparse: true });
-          } else {
-            this.loadCostBreakdown(Number(id), { forceReparse: false });
-          }
+          this.loadCostBreakdown(Number(id));
         } else {
           this.clearProductionReportUiState();
         }
@@ -1772,18 +1800,21 @@ export class JobCardDetailComponent implements OnInit {
     }
 
     const forceReparse = options.forceReparse === true;
+    const shouldParse = forceReparse || this.needsProductionReportParse(this.jobCard());
 
-    // Opening an existing job: use saved production report + cost data. Do not re-OCR the PDF.
-    if (!forceReparse) {
-      this.parsingProductionReport.set(false);
+    // Opening a job that already has saved CutLength/PunchNum: use stored data, do not re-OCR.
+    if (!shouldParse) {
+      if (!this.costBreakdown()) {
+        this.parsingProductionReport.set(true);
+      }
       this.fetchCostBreakdown(jobCardId);
       return;
     }
 
+    this.productionReportSyncAttempted.add(Number(jobCardId));
     this.parsingProductionReport.set(true);
-    this.api.post<any>(`job-cards/${jobCardId}/sync-production-report`, { force_reparse: true }).subscribe({
+    this.api.post<any>(`job-cards/${jobCardId}/sync-production-report`, { force_reparse: forceReparse }).subscribe({
       next: (syncRes) => {
-        this.parsingProductionReport.set(false);
         if (syncRes?.error) {
           this.costBreakdownErrors.set([syncRes.error]);
         } else {
@@ -1808,7 +1839,6 @@ export class JobCardDetailComponent implements OnInit {
         });
       },
       error: (err) => {
-        this.parsingProductionReport.set(false);
         this.costBreakdownErrors.set([err?.error?.error || 'Could not read production report file.']);
         if (err?.error?.partial) {
           this.applyPartialProductionReport(err.error.partial);
@@ -1820,12 +1850,14 @@ export class JobCardDetailComponent implements OnInit {
 
   private fetchCostBreakdown(jobCardId: number): void {
     if (!this.hasProductionReportFile()) {
+      this.parsingProductionReport.set(false);
       this.clearProductionReportUiState();
       return;
     }
 
     this.api.get<any>(`job-cards/${jobCardId}/cost-breakdown`, this.costBreakdownQueryParams()).subscribe({
       next: (res) => {
+        this.parsingProductionReport.set(false);
         // Backend may return empty costs when report file is missing — keep panels hidden.
         if (!this.hasProductionReportFile()) {
           this.clearProductionReportUiState();
@@ -1844,7 +1876,12 @@ export class JobCardDetailComponent implements OnInit {
           this.syncChargesFromTotalJobCost(autoTotal, card);
         }
       },
-      error: () => {
+      error: (err) => {
+        this.parsingProductionReport.set(false);
+        this.costBreakdownErrors.set([err?.error?.error || 'Could not calculate job costs from the production report.']);
+        if (err?.error?.partial || err?.error?.partialProductionReport) {
+          this.applyPartialProductionReport(err.error.partial || err.error.partialProductionReport);
+        }
         const card = this.jobCard();
         if (card) {
           this.applyStoredCostBreakdown(card);

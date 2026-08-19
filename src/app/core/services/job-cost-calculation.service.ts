@@ -176,12 +176,12 @@ export function parseSheetSize(sheetSize: string | null | undefined): { sheetLen
   };
 }
 
-/** Reject OCR fragments like "125 x 1230" when sheet is "2500 x 1250". */
+/** Accept the production-report CuttingSize as-is. Only skip values copied from SheetSize. */
 export function isPlausibleCuttingSize(
   sheet: { sheetLengthMm: number; sheetWidthMm: number },
   cutting: { sheetLengthMm: number; sheetWidthMm: number },
 ): boolean {
-  if (cutting.sheetLengthMm < 500 || cutting.sheetWidthMm < 500) {
+  if (cutting.sheetLengthMm < 10 || cutting.sheetWidthMm < 10) {
     return false;
   }
   if (
@@ -189,9 +189,6 @@ export function isPlausibleCuttingSize(
     && cutting.sheetLengthMm === sheet.sheetLengthMm
     && cutting.sheetWidthMm === sheet.sheetWidthMm
   ) {
-    return false;
-  }
-  if (sheet.sheetLengthMm >= 1000 && cutting.sheetLengthMm < sheet.sheetLengthMm * 0.5) {
     return false;
   }
   return true;
