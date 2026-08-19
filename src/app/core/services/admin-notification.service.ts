@@ -21,17 +21,29 @@ export interface AdminNotificationResponse {
 @Injectable({ providedIn: 'root' })
 export class AdminNotificationService {
   private readonly api = inject(ApiService);
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private ignoreUnreadUntil = 0;
 
   readonly notifications = signal<AdminNotification[]>([]);
   readonly unreadCount = signal(0);
   readonly loading = signal(false);
 
   load(): void {
-    this.loading.set(true);
     this.api.get<AdminNotificationResponse>('admin-notifications?limit=50').subscribe({
       next: (res) => {
-        this.notifications.set(res.notifications);
-        this.unreadCount.set(res.unreadCount);
+        const list = res.notifications || [];
+        const unreadFromList = list.filter((n) => !n.is_read).length;
+        const unread = Number(res.unreadCount) || unreadFromList;
+
+        if (Date.now() < this.ignoreUnreadUntil) {
+          this.notifications.set(list.map((n) => ({ ...n, is_read: true })));
+          this.unreadCount.set(0);
+          this.loading.set(false);
+          return;
+        }
+
+        this.notifications.set(list);
+        this.unreadCount.set(unread);
         this.loading.set(false);
       },
       error: (err) => {
@@ -41,28 +53,40 @@ export class AdminNotificationService {
     });
   }
 
+  startPolling(): void {
+    this.load();
+    if (this.pollTimer) return;
+    this.pollTimer = setInterval(() => this.load(), 15000);
+  }
+
+  stopPolling(): void {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
   markAsRead(id: number): void {
     const current = this.notifications().find(n => n.id === id);
     if (!current || current.is_read) return;
 
-    // Optimistic update
     this.notifications.update(list => list.map(n => n.id === id ? { ...n, is_read: true } : n));
     this.unreadCount.update(c => Math.max(0, c - 1));
 
     this.api.put(`admin-notifications/${id}/read`, {}).subscribe({
-      error: () => this.load(), // rollback on error
+      error: () => this.load(),
     });
   }
 
   markAllAsRead(): void {
-    if (this.unreadCount() === 0) return;
+    if (this.unreadCount() === 0 && this.notifications().every((n) => n.is_read)) return;
 
-    // Optimistic update
+    this.ignoreUnreadUntil = Date.now() + 4000;
     this.notifications.update(list => list.map(n => ({ ...n, is_read: true })));
     this.unreadCount.set(0);
 
     this.api.put('admin-notifications/mark-all-read', {}).subscribe({
-      error: () => this.load(), // rollback on error
+      error: () => this.load(),
     });
   }
 }

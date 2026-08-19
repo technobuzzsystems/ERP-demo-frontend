@@ -35,6 +35,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/profile/profile').then(m => m.ProfileComponent)
       },
       {
+        path: 'notifications',
+        loadComponent: () => import('./pages/notifications/notifications').then(m => m.NotificationsPageComponent)
+      },
+      {
         path: 'customers',
         canActivate: [permissionGuard('customers.view')],
         loadComponent: () => import('./pages/customers/customers').then(m => m.CustomersComponent)

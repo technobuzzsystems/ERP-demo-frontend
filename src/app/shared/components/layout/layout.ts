@@ -17,8 +17,9 @@ import { DISPATCH_PRODUCTION_MENU } from '../../../features/dispatch-workflow/co
 import { INVOICING_PRODUCTION_MENU } from '../../../features/invoicing-workflow/constants/invoicing-workflow.config';
 import { CHARGES_PRODUCTION_MENU } from '../../../features/charges-workflow/constants/charges-workflow.config';
 import { JOB_CARD_REGISTER_PERMISSION, isDesignerRole, isAdminRole, isDispatchSupervisorRole } from '../../../core/constants/role.constants';
-import { DesignerDashboardService, DesignerNotification } from '../../../core/services/designer-dashboard.service';
+import { DesignerDashboardService } from '../../../core/services/designer-dashboard.service';
 import { AdminNotificationService, AdminNotification } from '../../../core/services/admin-notification.service';
+import { presentAlertNotification, relativeTimeLabel } from '../../../core/utils/alert-notification';
 
 import {
   LucideLayoutDashboard, LucideInbox, LucideUsers, LucideClipboardList, LucideSettings, LucideTrendingUp, LucideUserCog, LucideShield, LucideLock, 
@@ -236,7 +237,7 @@ export class SidebarIconComponent {
       <div class="flex-1 flex flex-col min-w-0 md:pl-[280px] h-screen">
         
         <!-- Sticky Header Wrapper -->
-        <div class="app-header no-print shrink-0 relative z-40 bg-white border-b border-gray-200 shadow-sm h-[72px]">
+        <div class="app-header no-print shrink-0 relative z-[80] bg-white border-b border-gray-200 shadow-sm h-[72px] overflow-visible">
           <!-- Premium Header -->
           <header class="w-full h-full flex items-center justify-between px-6">
           
@@ -313,14 +314,14 @@ export class SidebarIconComponent {
               </div>
 
               <!-- Notifications -->
-              <div *ngIf="isDesignerUser() || isAdminUser()">
+              <div *ngIf="isAdminUser()">
                 <button type="button"
                         (click)="toggleNotifications()"
-                        class="relative p-2 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition-colors"
+                        class="relative overflow-visible p-2 rounded-full hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition-colors"
                         title="Notifications">
                   <app-sidebar-icon icon="bell" customClass="w-5 h-5"></app-sidebar-icon>
                   @if (notificationCount() > 0) {
-                    <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
+                    <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white z-10">
                       {{ notificationCount() > 9 ? '9+' : notificationCount() }}
                     </span>
                   }
@@ -343,54 +344,64 @@ export class SidebarIconComponent {
         </main>
       </div>
 
-      <!-- Notifications Side Panel -->
       @if (notificationsOpen()) {
         <div class="fixed inset-0 z-[60] flex justify-end" (click)="notificationsOpen.set(false)">
-          <!-- Backdrop -->
-          <div class="absolute inset-0 bg-gray-900/40 backdrop-blur-sm transition-opacity"></div>
-          
-          <!-- Panel -->
-          <div class="relative w-full md:w-1/2 max-w-xl h-full bg-white shadow-2xl flex flex-col" (click)="$event.stopPropagation()">
-            <!-- Header -->
-            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white shrink-0">
-              <span class="text-lg font-bold text-gray-900 uppercase tracking-wider">Notifications</span>
-              <div class="flex items-center gap-3">
-                @if (isAdminUser() && notificationCount() > 0) {
-                  <button (click)="adminNotificationService.markAllAsRead()" class="text-sm font-semibold text-primary-600 hover:text-primary-800 transition-colors">
+          <div class="absolute inset-0 bg-gray-900/40 backdrop-blur-sm"></div>
+          <div class="relative w-full sm:w-[420px] md:w-1/2 max-w-xl h-full bg-white shadow-2xl flex flex-col"
+               (click)="$event.stopPropagation()">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between shrink-0">
+              <span class="text-sm font-bold text-gray-900 uppercase tracking-wider">Notifications</span>
+              <div class="flex items-center gap-2">
+                @if (notificationCount() > 0) {
+                  <button type="button"
+                          (click)="adminNotificationService.markAllAsRead()"
+                          class="text-xs font-semibold text-emerald-600 hover:text-emerald-800 px-2 py-1">
                     Mark all as read
                   </button>
                 }
-                <button (click)="notificationsOpen.set(false)" class="p-2 text-gray-500 hover:text-gray-900 rounded-full hover:bg-gray-100 transition-colors">
-                  <span class="material-symbols-outlined">close</span>
+                <button type="button"
+                        (click)="notificationsOpen.set(false)"
+                        class="p-2 text-gray-500 hover:text-gray-900 rounded-full hover:bg-gray-100"
+                        aria-label="Close">
+                  <span class="material-symbols-outlined text-[20px]">close</span>
                 </button>
               </div>
             </div>
-            
-            <!-- Content -->
-            <div class="flex-1 overflow-y-auto p-4 bg-gray-50/50">
+
+            <div class="flex-1 overflow-y-auto bg-gray-50/60">
               @if (!notifications().length) {
-                <div class="flex flex-col items-center justify-center h-full text-gray-500">
+                <div class="flex flex-col items-center justify-center h-full text-gray-400 px-6">
                   <span class="material-symbols-outlined text-4xl mb-3 text-gray-300">notifications_off</span>
-                  <p class="text-base font-medium">No new notifications</p>
+                  <p class="text-sm font-medium text-gray-500">No notifications</p>
                 </div>
-              }
-              @for (n of notifications(); track n.id) {
-                <button type="button" (click)="openNotification(n)"
-                        class="w-full text-left px-5 py-4 mb-3 border rounded-xl transition-all hover:shadow-md hover:border-gray-200"
-                        [ngClass]="(isAdminUser() && !$any(n).is_read) ? 'bg-primary-50 border-primary-100' : 'bg-white border-gray-100 hover:bg-gray-50'">
-                  <div class="flex justify-between items-start mb-1">
-                    <p class="text-sm font-bold text-primary-600">{{ n.title }}</p>
-                    @if (isAdminUser() && !$any(n).is_read) {
-                      <span class="w-2 h-2 rounded-full bg-primary-600 shrink-0"></span>
-                    }
-                  </div>
-                  <p class="text-sm text-gray-700 leading-relaxed">{{ n.message }}</p>
-                  @if (isAdminUser()) {
-                    <p class="text-xs text-gray-400 mt-2">{{ $any(n).created_at | date:'MMM dd, yyyy h:mm a' }}</p>
-                  }
-                </button>
+              } @else {
+                @for (n of notifications(); track n.id) {
+                  <button type="button"
+                          (click)="openNotification(n)"
+                          class="w-full text-left px-5 py-3.5 border-b border-gray-100 hover:bg-white transition-colors flex gap-3"
+                          [class.bg-emerald-50/70]="!n.is_read"
+                          [class.bg-white]="n.is_read">
+                    <span class="text-lg leading-none mt-0.5 shrink-0">{{ presentNotification(n).icon }}</span>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-start justify-between gap-2">
+                        <p class="text-sm font-bold text-gray-900">{{ presentNotification(n).title }}</p>
+                        @if (!n.is_read) {
+                          <span class="mt-1.5 w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                        }
+                      </div>
+                      <p class="text-[13px] text-gray-600 leading-snug mt-0.5">{{ presentNotification(n).message }}</p>
+                      <p class="text-[11px] text-gray-400 mt-1.5">{{ relativeTime(n.created_at) }}</p>
+                    </div>
+                  </button>
+                }
               }
             </div>
+
+            <a routerLink="/notifications"
+               (click)="notificationsOpen.set(false)"
+               class="block px-5 py-3.5 text-center text-sm font-bold text-emerald-700 bg-white hover:bg-emerald-50 border-t border-gray-100 shrink-0">
+              View All Notifications
+            </a>
           </div>
         </div>
       }
@@ -423,15 +434,16 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   currentDate = new Date();
   notificationsOpen = signal(false);
-  
-  designerNotificationCount = this.designerDashboard.notificationCount;
-  designerNotifications = this.designerDashboard.notifications;
 
   adminNotificationCount = this.adminNotificationService.unreadCount;
   adminNotifications = this.adminNotificationService.notifications;
 
-  notificationCount = computed(() => this.isDesignerUser() ? this.designerNotificationCount() : (this.isAdminUser() ? this.adminNotificationCount() : 0));
-  notifications = computed(() => this.isDesignerUser() ? this.designerNotifications() : (this.isAdminUser() ? this.adminNotifications() : []));
+  notificationCount = computed(() => {
+    if (!this.isAdminUser()) return 0;
+    const unreadFromList = this.adminNotifications().filter((n) => !n.is_read).length;
+    return Math.max(this.adminNotificationCount(), unreadFromList);
+  });
+  notifications = computed(() => this.isAdminUser() ? this.adminNotifications() : []);
 
   isJobCardDetailView(): boolean {
     return this.router.url.match(/\/job-cards\/\d+(?:\/edit)?$/) !== null;
@@ -526,7 +538,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
       this.designerDashboard.load();
     }
     if (this.isAdminUser()) {
-      this.adminNotificationService.load();
+      this.adminNotificationService.startPolling();
     }
   }
 
@@ -548,32 +560,40 @@ export class LayoutComponent implements OnInit, OnDestroy {
   }
 
   toggleNotifications(): void {
-    this.notificationsOpen.update((v) => !v);
-    if (isDesignerRole(this.auth) && !this.designerDashboard.data()) {
-      this.designerDashboard.load();
-    }
-    if (this.isAdminUser() && !this.adminNotifications().length) {
-      this.adminNotificationService.load();
+    const opening = !this.notificationsOpen();
+    this.notificationsOpen.set(opening);
+    if (opening && this.isAdminUser()) {
+      this.adminNotificationService.markAllAsRead();
     }
   }
 
-  openNotification(notification: any): void {
+  presentNotification(notification: AdminNotification) {
+    return presentAlertNotification(notification);
+  }
+
+  relativeTime(value?: string | null): string {
+    return relativeTimeLabel(value);
+  }
+
+  openNotification(notification: AdminNotification): void {
     this.notificationsOpen.set(false);
-    
-    // If it's an admin notification, mark it as read
-    if (this.isAdminUser() && !notification.is_read) {
+
+    if (!notification.is_read) {
       this.adminNotificationService.markAsRead(notification.id);
     }
 
-    if (notification.link_type === 'job_card') {
+    if (notification.link_type === 'job_card' && notification.link_id) {
       this.router.navigate(['/job-cards', notification.link_id]);
       return;
     }
-    if (notification.link_type === 'customer') {
+    if (notification.link_type === 'customer' && notification.link_id) {
       this.router.navigate(['/customers', notification.link_id]);
       return;
     }
-    this.router.navigate(['/inquiries']);
+    if (notification.link_type === 'sheet_stock') {
+      this.router.navigate(['/sheet-inventory']);
+      return;
+    }
   }
 
   getPageTitle(): string {
@@ -588,6 +608,9 @@ export class LayoutComponent implements OnInit, OnDestroy {
     }
     if (url.startsWith('/profile')) {
       return 'My Profile';
+    }
+    if (url.startsWith('/notifications')) {
+      return 'Notifications';
     }
 
     for (const section of this.menuSections()) {
@@ -605,6 +628,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.routerSub?.unsubscribe();
+    this.adminNotificationService.stopPolling();
   }
 
   private procurementGroup(): MenuItem | null {
