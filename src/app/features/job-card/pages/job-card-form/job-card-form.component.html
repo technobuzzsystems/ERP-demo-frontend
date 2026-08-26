@@ -394,7 +394,7 @@
               <div *ngFor="let pending of pendingAttachments(); let i = index"
                    class="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2 text-sm">
                 <div>
-                  <span class="text-amber-600 font-semibold">{{ pending.type }}</span>
+                  <span class="text-amber-600 font-semibold">{{ getAttachmentLabel(pending.type) }}</span>
                   <span class="text-gray-500 mx-2">·</span>
                   <span>{{ pending.file.name }}</span>
                 </div>

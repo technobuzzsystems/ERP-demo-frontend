@@ -8,7 +8,8 @@ export type JobCardAttachmentType =
   | 'PRODUCTION_REPORT'
   | 'CUSTOMER_DRAWING'
   | 'CUSTOMER_PO'
-  | 'PART_QUANTITY_PDF';
+  | 'PART_QUANTITY_PDF'
+  | 'BENDING_DRAWING';
 
 export interface JobCardProcess {
   id?: number;
@@ -207,6 +208,7 @@ export const ATTACHMENT_TYPE_OPTIONS: { value: JobCardAttachmentType; label: str
   { value: 'CUSTOMER_DRAWING', label: 'Customer Drawing', accept: '.pdf,.dxf,.dwg,.png,.jpg,.jpeg' },
   { value: 'CUSTOMER_PO', label: 'Customer PO (PDF)', accept: '.pdf' },
   { value: 'PART_QUANTITY_PDF', label: 'Attach Part Quantity PDF', accept: '.pdf,.png,.jpg,.jpeg,.webp,.gif' },
+  { value: 'BENDING_DRAWING', label: 'Bending (Drawing)', accept: '.pdf,.dxf,.dwg,.png,.jpg,.jpeg' },
 ];
 
 export function getAttachmentTypeLabel(type: string): string {

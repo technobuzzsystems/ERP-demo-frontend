@@ -238,6 +238,10 @@ export class JobCardFormComponent implements OnInit {
     billing_date: new FormControl('', { nonNullable: true }),
   });
 
+  getAttachmentLabel(type: string): string {
+    return getAttachmentTypeLabel(type);
+  }
+
   ngOnInit(): void {
     this.loadCustomers();
     this.loadMaterials();

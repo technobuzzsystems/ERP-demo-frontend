@@ -16,6 +16,7 @@ interface CustomerItem {
   name: string;
   company_name: string;
   mobile: string;
+  alternate_mobile?: string | null;
   email?: string;
   gst_number?: string;
   address?: string;
@@ -230,6 +231,20 @@ interface CustomerListResponse {
                 </div>
               </div>
               <div>
+                <label class="block text-gray-500 mb-1">Alternate Mobile</label>
+                <input type="text" [(ngModel)]="newAlternateMobile" name="newAlternateMobile" pattern="^[0-9]{10}$" maxlength="10" #altMobileCtrl="ngModel"
+                       (input)="newAlternateMobile = newAlternateMobile.replace(/[^0-9]/g, '').slice(0, 10)"
+                       placeholder="10-digit mobile (e.g. 9876543210)"
+                       class="w-full p-2.5 rounded-lg bg-white border outline-none transition-colors"
+                       [ngClass]="altMobileCtrl.invalid && altMobileCtrl.touched && newAlternateMobile ? 'border-rose-500 focus:border-rose-500 ring-1 ring-rose-500/20' : 'border-gray-200 focus:border-emerald-500'">
+                <div *ngIf="altMobileCtrl.invalid && altMobileCtrl.touched && newAlternateMobile" class="text-rose-500 mt-1 text-[10px] font-medium">
+                  Please enter a valid 10-digit mobile number
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <div>
                 <label class="block text-gray-500 mb-1">Email</label>
                 <input type="email" [(ngModel)]="newEmail" name="newEmail" pattern="^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$" #emailCtrl="ngModel"
                        class="w-full p-2.5 rounded-lg bg-white border outline-none"
@@ -238,11 +253,10 @@ interface CustomerListResponse {
                   Correct email format
                 </div>
               </div>
-            </div>
-
-            <div>
-              <label class="block text-gray-500 mb-1">GST Number</label>
-              <input type="text" [(ngModel)]="newGST" name="newGST" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500">
+              <div>
+                <label class="block text-gray-500 mb-1">GST Number</label>
+                <input type="text" [(ngModel)]="newGST" name="newGST" class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500">
+              </div>
             </div>
 
             <div>
@@ -341,6 +355,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
   newCompany = '';
   newName = '';
   newMobile = '';
+  newAlternateMobile = '';
   newEmail = '';
   newGST = '';
   newAddress = '';
@@ -479,6 +494,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.newCompany = '';
     this.newName = '';
     this.newMobile = '';
+    this.newAlternateMobile = '';
     this.newEmail = '';
     this.newGST = '';
     this.newAddress = '';
@@ -493,6 +509,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.newCompany = c.company_name;
     this.newName = c.name || '';
     this.newMobile = c.mobile;
+    this.newAlternateMobile = c.alternate_mobile || '';
     this.newEmail = c.email || '';
     this.newGST = c.gst_number || '';
     this.newAddress = c.address || '';
@@ -545,6 +562,11 @@ export class CustomersComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (this.newAlternateMobile && !/^\d{10}$/.test(this.newAlternateMobile)) {
+      this.notification.error('Please enter a valid 10-digit alternate mobile number.');
+      return;
+    }
+
     if (this.newEmail && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(this.newEmail)) {
       this.notification.error('Correct email format required.');
       return;
@@ -554,6 +576,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
       name: this.newName,
       company_name: this.newCompany,
       mobile: this.newMobile,
+      alternate_mobile: this.newAlternateMobile,
       email: this.newEmail,
       gst_number: this.newGST,
       address: this.newAddress,

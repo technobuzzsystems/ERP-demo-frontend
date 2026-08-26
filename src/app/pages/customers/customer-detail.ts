@@ -18,6 +18,7 @@ interface CustomerDetail {
   company_name: string;
   contact_person?: string;
   mobile: string;
+  alternate_mobile?: string | null;
   email?: string;
   gst_number?: string;
   address?: string;
@@ -278,6 +279,11 @@ type CustomerTab = 'info' | 'jobs' | 'invoices';
                     <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
                       <span class="text-[11px] font-medium text-slate-400 block mb-1 uppercase tracking-wider">Mobile Phone</span>
                       <span class="font-semibold text-slate-900 text-sm block">{{ customer()?.mobile || '—' }}</span>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <span class="text-[11px] font-medium text-slate-400 block mb-1 uppercase tracking-wider">Alternate Mobile</span>
+                      <span class="font-semibold text-slate-900 text-sm block">{{ customer()?.alternate_mobile || '—' }}</span>
                     </div>
 
                     <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">

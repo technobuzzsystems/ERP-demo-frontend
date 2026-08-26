@@ -55,7 +55,9 @@ interface MaterialItem {
               <tr *ngFor="let m of materials()" class="border-b border-gray-200 hover:bg-gray-50/50 transition-all">
                 <td class="py-4 px-3 font-mono text-emerald-600">{{ m.material_code }}</td>
                 <td class="py-4 px-3 font-semibold text-gray-900">{{ m.material_name }}</td>
-                <td class="py-4 px-3 text-gray-700">₹{{ m.material_rate | number:'1.2-2' }}</td>
+                <td class="py-4 px-3 text-gray-700">
+                  <ng-container *ngIf="m.material_rate != null">₹{{ m.material_rate | number:'1.2-2' }}</ng-container>
+                </td>
                 <td class="py-4 px-3 text-gray-700">{{ m.density | number:'1.4-4' }}</td>
                 <td class="py-4 px-3 text-right space-x-2" *ngIf="canManage()">
                   <button *ngIf="canEdit()" (click)="openEditModal(m)"
@@ -108,11 +110,10 @@ interface MaterialItem {
             </div>
 
             <div>
-              <label class="block text-gray-500 mb-1">Material Rate (₹) <span class="text-rose-500">*</span></label>
+              <label class="block text-gray-500 mb-1">Material Rate (₹)</label>
               <input type="number"
                      [(ngModel)]="materialRate"
                      name="materialRate"
-                     required
                      min="0"
                      step="0.01"
                      placeholder="e.g. 180"
@@ -232,7 +233,7 @@ export class MaterialsComponent implements OnInit {
     this.isEditMode.set(true);
     this.selectedMaterialId = material.id;
     this.materialName = material.material_name;
-    this.materialRate = Number(material.material_rate);
+    this.materialRate = material.material_rate != null ? Number(material.material_rate) : null;
     this.density = Number(material.density);
     this.showModal.set(true);
   }
@@ -242,14 +243,14 @@ export class MaterialsComponent implements OnInit {
   }
 
   onSubmit(): void {
-    if (!this.materialName?.trim() || this.materialRate == null || this.density == null) {
-      this.notification.error('Material name, rate, and density are required.');
+    if (!this.materialName?.trim() || this.density == null) {
+      this.notification.error('Material name and density are required.');
       return;
     }
 
     const payload = {
       material_name: this.materialName.trim(),
-      material_rate: Number(this.materialRate),
+      material_rate: this.materialRate != null && this.materialRate !== '' as any ? Number(this.materialRate) : null,
       density: Number(this.density),
     };
 
