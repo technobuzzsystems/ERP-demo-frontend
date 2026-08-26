@@ -299,7 +299,7 @@ import {
               <p class="pt-1">Compare with the production report image and confirm values below. PDF exports read more reliably than PNG screenshots.</p>
             </div>
 
-            <div *ngIf="canManageCharges() && card.status === 'Charges' && !parsingProductionReport() && showProductionReportForm()"
+            <div *ngIf="canManageCharges() && !parsingProductionReport() && showProductionReportForm()"
                  class="rounded-lg border border-amber-200 bg-amber-50/40 p-3 space-y-2">
               <div class="text-[10px] font-bold uppercase tracking-wider text-amber-800">Confirm Production Report Values</div>
               <div>
@@ -1529,6 +1529,7 @@ export class JobCardDetailComponent implements OnInit {
     this.api.post<any>(`job-cards/${jobCardId}/sync-production-report`, { force_reparse: true }).subscribe({
       next: (syncRes) => {
         if (syncRes?.error) {
+          this.productionReportSyncAttempted.delete(Number(jobCardId));
           this.costBreakdownErrors.set([syncRes.error]);
           this.notification.warning(syncRes.error);
         } else {
@@ -1553,6 +1554,7 @@ export class JobCardDetailComponent implements OnInit {
         });
       },
       error: (err) => {
+        this.productionReportSyncAttempted.delete(Number(jobCardId));
         const message = err?.error?.error || 'Could not read production report file.';
         this.costBreakdownErrors.set([message]);
         if (err?.error?.partial) {
@@ -1816,6 +1818,7 @@ export class JobCardDetailComponent implements OnInit {
     this.api.post<any>(`job-cards/${jobCardId}/sync-production-report`, { force_reparse: forceReparse }).subscribe({
       next: (syncRes) => {
         if (syncRes?.error) {
+          this.productionReportSyncAttempted.delete(Number(jobCardId));
           this.costBreakdownErrors.set([syncRes.error]);
         } else {
           this.costBreakdownErrors.set([]);
@@ -1839,6 +1842,7 @@ export class JobCardDetailComponent implements OnInit {
         });
       },
       error: (err) => {
+        this.productionReportSyncAttempted.delete(Number(jobCardId));
         this.costBreakdownErrors.set([err?.error?.error || 'Could not read production report file.']);
         if (err?.error?.partial) {
           this.applyPartialProductionReport(err.error.partial);
