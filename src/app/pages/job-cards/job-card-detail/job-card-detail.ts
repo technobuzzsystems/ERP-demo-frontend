@@ -264,10 +264,17 @@ import {
           <!-- Job Cost Breakdown (jobs without a PO only) -->
           <div *ngIf="canViewCharges() && !showLimitedDispatchView() && !jobHasPo() && showCostBreakdown() && hasProductionReportFile()"
                class="p-4 rounded-xl bg-white border border-emerald-100 shadow-sm space-y-2 text-[11px]">
-            <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest border-b border-emerald-50 pb-2 flex items-center gap-2">
-              <span class="material-symbols-outlined text-emerald-600 text-[16px]">calculate</span>
-              Job Cost Breakdown
-            </h3>
+            <div class="flex items-center justify-between border-b border-emerald-50 pb-2">
+              <h3 class="font-semibold text-xs text-gray-900 uppercase tracking-widest flex items-center gap-2 m-0">
+                <span class="material-symbols-outlined text-emerald-600 text-[16px]">calculate</span>
+                Job Cost Breakdown
+              </h3>
+              <button *ngIf="isAdminUser() && !showProductionReportForm() && costBreakdown()" type="button" 
+                      (click)="startEditingProductionReport()" 
+                      class="text-[10px] flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded transition-colors">
+                <span class="material-symbols-outlined text-[12px]">edit</span> Edit Values
+              </button>
+            </div>
 
             <div *ngIf="parsingProductionReport()"
                  class="rounded-xl bg-gradient-to-b from-emerald-50 to-white border border-emerald-200 px-3 py-5 flex flex-col items-center justify-center gap-3">
@@ -790,6 +797,7 @@ export class JobCardDetailComponent implements OnInit {
   parsingProductionReport = signal(false);
   private productionReportSyncAttempted = new Set<number>();
   savingReportMetrics = false;
+  isEditingProductionReport = signal(false);
   reportMetrics = {
     sheet_size: '',
     cut_length_m: '',
@@ -1222,6 +1230,7 @@ export class JobCardDetailComponent implements OnInit {
 
   showProductionReportForm(): boolean {
     if (this.parsingProductionReport()) return false;
+    if (this.isEditingProductionReport()) return true;
     if (this.productionReportErrors().length > 0 || Boolean(this.partialProductionReport())) {
       return true;
     }
@@ -1239,6 +1248,21 @@ export class JobCardDetailComponent implements OnInit {
       && breakdown
       && (breakdown.punchCost || 0) === 0,
     );
+  }
+
+  startEditingProductionReport(): void {
+    const card = this.jobCard();
+    const report = card?.productionReport;
+    if (report) {
+      this.reportMetrics = {
+        sheet_size: report.sheet_size || report.cutting_size || '',
+        cut_length_m: report.cut_length_m != null ? String(report.cut_length_m) : '',
+        punch_num: report.punch_num ?? null,
+        thickness: report.thickness || '',
+        num_of_sheets: report.num_of_sheets || 1,
+      };
+    }
+    this.isEditingProductionReport.set(true);
   }
 
   customerRateErrors(): string[] {
@@ -1299,6 +1323,7 @@ export class JobCardDetailComponent implements OnInit {
     }).subscribe({
       next: (res) => {
         this.savingReportMetrics = false;
+        this.isEditingProductionReport.set(false);
         this.partialProductionReport.set(null);
         this.costBreakdownErrors.set([]);
         if (res?.report) {

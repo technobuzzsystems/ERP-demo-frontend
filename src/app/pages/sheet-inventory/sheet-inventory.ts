@@ -20,6 +20,7 @@ interface SheetStockItem {
   material_id: number;
   material_name: string;
   material_code: string;
+  item_names?: string | null;
   thickness: number;
   thickness_unit: ThicknessUnit;
   thickness_mm: number;
@@ -101,6 +102,7 @@ interface LedgerEntry {
             <thead>
               <tr class="text-gray-500 border-b border-gray-200">
                 <th class="py-3 px-3">Material</th>
+                <th class="py-3 px-3">Item Name</th>
                 <th class="py-3 px-3">Thickness</th>
                 <th class="py-3 px-3">Unit</th>
                 <th class="py-3 px-3">Sheet Size</th>
@@ -115,6 +117,9 @@ interface LedgerEntry {
                 <td class="py-4 px-3">
                   <div class="font-semibold text-gray-900">{{ s.material_name }}</div>
                   <div class="text-[10px] text-gray-400 font-mono">{{ s.material_code }}</div>
+                </td>
+                <td class="py-4 px-3 text-gray-700">
+                  <div class="text-xs truncate max-w-[150px]" [title]="s.item_names || 'N/A'">{{ s.item_names || 'N/A' }}</div>
                 </td>
                 <td class="py-4 px-3 font-mono">{{ formatThickness(s.thickness) }}</td>
                 <td class="py-4 px-3 font-mono uppercase">{{ s.thickness_unit }}</td>

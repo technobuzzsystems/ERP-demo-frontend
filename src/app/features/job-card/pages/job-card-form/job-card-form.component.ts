@@ -188,7 +188,7 @@ export class JobCardFormComponent implements OnInit {
   readonly pendingUploadType = signal<JobCardAttachmentType>('DXF');
   readonly pendingAttachments = signal<{ type: JobCardAttachmentType; file: File }[]>([]);
   readonly pendingAutoCADFile = signal<File | null>(null);
-  readonly pendingBendingFile = signal<File | null>(null);
+  readonly pendingBendingFiles = signal<File[]>([]);
   readonly pendingPoFile = signal<File | null>(null);
   readonly showUploadRequiredPopup = signal<{ type: 'autocad' | 'bending' } | null>(null);
 
@@ -605,7 +605,7 @@ export class JobCardFormComponent implements OnInit {
         this.isLocked.set(Boolean(job.is_locked));
         
         const fileToUpload = this.pendingAutoCADFile();
-        const bendingFileToUpload = this.pendingBendingFile();
+        const bendingFilesToUpload = this.pendingBendingFiles();
         const poFileToUpload = this.pendingPoFile();
         const poAttachmentToRemove = !this.form.controls.with_po.value
           ? this.attachments().find((a) => a.attachment_type === 'CUSTOMER_PO')
@@ -615,8 +615,10 @@ export class JobCardFormComponent implements OnInit {
         if (this.form.controls.auto_card_drawing.value && fileToUpload) {
           uploads.push(this.jobCardService.uploadAttachment(job.id, 'DXF', fileToUpload));
         }
-        if (this.form.controls.bending_required.value && this.form.controls.bending_drawing_attached.value && bendingFileToUpload) {
-          uploads.push(this.jobCardService.uploadAttachment(job.id, 'CUSTOMER_DRAWING', bendingFileToUpload));
+        if (this.form.controls.bending_required.value && this.form.controls.bending_drawing_attached.value && bendingFilesToUpload.length > 0) {
+          for (const bFile of bendingFilesToUpload) {
+            uploads.push(this.jobCardService.uploadAttachment(job.id, 'CUSTOMER_DRAWING', bFile));
+          }
         }
         if (this.form.controls.with_po.value && poFileToUpload) {
           uploads.push(this.jobCardService.uploadAttachment(job.id, 'CUSTOMER_PO', poFileToUpload));
@@ -633,7 +635,7 @@ export class JobCardFormComponent implements OnInit {
                 this.attachments.update((items) => [...items, ...newAttachments]);
                 this.pendingAttachments.set([]);
                 this.pendingAutoCADFile.set(null);
-                this.pendingBendingFile.set(null);
+                this.pendingBendingFiles.set([]);
                 this.pendingPoFile.set(null);
                 this.saving.set(false);
                 this.notification.success(isUpdate ? `Job Card ${job.job_number} updated with files.` : `Job Card ${job.job_number} created with files.`);
@@ -692,12 +694,16 @@ export class JobCardFormComponent implements OnInit {
 
   onBendingFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (file) {
-      this.pendingBendingFile.set(file);
-    } else {
-      this.pendingBendingFile.set(null);
+    if (input.files && input.files.length > 0) {
+      const filesArray = Array.from(input.files);
+      this.pendingBendingFiles.update(current => [...current, ...filesArray]);
     }
+    // reset input so the same files can be selected again if needed
+    input.value = '';
+  }
+
+  removePendingBendingFile(index: number): void {
+    this.pendingBendingFiles.update(current => current.filter((_, i) => i !== index));
   }
 
   onPoFileSelected(event: Event): void {
@@ -775,7 +781,7 @@ export class JobCardFormComponent implements OnInit {
   onStep3Next(): void {
     if (this.form.controls.bending_required.value && this.form.controls.bending_drawing_attached.value) {
       const hasUploaded = this.attachments().some(a => a.attachment_type === 'CUSTOMER_DRAWING');
-      if (!hasUploaded && !this.pendingBendingFile()) {
+      if (!hasUploaded && this.pendingBendingFiles().length === 0) {
         this.showUploadRequiredPopup.set({ type: 'bending' });
         return;
       }
@@ -808,24 +814,34 @@ export class JobCardFormComponent implements OnInit {
 
   onAttachmentSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-
+    if (!input.files || input.files.length === 0) return;
+    
+    const files = Array.from(input.files);
+    const type = this.pendingUploadType();
     const jobId = this.jobCardId();
+
     if (!jobId) {
-      this.pendingAttachments.update((items) => [...items, { type: this.pendingUploadType(), file }]);
-      this.notification.success(`${file.name} queued for upload.`);
+      this.pendingAttachments.update((items) => [
+        ...items,
+        ...files.map(file => ({ type, file }))
+      ]);
+      this.notification.success(`${files.length} file(s) queued for upload.`);
       input.value = '';
       return;
     }
 
-    this.jobCardService.uploadAttachment(jobId, this.pendingUploadType(), file).subscribe({
-      next: (res) => {
-        this.attachments.update((items) => [...items, res.attachment]);
-        this.notification.success(`${file.name} uploaded.`);
+    const uploads = files.map(file => this.jobCardService.uploadAttachment(jobId, type, file));
+    forkJoin(uploads).subscribe({
+      next: (results) => {
+        const newAttachments = results.map(res => res.attachment);
+        this.attachments.update((items) => [...items, ...newAttachments]);
+        this.notification.success(`${files.length} file(s) uploaded.`);
         input.value = '';
       },
-      error: (err) => this.notification.error(err?.error?.error || 'Upload failed.'),
+      error: (err) => {
+        this.notification.error('Upload failed for some files.');
+        input.value = '';
+      },
     });
   }
 
