@@ -157,13 +157,10 @@ interface JobCardListResponse {
                 </option>
               </select>
             </div>
-            <div class="relative">
-              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">sort</span>
-              <select [(ngModel)]="filterSort" (ngModelChange)="onFilterChange()"
-                      class="w-full pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
-                <option value="latest">Latest First</option>
-                <option value="oldest">Oldest First</option>
-              </select>
+            <div class="relative flex items-center col-span-2">
+              <span class="material-symbols-outlined absolute left-3 text-gray-400 text-[16px]">calendar_month</span>
+              <input type="date" [(ngModel)]="filterStartDate" (ngModelChange)="onDateFilterChange()" class="w-1/2 pl-9 pr-2 py-2 bg-gray-50 border border-gray-200 rounded-l-xl outline-none text-xs font-medium text-gray-700 focus:border-emerald-500 transition-colors" title="Start Date">
+              <input type="date" [(ngModel)]="filterEndDate" (ngModelChange)="onDateFilterChange()" class="w-1/2 px-2 py-2 bg-gray-50 border border-gray-200 border-l-0 rounded-r-xl outline-none text-xs font-medium text-gray-700 focus:border-emerald-500 transition-colors" title="End Date">
             </div>
           </div>
         </div>
@@ -185,11 +182,24 @@ interface JobCardListResponse {
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="bg-gray-50/50 border-b border-gray-200 text-[11px] font-semibold text-gray-800 uppercase tracking-wider">
-                <th class="py-2 px-3 whitespace-nowrap">Job Reference</th>
-                <th class="py-2 px-3 whitespace-nowrap">Customer</th>
-                <th class="py-2 px-3 whitespace-nowrap">Material / Thickness</th>
-                <th class="py-2 px-3 whitespace-nowrap">Machine & Operator</th>
-                <th class="py-2 px-3 whitespace-nowrap">Status</th>
+                <th class="py-2 px-3 whitespace-nowrap cursor-pointer hover:bg-gray-100 transition-colors" (click)="onSort('job_number')">
+                  Job Reference <span *ngIf="sortBy === 'job_number'" class="inline-block">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                </th>
+                <th class="py-2 px-3 whitespace-nowrap cursor-pointer hover:bg-gray-100 transition-colors" (click)="onSort('created_at')">
+                  Date <span *ngIf="sortBy === 'created_at'" class="inline-block">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                </th>
+                <th class="py-2 px-3 whitespace-nowrap cursor-pointer hover:bg-gray-100 transition-colors" (click)="onSort('customer')">
+                  Customer <span *ngIf="sortBy === 'customer'" class="inline-block">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                </th>
+                <th class="py-2 px-3 whitespace-nowrap cursor-pointer hover:bg-gray-100 transition-colors" (click)="onSort('material_name')">
+                  Material / Thickness <span *ngIf="sortBy === 'material_name'" class="inline-block">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                </th>
+                <th class="py-2 px-3 whitespace-nowrap cursor-pointer hover:bg-gray-100 transition-colors" (click)="onSort('machine_no')">
+                  Machine & Operator <span *ngIf="sortBy === 'machine_no'" class="inline-block">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                </th>
+                <th class="py-2 px-3 whitespace-nowrap cursor-pointer hover:bg-gray-100 transition-colors" (click)="onSort('status')">
+                  Status <span *ngIf="sortBy === 'status'" class="inline-block">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                </th>
                 <th class="py-2 px-3 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
@@ -201,6 +211,9 @@ interface JobCardListResponse {
                     <div>
                       <a [routerLink]="['/job-cards', card.id]" class="text-sm font-medium text-gray-900 hover:text-emerald-600 transition-colors tracking-tight no-underline">{{ card.job_number }}</a>
                     </div>
+                  </td>
+                  <td class="py-2 px-3 align-middle text-gray-600 font-mono text-[11px] whitespace-nowrap">
+                    {{ card.created_at | date:'dd MMM yyyy' }}
                   </td>
                   <td class="py-2 px-3 align-middle">
                     <div class="flex items-center gap-2">
@@ -255,7 +268,7 @@ interface JobCardListResponse {
 
               <!-- Empty state inside table body -->
               <tr *ngIf="!loading() && !filteredJobCards.length">
-                <td colspan="6" class="px-6 py-16 text-center">
+                <td colspan="7" class="px-6 py-16 text-center">
                   <span class="material-symbols-outlined text-5xl text-gray-300 mb-3 block">search_off</span>
                   <h3 class="text-base font-semibold text-gray-900 tracking-tight">No Job Cards Found</h3>
                   <p class="text-sm font-medium text-gray-500 mt-1">Adjust your filters or search query.</p>
@@ -264,7 +277,7 @@ interface JobCardListResponse {
               
               <!-- Loading state inside table body -->
               <tr *ngIf="loading()">
-                <td colspan="6" class="px-6 py-16 text-center">
+                <td colspan="7" class="px-6 py-16 text-center">
                   <span class="w-8 h-8 rounded-full border-4 border-gray-100 border-t-emerald-500 animate-spin mb-3 inline-block"></span>
                   <span class="text-sm font-medium text-gray-500 uppercase tracking-widest block">Loading Job Cards...</span>
                 </td>
@@ -718,6 +731,8 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     const params: Record<string, string | number> = {
       page: this.pageIndex() + 1,
       limit: this.pageSize(),
+      sort_by: this.sortBy,
+      sort_order: this.sortOrder
     };
     if (this.searchQuery.trim()) {
       params['search'] = this.searchQuery.trim();
@@ -727,6 +742,12 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     }
     if (this.filterPendingRelease) {
       params['pending_release'] = 'true';
+    }
+    if (this.filterStartDate) {
+      params['start_date'] = this.filterStartDate;
+    }
+    if (this.filterEndDate) {
+      params['end_date'] = this.filterEndDate;
     }
     return params;
   }
@@ -1088,7 +1109,12 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   filterMachine = '';
   filterOperator = '';
   filterMaterial = '';
-  filterSort = 'latest';
+  
+  // Date Range and Sorting
+  filterStartDate = '';
+  filterEndDate = '';
+  sortBy = 'created_at';
+  sortOrder: 'asc' | 'desc' = 'desc';
 
   setQuickFilter(status: string) {
     this.filterStatus = status;
@@ -1115,6 +1141,22 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     // triggers local filter update via getter
   }
 
+  onDateFilterChange() {
+    this.pageIndex.set(0);
+    this.loadJobCards();
+  }
+
+  onSort(column: string) {
+    if (this.sortBy === column) {
+      this.sortOrder = this.sortOrder === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.sortBy = column;
+      this.sortOrder = 'asc';
+    }
+    this.pageIndex.set(0);
+    this.loadJobCards();
+  }
+
   get stats() {
     const cards = this.jobCards();
     return {
@@ -1134,12 +1176,6 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     if (this.filterOperator) cards = cards.filter(c => String(c.machine_operator_id) === String(this.filterOperator));
     if (this.filterMaterial) cards = cards.filter(c => c.material_name === this.filterMaterial);
     
-    // sorting
-    if (this.filterSort === 'latest') {
-      // already latest from DB
-    } else if (this.filterSort === 'oldest') {
-      cards = [...cards].reverse();
-    }
     return cards;
   }
 

@@ -333,7 +333,7 @@ interface POLineItem {
                 <div>
                   <div class="font-semibold text-gray-900 text-sm">{{ line.item_name }}</div>
                   <div class="text-[10px] text-gray-500 font-mono">
-                    Ordered {{ line.ordered }} · Received {{ line.already_received }} · Remaining {{ line.remaining }}
+                    Ordered {{ line.ordered }} · Accepted {{ line.already_accepted }} · Remaining {{ line.remaining }}
                   </div>
                 </div>
                 <label class="flex items-center gap-2 text-xs font-semibold text-gray-700">
@@ -373,21 +373,70 @@ interface POLineItem {
                   <input type="number" min="1" step="1" [(ngModel)]="line.width_mm" [name]="'recv_wid_' + i"
                          class="w-full p-2 rounded-lg bg-white border border-gray-200 font-mono text-gray-900">
                 </div>
-                <div>
-                  <label class="block text-gray-500 mb-1">Sheets now</label>
+                <div class="md:col-span-2">
+                  <label class="block text-gray-500 mb-1">Sheets Received (Total)</label>
                   <input type="number" min="1" step="1" [(ngModel)]="line.quantity" [name]="'recv_qty_' + i"
-                         class="w-full p-2 rounded-lg bg-white border border-gray-200 font-mono text-gray-900">
+                         class="w-full p-2 rounded-lg bg-white border border-gray-200 font-mono text-gray-900 font-bold">
                 </div>
-                <div class="md:col-span-3 flex items-end">
+                <div class="md:col-span-2">
+                  <label class="block text-gray-500 mb-1">Accepted (Usable)</label>
+                  <input type="number" min="0" step="1" [(ngModel)]="line.quantity_accepted" [name]="'recv_acc_' + i"
+                         class="w-full p-2 rounded-lg bg-emerald-50 border border-emerald-200 font-mono text-gray-900">
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-gray-500 mb-1">Undelivered</label>
+                  <input type="number" min="0" step="1" [(ngModel)]="line.quantity_rejected" [name]="'recv_rej_' + i"
+                         class="w-full p-2 rounded-lg bg-rose-50 border border-rose-200 font-mono text-gray-900">
+                </div>
+                <div class="md:col-span-3" *ngIf="line.quantity_rejected > 0">
+                  <label class="block text-rose-600 mb-1 font-semibold">Undelivered Reason</label>
+                  <select [(ngModel)]="line.rejection_reason" [name]="'recv_rej_r_' + i" class="w-full p-2 rounded-lg bg-white border border-rose-300 font-mono text-gray-900">
+                    <option value="">Select Reason</option>
+                    <option value="Damaged in Transit">Damaged in Transit</option>
+                    <option value="Failed Dimensions">Failed Dimensions</option>
+                    <option value="Wrong Material">Wrong Material</option>
+                    <option value="Poor Surface Finish">Poor Surface Finish</option>
+                    <option value="Other">Other</option>
+                  </select>
+                  <div *ngIf="line.rejection_reason === 'Other'" class="mt-2">
+                    <label class="block text-rose-600 mb-1 font-semibold">Custom Undelivered Reason</label>
+                    <input type="text" [(ngModel)]="line.custom_rejection_reason" [name]="'recv_rej_c_' + i"
+                           class="w-full p-2 rounded-lg bg-white border border-rose-300 font-mono text-gray-900"
+                           placeholder="Enter custom undelivered reason...">
+                  </div>
+                </div>
+                <div class="md:col-span-3">
+                  <label class="block text-gray-500 mb-1">Returned (Sent back)</label>
+                  <input type="number" min="0" step="1" [(ngModel)]="line.quantity_returned" [name]="'recv_ret_' + i"
+                         class="w-full p-2 rounded-lg bg-amber-50 border border-amber-200 font-mono text-gray-900">
+                </div>
+                <div class="md:col-span-3" *ngIf="line.quantity_returned > 0">
+                  <label class="block text-amber-600 mb-1 font-semibold">Return Reason</label>
+                  <select [(ngModel)]="line.return_reason" [name]="'recv_ret_r_' + i" class="w-full p-2 rounded-lg bg-white border border-amber-300 font-mono text-gray-900">
+                    <option value="">Select Reason</option>
+                    <option value="Damaged in Transit">Damaged in Transit</option>
+                    <option value="Failed Dimensions">Failed Dimensions</option>
+                    <option value="Wrong Material">Wrong Material</option>
+                    <option value="Poor Surface Finish">Poor Surface Finish</option>
+                    <option value="Other">Other</option>
+                  </select>
+                  <div *ngIf="line.return_reason === 'Other'" class="mt-2">
+                    <label class="block text-amber-600 mb-1 font-semibold">Custom Return Reason</label>
+                    <input type="text" [(ngModel)]="line.custom_return_reason" [name]="'recv_ret_c_' + i"
+                           class="w-full p-2 rounded-lg bg-white border border-amber-300 font-mono text-gray-900"
+                           placeholder="Enter custom return reason...">
+                  </div>
+                </div>
+                <div class="md:col-span-6 flex items-end">
                   <label class="flex items-center gap-2 text-xs font-semibold text-gray-700 pb-2">
                     <input type="checkbox" [(ngModel)]="line.is_final" [name]="'recv_final_' + i" class="accent-sky-600">
-                    Final delivery for this line
+                    Final delivery for this line (closes line even if accepted is less than ordered)
                   </label>
                 </div>
-                <div class="md:col-span-3" *ngIf="needsReceiveReason(line)">
-                  <label class="block text-amber-600 mb-1 font-semibold">Reason (more / less / size change)</label>
+                <div class="md:col-span-6" *ngIf="needsReceiveReason(line)">
+                  <label class="block text-amber-600 mb-1 font-semibold">{{ getReceiveReasonLabel(line).label }}</label>
                   <input type="text" [(ngModel)]="line.discrepancy_reason" [name]="'recv_reason_' + i"
-                         placeholder="Why qty or size differs from ordered..."
+                         [placeholder]="getReceiveReasonLabel(line).placeholder"
                          class="w-full p-2 rounded-lg bg-white border border-amber-300 font-mono text-gray-900">
                 </div>
               </div>
@@ -431,8 +480,8 @@ interface POLineItem {
                 <div class="font-mono font-bold text-gray-900 text-sm">{{ line.ordered?.quantity }}</div>
               </div>
               <div class="p-3 rounded-xl bg-white border border-gray-200">
-                <div class="text-[10px] text-gray-500 uppercase font-semibold mb-1">Received Qty</div>
-                <div class="font-mono font-bold text-sky-700 text-sm">{{ line.received?.quantity || 0 }}</div>
+                <div class="text-[10px] text-gray-500 uppercase font-semibold mb-1">Accepted Qty</div>
+                <div class="font-mono font-bold text-sky-700 text-sm">{{ line.received?.accepted || 0 }}</div>
               </div>
               <div class="p-3 rounded-xl bg-white border border-gray-200">
                 <div class="text-[10px] text-gray-500 uppercase font-semibold mb-1">Difference</div>
@@ -467,24 +516,28 @@ interface POLineItem {
                 <thead>
                   <tr class="text-gray-500 border-b border-gray-200">
                     <th class="py-2 px-2">When</th>
-                    <th class="py-2 px-2 text-right">Ordered</th>
-                    <th class="py-2 px-2 text-right">Received</th>
-                    <th class="py-2 px-2">Thickness</th>
-                    <th class="py-2 px-2">Size</th>
+                    <th class="py-2 px-2 text-right">Acc/Und/Ret</th>
+                    <th class="py-2 px-2">Size & Thk</th>
                     <th class="py-2 px-2">Reason</th>
                     <th class="py-2 px-2">By</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr *ngFor="let receipt of line.receipts" class="border-b border-gray-100">
-                    <td class="py-2 px-2 font-mono text-gray-700">{{ receipt.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
-                    <td class="py-2 px-2 text-right font-mono">{{ receipt.quantity_ordered }}</td>
-                    <td class="py-2 px-2 text-right font-mono font-semibold">{{ receipt.quantity_received_now }}</td>
-                    <td class="py-2 px-2 font-mono">{{ receipt.thickness }} {{ receipt.thickness_unit }}</td>
-                    <td class="py-2 px-2 font-mono">{{ receipt.length_mm }} × {{ receipt.width_mm }}</td>
+                    <td class="py-2 px-2 font-mono text-gray-700 whitespace-nowrap">{{ receipt.created_at | date:'dd/MM HH:mm' }}</td>
+                    <td class="py-2 px-2 text-right font-mono">
+                      <div class="text-emerald-600 font-bold" *ngIf="receipt.quantity_accepted > 0">{{ receipt.quantity_accepted }} Acc</div>
+                      <div class="text-rose-600" *ngIf="receipt.quantity_rejected > 0">{{ receipt.quantity_rejected }} Und</div>
+                      <div class="text-amber-600" *ngIf="receipt.quantity_returned > 0">{{ receipt.quantity_returned }} Ret</div>
+                    </td>
+                    <td class="py-2 px-2 font-mono text-gray-600 whitespace-nowrap">
+                      {{ receipt.length_mm }}x{{ receipt.width_mm }} <br> {{ receipt.thickness }}{{ receipt.thickness_unit }}
+                    </td>
                     <td class="py-2 px-2 text-gray-700 max-w-[240px]">
-                      <span *ngIf="receipt.discrepancy_reason" class="text-amber-700 font-semibold">{{ receipt.discrepancy_reason }}</span>
-                      <span *ngIf="!receipt.discrepancy_reason" class="text-gray-400">—</span>
+                      <div *ngIf="receipt.discrepancy_reason" class="text-amber-700 font-semibold mb-1">Size: {{ receipt.discrepancy_reason }}</div>
+                      <div *ngIf="receipt.rejection_reason" class="text-rose-700 mb-1">Und: {{ receipt.rejection_reason }}</div>
+                      <div *ngIf="receipt.return_reason" class="text-amber-700">Ret: {{ receipt.return_reason }}</div>
+                      <span *ngIf="!receipt.discrepancy_reason && !receipt.rejection_reason && !receipt.return_reason" class="text-gray-400">—</span>
                     </td>
                     <td class="py-2 px-2 text-gray-500">{{ receipt.createdByUser?.full_name || '—' }}</td>
                   </tr>
@@ -1090,7 +1143,8 @@ export class PurchaseOrdersComponent implements OnInit {
             .map((item: any) => {
               const ordered = parseFloat(item.quantity) || 0;
               const already = parseFloat(item.quantity_received) || 0;
-              const remaining = Math.max(0, Math.round((ordered - already) * 1000) / 1000);
+              const already_accepted = parseFloat(item.quantity_accepted) || 0;
+              const remaining = Math.max(0, Math.round((ordered - already_accepted) * 1000) / 1000);
               const material = this.resolveMaterial(item);
               const thickness = item.thickness != null ? Number(item.thickness) : 1.5;
               const thicknessUnit = item.thickness_unit || 'mm';
@@ -1101,6 +1155,7 @@ export class PurchaseOrdersComponent implements OnInit {
                 item_name: item.item_name,
                 ordered,
                 already_received: already,
+                already_accepted: already_accepted,
                 remaining,
                 selected: remaining > 0 && !item.receive_closed,
                 material_id: material.id,
@@ -1113,8 +1168,13 @@ export class PurchaseOrdersComponent implements OnInit {
                 thickness_unit: thicknessUnit,
                 length_mm: lengthMm,
                 width_mm: widthMm,
-                quantity: remaining > 0 ? Math.floor(remaining) || remaining : 0,
-                is_final: true,
+                quantity: remaining,
+                quantity_accepted: remaining,
+                quantity_rejected: 0,
+                quantity_returned: 0,
+                rejection_reason: '',
+                return_reason: '',
+                is_final: false,
                 discrepancy_reason: '',
                 receive_closed: !!item.receive_closed,
               };
@@ -1174,19 +1234,34 @@ export class PurchaseOrdersComponent implements OnInit {
   }
 
   needsReceiveReason(line: any): boolean {
-    const qty = Number(line.quantity) || 0;
+    const acceptedQty = Number(line.quantity_accepted) || 0;
     const remaining = Number(line.remaining) || 0;
-    const newTotal = (Number(line.already_received) || 0) + qty;
+    const newTotalAccepted = (Number(line.already_accepted) || 0) + acceptedQty;
     const ordered = Number(line.ordered) || 0;
-    const isFinal = !!line.is_final || qty >= remaining || newTotal >= ordered;
-    const isMore = qty > remaining + 0.0001;
-    const isLessFinal = isFinal && newTotal + 0.0001 < ordered;
+    const isFinal = !!line.is_final || acceptedQty >= remaining || newTotalAccepted >= ordered;
+    const isMore = acceptedQty > remaining + 0.0001;
+    const isLessFinal = isFinal && newTotalAccepted + 0.0001 < ordered;
     const sizeChanged =
       Number(line.thickness) !== Number(line.ordered_thickness)
       || String(line.thickness_unit || 'mm') !== String(line.ordered_thickness_unit || 'mm')
       || Number(line.length_mm) !== Number(line.ordered_length_mm)
       || Number(line.width_mm) !== Number(line.ordered_width_mm);
     return isMore || isLessFinal || sizeChanged;
+  }
+
+  getReceiveReasonLabel(line: any): { label: string, placeholder: string } {
+    const acceptedQty = Number(line.quantity_accepted) || 0;
+    const remaining = Number(line.remaining) || 0;
+    if (acceptedQty > remaining + 0.0001) {
+      return { label: 'Over-receiving Reason', placeholder: 'Why are you accepting more than ordered?' };
+    }
+    const newTotalAccepted = (Number(line.already_accepted) || 0) + acceptedQty;
+    const ordered = Number(line.ordered) || 0;
+    const isFinal = !!line.is_final || acceptedQty >= remaining || newTotalAccepted >= ordered;
+    if (isFinal && newTotalAccepted + 0.0001 < ordered) {
+      return { label: 'Short-receiving Reason', placeholder: 'Why are you closing this PO short of ordered quantity?' };
+    }
+    return { label: 'Size Discrepancy Reason', placeholder: 'Why size differs from ordered...' };
   }
 
   submitReceive() {
@@ -1216,6 +1291,44 @@ export class PurchaseOrdersComponent implements OnInit {
         this.notification.error(`Enter receive qty for ${line.item_name}.`);
         return;
       }
+
+      const recvQty = Number(line.quantity) || 0;
+      const accQty = Number(line.quantity_accepted) || 0;
+      const rejQty = Number(line.quantity_rejected) || 0;
+      const retQty = Number(line.quantity_returned) || 0;
+
+      if (accQty < 0 || rejQty < 0 || retQty < 0) {
+        this.notification.error(`Quantities cannot be negative for ${line.item_name}.`);
+        return;
+      }
+
+      if (Math.abs((accQty + rejQty + retQty) - recvQty) > 0.001) {
+        this.notification.error(`Accepted + Undelivered + Returned must equal Received quantity for ${line.item_name}.`);
+        return;
+      }
+
+      if (rejQty > 0) {
+        if (!line.rejection_reason) {
+          this.notification.error(`Undelivered reason is required for ${line.item_name}.`);
+          return;
+        }
+        if (line.rejection_reason === 'Other' && !String(line.custom_rejection_reason || '').trim()) {
+          this.notification.error(`Custom undelivered reason is required for ${line.item_name}.`);
+          return;
+        }
+      }
+
+      if (retQty > 0) {
+        if (!line.return_reason) {
+          this.notification.error(`Return reason is required for ${line.item_name}.`);
+          return;
+        }
+        if (line.return_reason === 'Other' && !String(line.custom_return_reason || '').trim()) {
+          this.notification.error(`Custom return reason is required for ${line.item_name}.`);
+          return;
+        }
+      }
+
       if (this.needsReceiveReason(line) && !String(line.discrepancy_reason || '').trim()) {
         this.notification.error(`Enter reason for more/less/size change on ${line.item_name}.`);
         return;
@@ -1231,6 +1344,11 @@ export class PurchaseOrdersComponent implements OnInit {
         length_mm: line.length_mm,
         width_mm: line.width_mm,
         quantity: line.quantity,
+        quantity_accepted: line.quantity_accepted || 0,
+        quantity_rejected: line.quantity_rejected || 0,
+        quantity_returned: line.quantity_returned || 0,
+        rejection_reason: line.rejection_reason === 'Other' ? String(line.custom_rejection_reason || '').trim() : (line.rejection_reason || null),
+        return_reason: line.return_reason === 'Other' ? String(line.custom_return_reason || '').trim() : (line.return_reason || null),
         is_final: !!line.is_final,
         discrepancy_reason: String(line.discrepancy_reason || '').trim() || null,
       })),

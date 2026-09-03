@@ -1,5 +1,6 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 
 interface CostBreakdown {
@@ -38,14 +39,27 @@ interface ProfitResponse {
 @Component({
   selector: 'app-profit-analysis',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   template: `
     <div class="space-y-6">
       
-      <!-- Top Title -->
-      <div>
-        <h2 class="text-xl font-bold">Profitability & Margin Analysis</h2>
-        <p class="text-xs text-gray-500">Summarize factory revenue against material sheet costs, gas, labor, and machine rates.</p>
+      <!-- Top Title & Filter -->
+      <div class="flex justify-between items-center">
+        <div>
+          <h2 class="text-xl font-bold">Profitability & Margin Analysis</h2>
+          <p class="text-xs text-gray-500">Summarize factory revenue against material sheet costs, gas, labor, and machine rates.</p>
+        </div>
+        <div>
+          <div class="relative">
+            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">calendar_month</span>
+            <select [(ngModel)]="timePeriod" (ngModelChange)="onTimePeriodChange()" class="pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none appearance-none text-xs font-medium text-gray-700 cursor-pointer focus:border-emerald-500 transition-colors">
+              <option value="all">All Time</option>
+              <option value="month">This Month</option>
+              <option value="quarter">This Quarter</option>
+              <option value="year">This Year</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <!-- Financial KPI Cards -->
@@ -194,16 +208,51 @@ export class ProfitAnalysisComponent implements OnInit {
   jobsTotalPages = signal(1);
   loading = signal(false);
 
+  timePeriod = 'all';
+  startDate = '';
+  endDate = '';
+
   ngOnInit() {
+    this.loadProfitAnalysis();
+  }
+
+  onTimePeriodChange() {
+    const today = new Date();
+    
+    if (this.timePeriod === 'all') {
+      this.startDate = '';
+      this.endDate = '';
+    } else if (this.timePeriod === 'month') {
+      const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+      this.startDate = firstDay.toISOString().split('T')[0];
+      this.endDate = today.toISOString().split('T')[0];
+    } else if (this.timePeriod === 'quarter') {
+      const quarter = Math.floor(today.getMonth() / 3);
+      const firstDay = new Date(today.getFullYear(), quarter * 3, 1);
+      this.startDate = firstDay.toISOString().split('T')[0];
+      this.endDate = today.toISOString().split('T')[0];
+    } else if (this.timePeriod === 'year') {
+      const firstDay = new Date(today.getFullYear(), 0, 1);
+      this.startDate = firstDay.toISOString().split('T')[0];
+      this.endDate = today.toISOString().split('T')[0];
+    }
+    
+    this.jobsPage.set(1);
     this.loadProfitAnalysis();
   }
 
   loadProfitAnalysis() {
     this.loading.set(true);
-    this.api.get<ProfitResponse>('reports/profit-analysis', {
+    
+    const params: any = {
       page: this.jobsPage(),
       limit: this.jobsLimit(),
-    }).subscribe({
+    };
+    
+    if (this.startDate) params.start_date = this.startDate;
+    if (this.endDate) params.end_date = this.endDate;
+
+    this.api.get<ProfitResponse>('reports/profit-analysis', params).subscribe({
       next: res => {
         this.data.set(res);
         this.jobs.set(res.jobs ?? []);
