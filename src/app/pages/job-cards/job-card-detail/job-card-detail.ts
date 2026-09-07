@@ -672,11 +672,9 @@ import {
       @if (showInvoiceView() && selectedInvoice(); as invoice) {
         <div class="fixed inset-0 z-[110] flex items-center justify-center p-4 no-print bg-slate-900/50 backdrop-blur-sm"
              (click)="closeInvoiceView()">
-          <div class="w-full rounded-2xl bg-white border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4 overflow-hidden"
-               [class.max-w-md]="isChallan(invoice)"
+          <div class="w-full rounded-2xl bg-white border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4 max-h-[92vh] overflow-y-auto"
                [class.max-w-4xl]="!isChallan(invoice)"
-               [class.max-h-[90vh]]="!isChallan(invoice)"
-               [class.overflow-y-auto]="!isChallan(invoice)"
+               [class.max-w-3xl]="isChallan(invoice)"
                (click)="$event.stopPropagation()">
             <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
               <div class="flex-1 min-w-0">
