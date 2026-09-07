@@ -1,109 +1,75 @@
-import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { AuthService } from '../services/auth.service';
-import { BehaviorSubject, catchError, filter, switchMap, take, throwError } from 'rxjs';
 import { Router } from '@angular/router';
+import { catchError, switchMap, throwError } from 'rxjs';
+import { AuthService } from '../services/auth.service';
 
-let isRefreshing = false;
-const refreshTokenSubject = new BehaviorSubject<any>(null);
+const AUTH_RETRIED = new HttpContextToken(() => false);
+
+function isAnonymousAuthUrl(url: string): boolean {
+  return [
+    '/auth/login',
+    '/auth/refresh',
+    '/auth/logout',
+    '/auth/forgot-password',
+    '/auth/reset-password',
+  ].some((path) => url.includes(path));
+}
+
+function isExpiredAccessResponse(error: HttpErrorResponse): boolean {
+  if (error.status === 401) return true;
+  return error.status === 403 && error.error?.code === 'ACCESS_TOKEN_EXPIRED';
+}
 
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const router = inject(Router);
-  
+  const anonymous = isAnonymousAuthUrl(req.url);
+  const alreadyRetried = req.context.get(AUTH_RETRIED);
   const token = authService.token();
-  
-  if (token) {
-    req = req.clone({
+
+  let authReq = req.clone({ withCredentials: true });
+  if (token && !anonymous) {
+    authReq = authReq.clone({
       setHeaders: {
-        Authorization: `Bearer ${token}`
+        Authorization: `Bearer ${token}`,
       },
-      withCredentials: true
-    });
-  } else {
-    req = req.clone({
-      withCredentials: true
     });
   }
 
-  const isAuthRoute = req.url.includes('/auth/login') || req.url.includes('/auth/refresh');
-  
-  if (token && !isAuthRoute && authService.isTokenExpired(token)) {
-    if (!isRefreshing) {
-      isRefreshing = true;
-      refreshTokenSubject.next(null);
+  const retryWithFreshAccessToken = () =>
+    authService.refreshAccessTokenShared().pipe(
+      switchMap((freshToken) =>
+        next(
+          req.clone({
+            withCredentials: true,
+            context: req.context.set(AUTH_RETRIED, true),
+            setHeaders: {
+              Authorization: `Bearer ${freshToken}`,
+            },
+          })
+        )
+      ),
+      catchError((refreshError) => {
+        authService.clearLocalSession();
+        router.navigate(['/login']);
+        return throwError(() => refreshError);
+      })
+    );
 
-      return authService.refreshToken().pipe(
-        switchMap((res: any) => {
-          isRefreshing = false;
-          refreshTokenSubject.next(res.token);
-          req = req.clone({
-            setHeaders: {
-              Authorization: `Bearer ${res.token}`
-            }
-          });
-          return next(req);
-        }),
-        catchError((refreshError) => {
-          isRefreshing = false;
-          authService.clearLocalSession();
-          router.navigate(['/login']);
-          return throwError(() => refreshError);
-        })
-      );
-    } else {
-      return refreshTokenSubject.pipe(
-        filter(t => t != null),
-        take(1),
-        switchMap(jwt => {
-          return next(req.clone({
-            setHeaders: {
-              Authorization: `Bearer ${jwt}`
-            }
-          }));
-        })
-      );
-    }
+  if (!anonymous && !alreadyRetried && token && authService.isTokenExpired(token)) {
+    return retryWithFreshAccessToken();
   }
 
-  return next(req).pipe(
+  return next(authReq).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 && !isAuthRoute) {
-        if (!isRefreshing) {
-          isRefreshing = true;
-          refreshTokenSubject.next(null);
-
-          return authService.refreshToken().pipe(
-            switchMap((res: any) => {
-              isRefreshing = false;
-              refreshTokenSubject.next(res.token);
-              req = req.clone({
-                setHeaders: {
-                  Authorization: `Bearer ${res.token}`
-                }
-              });
-              return next(req);
-            }),
-            catchError((refreshError) => {
-              isRefreshing = false;
-              authService.clearLocalSession();
-              router.navigate(['/login']);
-              return throwError(() => refreshError);
-            })
-          );
-        } else {
-          return refreshTokenSubject.pipe(
-            filter(t => t != null),
-            take(1),
-            switchMap(jwt => {
-              return next(req.clone({
-                setHeaders: {
-                  Authorization: `Bearer ${jwt}`
-                }
-              }));
-            })
-          );
-        }
+      if (
+        !anonymous &&
+        !alreadyRetried &&
+        isExpiredAccessResponse(error) &&
+        authService.getRefreshToken()
+      ) {
+        return retryWithFreshAccessToken();
       }
       return throwError(() => error);
     })
