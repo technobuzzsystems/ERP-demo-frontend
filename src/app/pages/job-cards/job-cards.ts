@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -157,10 +158,16 @@ interface JobCardListResponse {
                 </option>
               </select>
             </div>
-            <div class="relative flex items-center col-span-2">
-              <span class="material-symbols-outlined absolute left-3 text-gray-400 text-[16px]">calendar_month</span>
-              <input type="date" [(ngModel)]="filterStartDate" (ngModelChange)="onDateFilterChange()" class="w-1/2 pl-9 pr-2 py-2 bg-gray-50 border border-gray-200 rounded-l-xl outline-none text-xs font-medium text-gray-700 focus:border-emerald-500 transition-colors" title="Start Date">
-              <input type="date" [(ngModel)]="filterEndDate" (ngModelChange)="onDateFilterChange()" class="w-1/2 px-2 py-2 bg-gray-50 border border-gray-200 border-l-0 rounded-r-xl outline-none text-xs font-medium text-gray-700 focus:border-emerald-500 transition-colors" title="End Date">
+            <div class="relative flex items-center col-span-2 gap-2">
+              <div class="relative flex-1 flex items-center">
+                <span class="material-symbols-outlined absolute left-3 text-gray-400 text-[16px]">calendar_month</span>
+                <input type="date" [(ngModel)]="filterStartDate" (ngModelChange)="onDateFilterChange()" class="w-1/2 pl-9 pr-2 py-2 bg-gray-50 border border-gray-200 rounded-l-xl outline-none text-xs font-medium text-gray-700 focus:border-emerald-500 transition-colors" title="Start Date">
+                <input type="date" [(ngModel)]="filterEndDate" (ngModelChange)="onDateFilterChange()" class="w-1/2 px-2 py-2 bg-gray-50 border border-gray-200 border-l-0 rounded-r-xl outline-none text-xs font-medium text-gray-700 focus:border-emerald-500 transition-colors" title="End Date">
+              </div>
+              <button (click)="downloadDailyReport()" [disabled]="!filterStartDate" class="h-full px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl flex items-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm border border-emerald-700/50" title="Download Daily Production Report (Requires Start Date)">
+                <span class="material-symbols-outlined text-[18px]">picture_as_pdf</span>
+                <span class="text-xs font-bold tracking-wide">PDF</span>
+              </button>
             </div>
           </div>
         </div>
@@ -1144,6 +1151,115 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   onDateFilterChange() {
     this.pageIndex.set(0);
     this.loadJobCards();
+  }
+
+  downloadDailyReport() {
+    if (!this.filterStartDate) {
+      this.notification.error('Please select a Start Date to download the report.');
+      return;
+    }
+    const url = `production-reports/daily-report?date=${this.filterStartDate}`;
+    this.api.get<any[]>(url).subscribe({
+      next: (data) => {
+        if (!data || data.length === 0) {
+          this.notification.info('No completed/dispatched jobs found for this date.');
+          return;
+        }
+
+        let totalCuttingLength = 0;
+        const bodyData = data.map((row, i) => {
+          totalCuttingLength += parseFloat(row['TOTAL CUTTING LENGTH'] || '0');
+          return [
+            i + 1,
+            row['JOB CARD NO'],
+            row['CUSTOMER NAME'],
+            row['THICK NESS'],
+            row['GRD'],
+            row['WITH MATERIAL'],
+            row['CUS MATERIAL'],
+            row['CUTTING LENGTH'],
+            row['TOTAL SHEET'],
+            parseFloat(row['TOTAL CUTTING LENGTH'] || '0').toFixed(2),
+            row['OK QTY'],
+            row['NOT OK QTY'],
+            row['REASON'],
+            row['OPERATOR NAME'],
+            row['SHIFT']
+          ];
+        });
+
+        // Totals Row
+        const totalRow = Array(15).fill('');
+        totalRow[9] = totalCuttingLength.toFixed(2);
+        bodyData.push(totalRow);
+
+        import('jspdf').then(({ jsPDF }) => {
+          import('jspdf-autotable').then((autoTableModule) => {
+            const autoTable = autoTableModule.default || (autoTableModule as any);
+            const doc = new jsPDF('landscape', 'pt', 'a4');
+
+            const dateObj = new Date(this.filterStartDate);
+            const formattedDate = dateObj.toLocaleDateString('en-GB');
+
+            autoTable(doc, {
+              head: [
+                [
+                  { content: 'HINDUSTAN LASER', colSpan: 3, styles: { halign: 'center', fontStyle: 'bold' } },
+                  { content: 'DATE', styles: { halign: 'center', fontStyle: 'bold' } },
+                  { content: formattedDate, colSpan: 2, styles: { halign: 'center', fontStyle: 'bold' } },
+                  { content: 'DAILY PRODUCTION REPORT', colSpan: 9, styles: { halign: 'center', fontStyle: 'bold' } }
+                ],
+                [
+                  'SR\nNO', 'JOB CARD NO', 'CUSTOMER NAME', 
+                  'THICK\nNESS', 'GRD', 'WITH\nMATERIAL', 'CUS\nMATERIAL', 
+                  'CUTTING\nLENGTH', 'TOTAL\nSHEET', 'TOTAL CUTTING LENGTH', 
+                  'OK\nQTY', 'NOT OK\nQTY', 'REASON', 'OPERATOR NAME', 'SHIFT'
+                ]
+              ],
+              body: bodyData,
+              theme: 'grid',
+              styles: { fontSize: 8, cellPadding: 2, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.5 },
+              headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0], fontStyle: 'bold', halign: 'center', valign: 'middle' },
+              columnStyles: {
+                2: { cellWidth: 100 }, // CUSTOMER NAME
+                1: { cellWidth: 50 },  // JOB CARD NO
+                9: { halign: 'right' }, // TOTAL CUTTING LENGTH
+                12: { cellWidth: 90 }, // REASON
+              },
+              margin: { top: 20, left: 20, right: 20 },
+              willDrawCell: function (data: any) {
+                // If it's the totals row (last row of body) and not the total column
+                if (data.section === 'body' && data.row.index === bodyData.length - 1) {
+                  data.cell.styles.fontStyle = 'bold';
+                  data.cell.styles.fillColor = [240, 240, 240];
+                }
+              }
+            });
+
+            // Draw signatures at the very end
+            let finalY = (doc as any).lastAutoTable.finalY + 30;
+            const pageHeight = doc.internal.pageSize.getHeight();
+            
+            // If signatures don't fit on the current page, add a new one
+            if (finalY + 20 > pageHeight) {
+              doc.addPage();
+              finalY = 40;
+            }
+
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'bold');
+            doc.text('SUPERVISOR SIGN', 40, finalY);
+            doc.text('REMARK :', doc.internal.pageSize.getWidth() / 2 - 20, finalY);
+            doc.text('DIRECTOR SIGN', doc.internal.pageSize.getWidth() - 120, finalY);
+
+            doc.save(`Daily_Production_Report_${this.filterStartDate}.pdf`);
+          });
+        });
+      },
+      error: (err) => {
+        this.notification.error('Failed to download report.');
+      }
+    });
   }
 
   onSort(column: string) {
