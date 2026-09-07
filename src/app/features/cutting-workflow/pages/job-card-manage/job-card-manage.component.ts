@@ -174,10 +174,11 @@ import { resolveFileUrl } from '../../../../core/utils/file-url.util';
                      [class.border-rose-200]="stock.available < nestNumSheets"
                      [class.text-rose-800]="stock.available < nestNumSheets">
                   <span class="font-semibold">Sheet stock:</span>
-                  {{ stock.material_name }} {{ stock.thickness_mm }}mm · {{ stock.sheet_size }} —
+                  {{ stock.material_name }} {{ stock.thickness_mm }}mm · {{ stock.sheet_size || 'any size' }} —
                   <span class="font-bold">{{ stock.available }} available</span>
-                  <span *ngIf="nestNumSheets"> (using {{ nestNumSheets }})</span>
-                  <span *ngIf="stock.available < nestNumSheets"> — insufficient stock, add via Sheet Inventory first.</span>
+                  <span *ngIf="nestNumSheets"> (this job needs {{ nestNumSheets }})</span>
+                  <span *ngIf="stock.available < nestNumSheets"> — insufficient stock. Add via Sheet Inventory before the cutting operator starts.</span>
+                  <span *ngIf="stock.available >= nestNumSheets"> — stock will be deducted when cutting starts.</span>
                 </div>
               </div>
 

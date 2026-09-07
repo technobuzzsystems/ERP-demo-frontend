@@ -5,6 +5,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { RouterLink, Router } from '@angular/router';
 import { DatePipe } from '@angular/common';
+import { StockStartDialogComponent, CuttingStartConfirm } from '../../shared/components/stock-start-dialog/stock-start-dialog.component';
 
 interface JobCard {
   id: number;
@@ -13,12 +14,22 @@ interface JobCard {
   status: string;
   material_name: string;
   thickness: string;
+  thickness_mm?: number;
   priority: string;
   cutting_started_at?: string;
   bending_started_at?: string;
   cutting_completed_at?: string;
   bending_completed_at?: string;
   created_at: string;
+  with_material?: boolean;
+  inventory_deducted?: boolean;
+  inventory_deducted_qty?: number;
+  sheet_stock?: {
+    customer_material?: boolean;
+    required: number;
+    available: number | null;
+    sufficient: boolean;
+  };
   [key: string]: any;
 }
 
@@ -32,7 +43,7 @@ interface WorkflowStats {
 @Component({
   selector: 'app-operator-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, DatePipe],
+  imports: [CommonModule, RouterLink, DatePipe, StockStartDialogComponent],
   template: `
     <div class="space-y-6 pb-12">
       <!-- Top Production Summary -->
@@ -111,7 +122,12 @@ interface WorkflowStats {
                 <a [routerLink]="['/job-cards', currentJob()?.id]" class="px-5 py-2.5 bg-white text-gray-700 text-sm font-bold rounded-xl border border-gray-300 hover:bg-gray-50 transition-colors shadow-sm flex items-center gap-2">
                   <span class="material-symbols-outlined text-[18px]">visibility</span> View Job Card
                 </a>
-                @if (canStop()) {
+                @if (canRollbackCutting(currentJob()!)) {
+                  <button (click)="openRollbackDialog(currentJob()!)" class="px-5 py-2.5 bg-amber-50 text-amber-700 text-sm font-bold rounded-xl border border-amber-200 hover:bg-amber-100 transition-colors shadow-sm flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px]">undo</span> Roll Back
+                  </button>
+                }
+                @if (canStopJob(currentJob()!)) {
                   <button (click)="stopJob(currentJob()!)" class="px-5 py-2.5 bg-red-50 text-red-700 text-sm font-bold rounded-xl border border-red-200 hover:bg-red-100 transition-colors shadow-sm flex items-center gap-2">
                     <span class="material-symbols-outlined text-[18px]">pause</span> Stop
                   </button>
@@ -164,7 +180,20 @@ interface WorkflowStats {
                       </td>
                       <td class="px-6 py-4">
                         <div class="text-[13px] font-bold text-gray-900">{{ job.material_name }}</div>
-                        <div class="text-xs font-medium text-gray-500 mt-1 bg-white px-2 py-0.5 rounded border border-gray-100 inline-block">{{ job.thickness }}</div>
+                        <div class="text-xs font-medium text-gray-500 mt-1 bg-white px-2 py-0.5 rounded border border-gray-100 inline-block">{{ job.thickness_mm }}mm</div>
+                        @if (activeWorkflow() === 'cutting' && job.sheet_stock?.customer_material) {
+                          <div class="mt-1 text-[9px] font-bold uppercase"
+                               [class.text-emerald-700]="job.sheet_stock?.sufficient"
+                               [class.text-rose-700]="!job.sheet_stock?.sufficient">
+                            Cust stock {{ job.sheet_stock?.available }}/{{ job.sheet_stock?.required }}
+                          </div>
+                        } @else if (activeWorkflow() === 'cutting' && job.sheet_stock) {
+                          <div class="mt-1 text-[9px] font-bold uppercase"
+                               [class.text-emerald-700]="job.sheet_stock.sufficient"
+                               [class.text-rose-700]="!job.sheet_stock.sufficient">
+                            Stock {{ job.sheet_stock.available }}/{{ job.sheet_stock.required }}
+                          </div>
+                        }
                       </td>
                       <td class="px-6 py-4">
                         <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 uppercase tracking-wider">
@@ -176,7 +205,11 @@ interface WorkflowStats {
                           @if (isQcRole()) {
                             <button (click)="openInspectionMenu(job)" class="px-4 py-2 text-[13px] font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-500 transition-colors shadow-sm shadow-emerald-600/20 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">fact_check</span> Start Inspection</button>
                           } @else if (canStart()) {
-                            <button (click)="startJob(job)" class="px-4 py-2 text-[13px] font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-500 transition-colors shadow-sm shadow-emerald-600/20 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">play_arrow</span> Start</button>
+                            <button (click)="startJob(job)"
+                                    title="Start job"
+                                    class="px-4 py-2 text-[13px] font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-500 transition-colors shadow-sm shadow-emerald-600/20 flex items-center gap-1.5">
+                              <span class="material-symbols-outlined text-[16px]">play_arrow</span> Start
+                            </button>
                           }
                         </div>
                       </td>
@@ -282,6 +315,22 @@ interface WorkflowStats {
         </div>
       </div>
     }
+
+    <app-stock-start-dialog
+      [job]="startTargetJob()"
+      mode="start"
+      [loading]="startLoading()"
+      (confirmed)="acceptStart($event)"
+      (cancelled)="closeStartDialog()">
+    </app-stock-start-dialog>
+
+    <app-stock-start-dialog
+      [job]="rollbackTargetJob()"
+      mode="rollback"
+      [loading]="startLoading()"
+      (confirmed)="acceptRollback()"
+      (cancelled)="closeRollbackDialog()">
+    </app-stock-start-dialog>
   `
 })
 export class OperatorDashboardComponent implements OnInit {
@@ -303,6 +352,9 @@ export class OperatorDashboardComponent implements OnInit {
   pendingJobs = signal<JobCard[]>([]);
   currentJob = signal<JobCard | null>(null);
   recentActivity = signal<JobCard[]>([]);
+  startTargetJob = signal<JobCard | null>(null);
+  rollbackTargetJob = signal<JobCard | null>(null);
+  startLoading = signal(false);
 
   ngOnInit() {
     const user = this.auth.currentUser();
@@ -368,6 +420,18 @@ export class OperatorDashboardComponent implements OnInit {
   canStop(): boolean {
     const wf = this.activeWorkflow();
     return wf === 'cutting' || wf === 'bending';
+  }
+
+  canStopJob(job: JobCard): boolean {
+    if (this.activeWorkflow() === 'bending') return true;
+    if (this.activeWorkflow() !== 'cutting') return false;
+    return !job.inventory_deducted;
+  }
+
+  canRollbackCutting(job: JobCard): boolean {
+    if (this.activeWorkflow() !== 'cutting') return false;
+    if (!job?.inventory_deducted) return false;
+    return this.auth.hasAnyPermission('jobcards.view_all', 'production.pending.manage', 'sheet_inventory.manage', 'customer_inventory.manage');
   }
 
   canComplete(): boolean {
@@ -470,6 +534,11 @@ export class OperatorDashboardComponent implements OnInit {
       return;
     }
 
+    if (action === 'start_cutting') {
+      this.startTargetJob.set(job);
+      return;
+    }
+
     if (confirm(`Start ${job.job_number}?`)) {
       this.api.put(`job-cards/${job.id}/workflow`, { action }).subscribe({
         next: () => {
@@ -483,7 +552,67 @@ export class OperatorDashboardComponent implements OnInit {
     }
   }
 
+  closeStartDialog(): void {
+    this.startTargetJob.set(null);
+  }
+
+  acceptStart(result: CuttingStartConfirm): void {
+    const job = this.startTargetJob();
+    if (!job) return;
+    this.startLoading.set(true);
+    this.api.put(`job-cards/${job.id}/workflow`, {
+      action: 'start_cutting',
+      num_of_sheets: result?.use_scrap ? undefined : result?.num_of_sheets,
+      use_scrap: Boolean(result?.use_scrap),
+    }).subscribe({
+      next: () => {
+        this.notification.success(
+          result?.use_scrap
+            ? 'Job started using scrap. Inventory was not deducted.'
+            : 'Job started and matching sheet stock deducted'
+        );
+        this.startLoading.set(false);
+        this.closeStartDialog();
+        this.loadDashboardData();
+      },
+      error: (err) => {
+        this.startLoading.set(false);
+        this.notification.error(err.error?.error || 'Failed to start job');
+      }
+    });
+  }
+
+  openRollbackDialog(job: JobCard): void {
+    this.rollbackTargetJob.set(job);
+  }
+
+  closeRollbackDialog(): void {
+    this.rollbackTargetJob.set(null);
+  }
+
+  acceptRollback(): void {
+    const job = this.rollbackTargetJob();
+    if (!job) return;
+    this.startLoading.set(true);
+    this.api.put(`job-cards/${job.id}/workflow`, { action: 'rollback_cutting' }).subscribe({
+      next: () => {
+        this.notification.success('Cutting rolled back and deducted sheets restored to inventory');
+        this.startLoading.set(false);
+        this.closeRollbackDialog();
+        this.loadDashboardData();
+      },
+      error: (err) => {
+        this.startLoading.set(false);
+        this.notification.error(err.error?.error || 'Failed to roll back cutting');
+      }
+    });
+  }
+
   stopJob(job: JobCard) {
+    if (this.activeWorkflow() === 'cutting' && !this.canStopJob(job)) {
+      this.notification.error('This job cannot be stopped or held because sheet stock has already been deducted. Ask an administrator to roll it back if needed.');
+      return;
+    }
     const actionMap: any = {
       'cutting': 'pause_cutting',
       'bending': 'pause_bending'

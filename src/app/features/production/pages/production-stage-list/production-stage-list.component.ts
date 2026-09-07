@@ -7,11 +7,12 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { ProductionWorkflowService } from '../../services/production-workflow.service';
 import { ProductionStageConfig, ProductionStageAction, getProductionStageByKey } from '../../constants/production-stages.config';
+import { StockStartDialogComponent, CuttingStartConfirm } from '../../../../shared/components/stock-start-dialog/stock-start-dialog.component';
 
 @Component({
   selector: 'app-production-stage-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, StockStartDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -129,6 +130,14 @@ import { ProductionStageConfig, ProductionStageAction, getProductionStageByKey }
         }
       </div>
     </div>
+
+    <app-stock-start-dialog
+      [job]="dialogJob()"
+      [mode]="dialogMode()"
+      [loading]="actionLoading()"
+      (confirmed)="acceptDialog($event)"
+      (cancelled)="closeDialog()">
+    </app-stock-start-dialog>
   `,
 })
 export class ProductionStageListComponent implements OnInit, OnDestroy {
@@ -149,6 +158,9 @@ export class ProductionStageListComponent implements OnInit, OnDestroy {
   limit = signal(10);
   totalPages = signal(1);
   searchQuery = '';
+  dialogJob = signal<any | null>(null);
+  dialogMode = signal<'start' | 'rollback'>('start');
+  actionLoading = signal(false);
 
   ngOnInit(): void {
     const stageKey = this.route.snapshot.data['stageKey'] as string;
@@ -187,8 +199,12 @@ export class ProductionStageListComponent implements OnInit, OnDestroy {
       if (stage.readOnly && action.type === 'workflow') return false;
       if (action.permission && !this.auth.hasPermission(action.permission)) return false;
       if (action.workflowAction === 'start_cutting' && job.status !== 'Pending') return false;
-      if (action.workflowAction === 'pause_cutting' && (job.status !== 'Cutting' || job.is_paused)) return false;
-      if (action.workflowAction === 'resume_cutting' && (job.status !== 'Cutting' || !job.is_paused)) return false;
+      if (action.workflowAction === 'pause_cutting' && (job.status !== 'Cutting' || job.is_paused || job.inventory_deducted)) return false;
+      if (action.workflowAction === 'rollback_cutting') {
+        if (!this.auth.hasAnyPermission('jobcards.view_all', 'production.pending.manage', 'sheet_inventory.manage', 'customer_inventory.manage')) return false;
+        if (job.status !== 'Cutting' || !job.inventory_deducted) return false;
+      }
+      if (action.workflowAction === 'resume_cutting' && (job.status !== 'Cutting' || !job.is_paused || job.inventory_deducted)) return false;
       if (action.workflowAction === 'start_bending' && !job.bending_required) return false;
       return true;
     });
@@ -210,12 +226,60 @@ export class ProductionStageListComponent implements OnInit, OnDestroy {
 
   runAction(job: any, action: ProductionStageAction) {
     if (!action.workflowAction) return;
+    if (action.workflowAction === 'start_cutting') {
+      this.dialogMode.set('start');
+      this.dialogJob.set(job);
+      return;
+    }
+    if (action.workflowAction === 'rollback_cutting') {
+      this.dialogMode.set('rollback');
+      this.dialogJob.set(job);
+      return;
+    }
     this.workflowService.runWorkflowAction(job.id, action.workflowAction).subscribe({
       next: () => {
         this.notification.success(`${action.label} completed for ${job.job_number}`);
         this.reload$.next();
       },
       error: (err: { error?: { error?: string } }) => this.notification.error(err?.error?.error || `Failed: ${action.label}`),
+    });
+  }
+
+  closeDialog(): void {
+    this.dialogJob.set(null);
+  }
+
+  acceptDialog(result?: CuttingStartConfirm): void {
+    const job = this.dialogJob();
+    if (!job) return;
+    const action = this.dialogMode() === 'rollback' ? 'rollback_cutting' : 'start_cutting';
+    this.actionLoading.set(true);
+    this.workflowService.runWorkflowAction(
+      job.id,
+      action,
+      action === 'start_cutting'
+        ? {
+            use_scrap: Boolean(result?.use_scrap),
+            ...(result?.use_scrap ? {} : { num_of_sheets: result?.num_of_sheets }),
+          }
+        : {}
+    ).subscribe({
+      next: () => {
+        this.notification.success(
+          action === 'rollback_cutting'
+            ? `Cutting rolled back for ${job.job_number}. Stock restored.`
+            : result?.use_scrap
+              ? `Cutting started for ${job.job_number} using scrap. Inventory was not deducted.`
+              : `Cutting started for ${job.job_number}. Matching sheet stock deducted.`
+        );
+        this.actionLoading.set(false);
+        this.closeDialog();
+        this.reload$.next();
+      },
+      error: (err: { error?: { error?: string } }) => {
+        this.actionLoading.set(false);
+        this.notification.error(err?.error?.error || `Failed: ${action}`);
+      },
     });
   }
 

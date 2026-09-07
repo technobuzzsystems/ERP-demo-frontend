@@ -48,6 +48,9 @@ export interface JobCardDetail {
   drawing_id?: number | null;
   drawing?: { id: number; filename: string; drawing_code?: string; file_path?: string; file_type?: string } | null;
   programmer_name?: string;
+  programmerUser?: { id: number; full_name?: string; username?: string } | null;
+  assigned_by?: number | null;
+  assignedByUser?: { id: number; full_name?: string; username?: string } | null;
   auto_card_drawing: boolean;
   with_material: boolean;
   with_po: boolean;
@@ -196,19 +199,55 @@ export function hasProductionReport(
 export function meetsCuttingReleaseRequirements(
   attachments: Array<{ attachment_type?: string }> = [],
 ): boolean {
-  return hasCuttingProgramFiles(attachments) && hasProductionReport(attachments);
+  return hasCuttingProgramFiles(attachments);
+}
+
+export const ATTACHMENT_TYPE_EXTENSIONS: Record<JobCardAttachmentType, string[]> = {
+  DXF: ['.dxf'],
+  DWG: ['.dwg'],
+  NC: ['.nc', '.txt'],
+  NCEX: ['.ncex'],
+  PRODUCTION_REPORT: ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif'],
+  CUSTOMER_DRAWING: ['.pdf', '.dxf', '.dwg', '.png', '.jpg', '.jpeg'],
+  CUSTOMER_PO: ['.pdf'],
+  PART_QUANTITY_PDF: ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif'],
+  BENDING_DRAWING: ['.pdf', '.dxf', '.dwg', '.png', '.jpg', '.jpeg'],
+};
+
+export const AUTOCAD_DRAWING_EXTENSIONS = ['.dxf', '.dwg', '.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.nc', '.ncex'];
+
+export function getFileExtension(filename: string): string {
+  const base = String(filename || '').split(/[/\\]/).pop() || '';
+  const dot = base.lastIndexOf('.');
+  return dot >= 0 ? base.slice(dot).toLowerCase() : '';
+}
+
+export function getAllowedExtensions(type: JobCardAttachmentType): string[] {
+  return ATTACHMENT_TYPE_EXTENSIONS[type] || [];
+}
+
+export function formatAllowedExtensions(type: JobCardAttachmentType): string {
+  return getAllowedExtensions(type).join(', ');
+}
+
+export function isFileAllowedForAttachmentType(type: JobCardAttachmentType, filename: string): boolean {
+  return getAllowedExtensions(type).includes(getFileExtension(filename));
+}
+
+export function isFileAllowedForExtensions(filename: string, extensions: string[]): boolean {
+  return extensions.includes(getFileExtension(filename));
 }
 
 export const ATTACHMENT_TYPE_OPTIONS: { value: JobCardAttachmentType; label: string; accept: string }[] = [
-  { value: 'DXF', label: 'DXF File', accept: '.dxf' },
-  { value: 'DWG', label: 'DWG File', accept: '.dwg' },
-  { value: 'NC', label: 'NC File', accept: '.nc,.txt' },
-  { value: 'NCEX', label: 'NCEX File', accept: '.ncex' },
-  { value: 'PRODUCTION_REPORT', label: 'Production Report', accept: '.pdf,.png,.jpg,.jpeg,.webp,.gif' },
-  { value: 'CUSTOMER_DRAWING', label: 'Customer Drawing', accept: '.pdf,.dxf,.dwg,.png,.jpg,.jpeg' },
-  { value: 'CUSTOMER_PO', label: 'Customer PO (PDF)', accept: '.pdf' },
-  { value: 'PART_QUANTITY_PDF', label: 'Attach Part Quantity PDF', accept: '.pdf,.png,.jpg,.jpeg,.webp,.gif' },
-  { value: 'BENDING_DRAWING', label: 'Bending (Drawing)', accept: '.pdf,.dxf,.dwg,.png,.jpg,.jpeg' },
+  { value: 'DXF', label: 'DXF File', accept: '' },
+  { value: 'DWG', label: 'DWG File', accept: '' },
+  { value: 'NC', label: 'NC File', accept: '' },
+  { value: 'NCEX', label: 'NCEX File', accept: '' },
+  { value: 'PRODUCTION_REPORT', label: 'Production Report', accept: '.pdf,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/*' },
+  { value: 'CUSTOMER_DRAWING', label: 'Customer Drawing', accept: '.pdf,.png,.jpg,.jpeg,application/pdf,image/*' },
+  { value: 'CUSTOMER_PO', label: 'Customer PO (PDF)', accept: '.pdf,application/pdf' },
+  { value: 'PART_QUANTITY_PDF', label: 'Attach Part Quantity PDF', accept: '.pdf,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/*' },
+  { value: 'BENDING_DRAWING', label: 'Bending (Drawing)', accept: '.pdf,.png,.jpg,.jpeg,application/pdf,image/*' },
 ];
 
 export function getAttachmentTypeLabel(type: string): string {

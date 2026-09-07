@@ -19,12 +19,58 @@ export class JobCardPrintComponent {
   }
 
   getProcessRemark(particular: string): string {
-    return this.jobCard.processes?.find((p) => p.particular === particular)?.remark || '---';
+    return this.jobCard.processes?.find((p) => p.particular === particular)?.remark || '—';
   }
 
   displayDate(value?: string | null): string {
     if (!value) return '';
-    return value;
+    const raw = String(value).trim();
+    const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    if (iso) {
+      return `${iso[3]} ${months[Number(iso[2]) - 1]} ${iso[1]}`;
+    }
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return raw;
+    return `${String(parsed.getDate()).padStart(2, '0')} ${months[parsed.getMonth()]} ${parsed.getFullYear()}`;
+  }
+
+  yesNo(value: boolean | null | undefined): string {
+    return value ? 'Yes' : 'No';
+  }
+
+  thicknessDisplay(): string {
+    const n = Number(this.jobCard.thickness_mm);
+    if (!Number.isFinite(n)) return '—';
+    return `${n.toFixed(2)} mm`;
+  }
+
+  machineDisplay(): string {
+    return this.jobCard.machine_no ? `M/C ${this.jobCard.machine_no}` : '—';
+  }
+
+  drawingCheckedName(): string {
+    return this.personName(
+      this.jobCard.programmerUser,
+      this.jobCard.programmer_name,
+    );
+  }
+
+  inspectedByName(): string {
+    return this.personName(
+      this.jobCard.qualityCheckInspector || this.jobCard.bendingQualityCheckInspector,
+    );
+  }
+
+  approvedByName(): string {
+    return this.personName(this.jobCard.assignedByUser);
+  }
+
+  private personName(
+    user?: { full_name?: string; username?: string } | null,
+    fallback?: string | null,
+  ): string {
+    return user?.full_name || user?.username || this.trimmed(fallback);
   }
 
   private trimmed(value?: string | null): string {

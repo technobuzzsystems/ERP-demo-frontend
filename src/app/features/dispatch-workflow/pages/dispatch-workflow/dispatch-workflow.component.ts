@@ -85,6 +85,9 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
   showChallanPrintDialog = signal(false);
   challanPrintTargetJob = signal<any | null>(null);
 
+  showDispatchConfirmDialog = signal(false);
+  dispatchTargetJob = signal<any | null>(null);
+
   showAssignDialog = signal(false);
   assignTargetJob = signal<any | null>(null);
   dispatchUsers = signal<Array<{ id: number; full_name?: string; username?: string; role?: string | null }>>([]);
@@ -333,14 +336,26 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
     });
   }
 
-  confirmMarkDispatched(job: any): void {
-    if (!confirm('Are you sure you want to dispatch this job?')) return;
+  openDispatchConfirmDialog(job: any): void {
+    this.dispatchTargetJob.set(job);
+    this.showDispatchConfirmDialog.set(true);
+  }
+
+  closeDispatchConfirmDialog(): void {
+    this.showDispatchConfirmDialog.set(false);
+    this.dispatchTargetJob.set(null);
+  }
+
+  confirmMarkDispatched(): void {
+    const job = this.dispatchTargetJob();
+    if (!job) return;
 
     this.actionLoading.set(true);
     this.workflowService.markDispatched(job.id).subscribe({
       next: () => {
         this.notification.success('Job marked as dispatched and moved to Completed.');
         this.actionLoading.set(false);
+        this.closeDispatchConfirmDialog();
         this.reload$.next();
       },
       error: (err: { error?: { error?: string } }) => {

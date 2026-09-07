@@ -1,7 +1,6 @@
 import {
   Component,
   OnInit,
-  ViewChild,
   inject,
   signal,
   computed,
@@ -10,9 +9,6 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators, FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MatStepper, MatStepperModule } from '@angular/material/stepper';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatInputModule } from '@angular/material/input';
@@ -32,8 +28,12 @@ import {
   JobCardFormPayload,
   createEmptyJobCardPayload,
   formPayloadToApi,
+  formatAllowedExtensions,
   getAttachmentTypeLabel,
+  isFileAllowedForAttachmentType,
+  isFileAllowedForExtensions,
   jobCardToFormPayload,
+  AUTOCAD_DRAWING_EXTENSIONS,
 } from '../../models/job-card.model';
 import { JobCardPrintComponent } from '../../components/job-card-print/job-card-print.component';
 import { PageBackNavComponent } from '../../../../shared/components/page-back-nav/page-back-nav.component';
@@ -131,6 +131,13 @@ const FIELD_STEP_INDEX: Partial<Record<FormControlName, number>> = {
   billing_date: 5,
 };
 
+interface FormTab {
+  id: number;
+  label: string;
+  hint: string;
+  createOnly?: boolean;
+}
+
 @Component({
   selector: 'app-job-card-form',
   standalone: true,
@@ -138,9 +145,6 @@ const FIELD_STEP_INDEX: Partial<Record<FormControlName, number>> = {
     CommonModule,
     ReactiveFormsModule,
     FormsModule,
-    MatStepperModule,
-    MatButtonModule,
-    MatIconModule,
     MatProgressSpinnerModule,
     MatAutocompleteModule,
     MatInputModule,
@@ -152,8 +156,6 @@ const FIELD_STEP_INDEX: Partial<Record<FormControlName, number>> = {
   styleUrl: './job-card-form.component.scss',
 })
 export class JobCardFormComponent implements OnInit {
-  @ViewChild('stepper') stepper?: MatStepper;
-
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly api = inject(ApiService);
@@ -165,6 +167,16 @@ export class JobCardFormComponent implements OnInit {
 
   readonly gasTypes = GAS_TYPES;
   readonly attachmentOptions = ATTACHMENT_TYPE_OPTIONS;
+  readonly formTabs: FormTab[] = [
+    { id: 0, label: 'Basic Info', hint: 'Customer & date' },
+    { id: 1, label: 'Job Specs', hint: 'Material & drawing' },
+    { id: 2, label: 'Bending', hint: 'Bend requirements' },
+    { id: 3, label: 'Production', hint: 'Quantities' },
+    { id: 4, label: 'Machine', hint: 'Assignment' },
+    { id: 5, label: 'References', hint: 'PO & challan' },
+    { id: 6, label: 'Files', hint: 'Attachments', createOnly: true },
+  ];
+  readonly activeTab = signal(0);
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly showPrintPreview = signal(false);
@@ -186,6 +198,7 @@ export class JobCardFormComponent implements OnInit {
   readonly materials = signal<{ id: number; material_name: string; material_rate?: number; density?: number }[]>([]);
   readonly attachments = signal<JobCardAttachment[]>([]);
   readonly pendingUploadType = signal<JobCardAttachmentType>('DXF');
+  readonly fileInputKey = signal(0);
   readonly pendingAttachments = signal<{ type: JobCardAttachmentType; file: File }[]>([]);
   readonly pendingAutoCADFile = signal<File | null>(null);
   readonly pendingBendingFiles = signal<File[]>([]);
@@ -352,9 +365,10 @@ export class JobCardFormComponent implements OnInit {
               }
             }
             this.filteredCustomers.set(
-              this.customers().filter(c => 
-                c.company_name?.toLowerCase().includes(search) || 
+              this.customers().filter(c =>
+                c.company_name?.toLowerCase().includes(search) ||
                 c.name?.toLowerCase().includes(search) ||
+                c.customer_code?.toLowerCase().includes(search) ||
                 c.mobile?.includes(search)
               )
             );
@@ -375,6 +389,60 @@ export class JobCardFormComponent implements OnInit {
 
   canPrint(): boolean {
     return this.auth.hasPermission('jobcards.print');
+  }
+
+  visibleTabs(): FormTab[] {
+    return this.formTabs.filter((tab) => !tab.createOnly || this.canCreateOrEdit());
+  }
+
+  isFirstTab(): boolean {
+    return this.activeTab() === this.visibleTabs()[0]?.id;
+  }
+
+  isLastTab(): boolean {
+    const tabs = this.visibleTabs();
+    return this.activeTab() === tabs[tabs.length - 1]?.id;
+  }
+
+  selectTab(id: number): void {
+    if (id === this.activeTab()) return;
+    if (!this.canLeaveCurrentTab()) return;
+    this.activeTab.set(id);
+  }
+
+  nextTab(): void {
+    if (!this.canLeaveCurrentTab()) return;
+    const tabs = this.visibleTabs();
+    const index = tabs.findIndex((tab) => tab.id === this.activeTab());
+    if (index >= 0 && index < tabs.length - 1) {
+      this.activeTab.set(tabs[index + 1].id);
+    }
+  }
+
+  prevTab(): void {
+    const tabs = this.visibleTabs();
+    const index = tabs.findIndex((tab) => tab.id === this.activeTab());
+    if (index > 0) {
+      this.activeTab.set(tabs[index - 1].id);
+    }
+  }
+
+  private canLeaveCurrentTab(): boolean {
+    if (this.activeTab() === 1 && this.form.controls.auto_card_drawing.value) {
+      const hasUploaded = this.attachments().some((a) => a.attachment_type === 'DXF');
+      if (!hasUploaded && !this.pendingAutoCADFile()) {
+        this.showUploadRequiredPopup.set({ type: 'autocad' });
+        return false;
+      }
+    }
+    if (this.activeTab() === 2 && this.form.controls.bending_required.value && this.form.controls.bending_drawing_attached.value) {
+      const hasUploaded = this.attachments().some((a) => a.attachment_type === 'CUSTOMER_DRAWING');
+      if (!hasUploaded && this.pendingBendingFiles().length === 0) {
+        this.showUploadRequiredPopup.set({ type: 'bending' });
+        return false;
+      }
+    }
+    return true;
   }
 
   isInvalid(controlName: FormControlName): boolean {
@@ -685,20 +753,34 @@ export class JobCardFormComponent implements OnInit {
   onAutoCADFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
-    if (file) {
-      this.pendingAutoCADFile.set(file);
-    } else {
+    if (!file) {
       this.pendingAutoCADFile.set(null);
+      return;
     }
+    if (!isFileAllowedForExtensions(file.name, AUTOCAD_DRAWING_EXTENSIONS)) {
+      this.notification.error(`AutoCAD drawing must be one of: ${AUTOCAD_DRAWING_EXTENSIONS.join(', ')}`);
+      input.value = '';
+      this.pendingAutoCADFile.set(null);
+      return;
+    }
+    this.pendingAutoCADFile.set(file);
   }
 
   onBendingFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    if (input.files && input.files.length > 0) {
-      const filesArray = Array.from(input.files);
-      this.pendingBendingFiles.update(current => [...current, ...filesArray]);
+    if (!input.files || input.files.length === 0) return;
+
+    const filesArray = Array.from(input.files);
+    const valid = filesArray.filter((file) => isFileAllowedForAttachmentType('BENDING_DRAWING', file.name));
+    const rejected = filesArray.filter((file) => !isFileAllowedForAttachmentType('BENDING_DRAWING', file.name));
+    if (rejected.length) {
+      this.notification.error(
+        `Bending drawing only accepts ${formatAllowedExtensions('BENDING_DRAWING')}. Skipped: ${rejected.map((f) => f.name).join(', ')}`
+      );
     }
-    // reset input so the same files can be selected again if needed
+    if (valid.length) {
+      this.pendingBendingFiles.update((current) => [...current, ...valid]);
+    }
     input.value = '';
   }
 
@@ -765,32 +847,6 @@ export class JobCardFormComponent implements OnInit {
     this.pendingPoFile.set(null);
   }
 
-  onStep2Next(): void {
-    if (this.form.controls.auto_card_drawing.value) {
-      const hasUploaded = this.attachments().some(a => a.attachment_type === 'DXF');
-      if (!hasUploaded && !this.pendingAutoCADFile()) {
-        this.showUploadRequiredPopup.set({ type: 'autocad' });
-        return;
-      }
-    }
-    if (this.stepper) {
-      this.stepper.next();
-    }
-  }
-
-  onStep3Next(): void {
-    if (this.form.controls.bending_required.value && this.form.controls.bending_drawing_attached.value) {
-      const hasUploaded = this.attachments().some(a => a.attachment_type === 'CUSTOMER_DRAWING');
-      if (!hasUploaded && this.pendingBendingFiles().length === 0) {
-        this.showUploadRequiredPopup.set({ type: 'bending' });
-        return;
-      }
-    }
-    if (this.stepper) {
-      this.stepper.next();
-    }
-  }
-
   openPrintPreview(): void {
     if (!this.jobCard()) {
       this.notification.error('Create the job card before printing.');
@@ -815,30 +871,44 @@ export class JobCardFormComponent implements OnInit {
   onAttachmentSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     if (!input.files || input.files.length === 0) return;
-    
-    const files = Array.from(input.files);
+
     const type = this.pendingUploadType();
+    const files = Array.from(input.files);
+    const valid = files.filter((file) => isFileAllowedForAttachmentType(type, file.name));
+    const rejected = files.filter((file) => !isFileAllowedForAttachmentType(type, file.name));
+
+    if (rejected.length) {
+      this.notification.error(
+        `${getAttachmentTypeLabel(type)} only accepts ${formatAllowedExtensions(type)}. Skipped: ${rejected.map((f) => f.name).join(', ')}`
+      );
+    }
+
+    if (!valid.length) {
+      input.value = '';
+      return;
+    }
+
     const jobId = this.jobCardId();
 
     if (!jobId) {
       this.pendingAttachments.update((items) => [
         ...items,
-        ...files.map(file => ({ type, file }))
+        ...valid.map((file) => ({ type, file })),
       ]);
-      this.notification.success(`${files.length} file(s) queued for upload.`);
+      this.notification.success(`${valid.length} file(s) queued for upload.`);
       input.value = '';
       return;
     }
 
-    const uploads = files.map(file => this.jobCardService.uploadAttachment(jobId, type, file));
+    const uploads = valid.map((file) => this.jobCardService.uploadAttachment(jobId, type, file));
     forkJoin(uploads).subscribe({
       next: (results) => {
-        const newAttachments = results.map(res => res.attachment);
+        const newAttachments = results.map((res) => res.attachment);
         this.attachments.update((items) => [...items, ...newAttachments]);
-        this.notification.success(`${files.length} file(s) uploaded.`);
+        this.notification.success(`${valid.length} file(s) uploaded.`);
         input.value = '';
       },
-      error: (err) => {
+      error: () => {
         this.notification.error('Upload failed for some files.');
         input.value = '';
       },
@@ -887,7 +957,36 @@ export class JobCardFormComponent implements OnInit {
   }
 
   getAcceptForType(type: JobCardAttachmentType): string {
-    return this.attachmentOptions.find((o) => o.value === type)?.accept || '*/*';
+    return this.attachmentOptions.find((o) => o.value === type)?.accept || '';
+  }
+
+  allowedExtensionsHint(): string {
+    return formatAllowedExtensions(this.pendingUploadType());
+  }
+
+  onAttachmentTypeChange(type: JobCardAttachmentType): void {
+    this.pendingUploadType.set(type);
+    this.fileInputKey.update((key) => key + 1);
+  }
+
+  filePickerAccept(): string {
+    return formatAllowedExtensions(this.pendingUploadType());
+  }
+
+  fileExt(filename: string): string {
+    const ext = String(filename || '').split('.').pop() || 'FILE';
+    return ext.slice(0, 4).toUpperCase();
+  }
+
+  formatFileSize(bytes: number): string {
+    if (!bytes && bytes !== 0) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  openAttachmentPicker(input?: HTMLInputElement | null): void {
+    input?.click();
   }
 
   previewJobCard(): JobCardDetail | null {
@@ -958,6 +1057,16 @@ export class JobCardFormComponent implements OnInit {
     if (!c) return '';
     const label = `${c.company_name} (${c.name})`;
     return c.is_blocked ? `${label} [Blocked]` : label;
+  }
+
+  customerInitial(c: any): string {
+    const source = (c?.company_name || c?.name || '?').trim();
+    return source.charAt(0).toUpperCase();
+  }
+
+  customerAvatarTone(c: any): string {
+    const tones = ['emerald', 'teal', 'sky', 'violet', 'rose', 'amber'];
+    return tones[(Number(c?.id) || 0) % tones.length];
   }
 
   onCustomerAutoSelected(event: any): void {
@@ -1031,11 +1140,11 @@ export class JobCardFormComponent implements OnInit {
     ];
 
     const firstInvalid = order.find((name) => this.form.controls[name].invalid);
-    if (!firstInvalid || !this.stepper) return;
+    if (!firstInvalid) return;
 
-    const stepIndex = FIELD_STEP_INDEX[firstInvalid];
-    if (stepIndex !== undefined) {
-      this.stepper.selectedIndex = stepIndex;
+    const tabIndex = FIELD_STEP_INDEX[firstInvalid];
+    if (tabIndex !== undefined) {
+      this.activeTab.set(tabIndex);
     }
   }
 }

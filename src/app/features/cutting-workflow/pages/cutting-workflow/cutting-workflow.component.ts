@@ -4,7 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import { CuttingWorkflowService } from '../../services/cutting-workflow.service';
+import { StockStartDialogComponent, CuttingStartConfirm } from '../../../../shared/components/stock-start-dialog/stock-start-dialog.component';
 import {
   CUTTING_PAUSE_REASONS,
   CUTTING_WORKFLOW_TABS,
@@ -18,7 +20,7 @@ import {
 @Component({
   selector: 'app-cutting-workflow',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, StockStartDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cutting-workflow.component.html',
   styleUrl: './cutting-workflow.component.scss',
@@ -28,6 +30,7 @@ export class CuttingWorkflowComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly workflowService = inject(CuttingWorkflowService);
   private readonly notification = inject(NotificationService);
+  private readonly auth = inject(AuthService);
   private readonly destroy$ = new Subject<void>();
   private readonly reload$ = new Subject<void>();
   private readonly search$ = new Subject<void>();
@@ -61,6 +64,16 @@ export class CuttingWorkflowComponent implements OnInit, OnDestroy {
   stopTargetJob = signal<any | null>(null);
   stopReason = '';
   stopReasonNote = '';
+  startTargetJob = signal<any | null>(null);
+  rollbackTargetJob = signal<any | null>(null);
+
+  canRollbackCutting(): boolean {
+    return this.auth.hasAnyPermission('jobcards.view_all', 'production.pending.manage', 'sheet_inventory.manage', 'customer_inventory.manage');
+  }
+
+  canStopCutting(job: any): boolean {
+    return !job?.inventory_deducted;
+  }
 
   ngOnInit(): void {
     const cuttingTab = this.route.snapshot.data['cuttingTab'] as CuttingWorkflowTab | undefined;
@@ -160,11 +173,55 @@ export class CuttingWorkflowComponent implements OnInit, OnDestroy {
   }
 
   confirmStart(job: any): void {
-    if (!confirm(`Start cutting job ${job.job_number}?`)) return;
-    this.runWorkflow(job, 'start_cutting', 'Job started successfully.');
+    this.startTargetJob.set(job);
+  }
+
+  closeStartDialog(): void {
+    this.startTargetJob.set(null);
+  }
+
+  acceptStart(result: CuttingStartConfirm): void {
+    const job = this.startTargetJob();
+    if (!job) return;
+    this.runWorkflow(
+      job,
+      'start_cutting',
+      result?.use_scrap
+        ? 'Job started using scrap. Inventory was not deducted.'
+        : 'Job started and matching sheet stock deducted.',
+      {
+        use_scrap: Boolean(result?.use_scrap),
+        ...(result?.use_scrap ? {} : { num_of_sheets: result?.num_of_sheets }),
+      },
+      () => this.closeStartDialog()
+    );
+  }
+
+  openRollbackDialog(job: any): void {
+    this.rollbackTargetJob.set(job);
+  }
+
+  closeRollbackDialog(): void {
+    this.rollbackTargetJob.set(null);
+  }
+
+  acceptRollback(): void {
+    const job = this.rollbackTargetJob();
+    if (!job) return;
+    this.runWorkflow(
+      job,
+      'rollback_cutting',
+      'Cutting rolled back and deducted sheets restored to inventory.',
+      {},
+      () => this.closeRollbackDialog()
+    );
   }
 
   openStopDialog(job: any): void {
+    if (!this.canStopCutting(job)) {
+      this.notification.error('This job cannot be stopped or held because sheet stock has already been deducted. Ask an administrator to roll it back if needed.');
+      return;
+    }
     this.stopTargetJob.set(job);
     this.stopReason = '';
     this.stopReasonNote = '';

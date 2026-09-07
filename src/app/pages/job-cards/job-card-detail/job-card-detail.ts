@@ -1,4 +1,5 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { forkJoin } from 'rxjs';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
@@ -11,7 +12,7 @@ import { InvoicePrintComponent } from '../../../features/invoicing-workflow/comp
 import { billingStatusLabel } from '../../../features/invoicing-workflow/models/invoice.model';
 import { ChallanPrintComponent } from '../../../features/dispatch-workflow/components/challan-print/challan-print.component';
 import { CuttingQualityCheckReportComponent } from '../../../features/cutting-qc-workflow/pages/cutting-quality-check-report/cutting-quality-check-report.component';
-import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, hasProductionReport, meetsCuttingReleaseRequirements, getAttachmentTypeLabel, resolveInvoiceSubtotal, jobHasPurchaseOrder } from '../../../features/job-card/models/job-card.model';
+import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, meetsCuttingReleaseRequirements, getAttachmentTypeLabel, formatAllowedExtensions, isFileAllowedForAttachmentType, resolveInvoiceSubtotal, jobHasPurchaseOrder } from '../../../features/job-card/models/job-card.model';
 import { JobCardService } from '../../../features/job-card/services/job-card.service';
 import { hasOperationalPermissions, isAdminRole, isDispatchSupervisorRole, canViewJobCharges } from '../../../core/constants/role.constants';
 import { resolveFileUrl } from '../../../core/utils/file-url.util';
@@ -160,11 +161,12 @@ import {
                 <div class="grid grid-cols-1 gap-2">
                   <select [(ngModel)]="pendingUploadType"
                           class="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 outline-none text-gray-900 text-[11px] focus:border-emerald-500">
-                    <option *ngFor="let opt of visibleAttachmentOptions" [ngValue]="opt.value">{{ opt.label }}</option>
+                    <option *ngFor="let opt of visibleAttachmentOptions" [value]="opt.value">{{ opt.label }}</option>
                   </select>
-                  <label class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-white text-[11px] text-center cursor-pointer transition-colors">
+                  <p class="text-[10px] text-gray-400">Allowed: {{ formatAllowedExtensions(pendingUploadType) }} · Multiple files</p>
+                  <label class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-white text-[11px] text-center cursor-pointer transition-colors relative overflow-hidden">
                     Upload File
-                    <input type="file" class="hidden" [accept]="getAcceptForType(pendingUploadType)" (change)="onAttachmentSelected($event)" />
+                    <input type="file" multiple [accept]="formatAllowedExtensions(pendingUploadType)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" (change)="onAttachmentSelected($event)" />
                   </label>
                 </div>
               </div>
@@ -527,9 +529,6 @@ import {
                 <li [class.text-emerald-600]="hasCuttingProgramFiles(jobCard()?.attachments)" [class.text-amber-600]="!hasCuttingProgramFiles(jobCard()?.attachments)">
                   {{ hasCuttingProgramFiles(jobCard()?.attachments) ? '✓' : '○' }} NC or NCEX file uploaded (required)
                 </li>
-                <li [class.text-emerald-600]="hasProductionReport(jobCard()?.attachments)" [class.text-amber-600]="!hasProductionReport(jobCard()?.attachments)">
-                  {{ hasProductionReport(jobCard()?.attachments) ? '✓' : '○' }} Production Report uploaded (required)
-                </li>
               </ul>
               <button type="button" (click)="releaseToCutting()" [disabled]="releasingToCutting || !canReleaseToCutting()"
                       class="w-full py-2 bg-teal-600 hover:bg-teal-500 disabled:opacity-50 font-semibold text-white rounded-lg transition-colors">
@@ -751,6 +750,7 @@ export class JobCardDetailComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
 
   readonly attachmentOptions = ATTACHMENT_TYPE_OPTIONS;
+  readonly formatAllowedExtensions = formatAllowedExtensions;
   pendingUploadType: JobCardAttachmentType = 'NC';
   uploadingAttachment = false;
   releasingToCutting = false;
@@ -1492,7 +1492,6 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   hasCuttingProgramFiles = hasCuttingProgramFiles;
-  hasProductionReport = hasProductionReport;
 
   releaseToCutting(): void {
     const job = this.jobCard();
@@ -1514,23 +1513,38 @@ export class JobCardDetailComponent implements OnInit {
 
   onAttachmentSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
     const job = this.jobCard();
-    if (!file || !job?.id || this.uploadingAttachment) return;
+    if (!input.files?.length || !job?.id || this.uploadingAttachment) return;
 
     const uploadType = this.pendingUploadType;
+    const files = Array.from(input.files);
+    const valid = files.filter((file) => isFileAllowedForAttachmentType(uploadType, file.name));
+    const rejected = files.filter((file) => !isFileAllowedForAttachmentType(uploadType, file.name));
+
+    if (rejected.length) {
+      this.notification.error(
+        `${getAttachmentTypeLabel(uploadType)} only accepts ${formatAllowedExtensions(uploadType)}. Skipped: ${rejected.map((f) => f.name).join(', ')}`
+      );
+    }
+
+    if (!valid.length) {
+      input.value = '';
+      return;
+    }
+
     this.uploadingAttachment = true;
     if (uploadType === 'PRODUCTION_REPORT') {
       this.parsingProductionReport.set(true);
       this.costBreakdownErrors.set([]);
     }
 
-    this.jobCardService.uploadAttachment(job.id, uploadType, file).subscribe({
-      next: (res) => {
+    forkJoin(valid.map((file) => this.jobCardService.uploadAttachment(job.id, uploadType, file))).subscribe({
+      next: (results) => {
+        const uploaded = results.map((res) => res.attachment);
         this.jobCard.update((current) =>
-          current ? { ...current, attachments: [...(current.attachments || []), res.attachment] } : current,
+          current ? { ...current, attachments: [...(current.attachments || []), ...uploaded] } : current,
         );
-        this.notification.success(`${file.name} uploaded.`);
+        this.notification.success(`${valid.length} file(s) uploaded.`);
         input.value = '';
         this.uploadingAttachment = false;
 

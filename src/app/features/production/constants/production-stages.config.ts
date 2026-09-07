@@ -52,6 +52,7 @@ export const PRODUCTION_STAGES: ProductionStageConfig[] = [
     actions: [
       { id: 'workbench', label: 'Update Production', type: 'navigate', navigatePath: '/production/job-cards', navigateSuffix: 'manage', variant: 'primary', permission: 'production.cutting.manage' },
       { id: 'pause', label: 'Pause', workflowAction: 'pause_cutting', type: 'workflow', variant: 'secondary', permission: 'production.cutting.manage' },
+      { id: 'rollback', label: 'Roll Back', workflowAction: 'rollback_cutting', type: 'workflow', variant: 'danger' },
       { id: 'resume', label: 'Resume', workflowAction: 'resume_cutting', type: 'workflow', variant: 'secondary', permission: 'production.cutting.manage' },
       { id: 'complete', label: 'Complete Cutting', workflowAction: 'complete_cutting', type: 'workflow', variant: 'primary', permission: 'production.cutting.manage' },
     ],
