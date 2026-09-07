@@ -168,6 +168,10 @@ interface JobCardListResponse {
                 <span class="material-symbols-outlined text-[18px]">picture_as_pdf</span>
                 <span class="text-xs font-bold tracking-wide">PDF</span>
               </button>
+              <button (click)="downloadTodayReport()" class="h-full px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl flex items-center gap-1.5 transition-colors shadow-sm border border-blue-700/50" title="Download Today's Report">
+                <span class="material-symbols-outlined text-[18px]">today</span>
+                <span class="text-xs font-bold tracking-wide">Today's</span>
+              </button>
             </div>
           </div>
         </div>
@@ -1153,16 +1157,25 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     this.loadJobCards();
   }
 
-  downloadDailyReport() {
-    if (!this.filterStartDate) {
-      this.notification.error('Please select a Start Date to download the report.');
+  downloadTodayReport() {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    const dateStr = `${yyyy}-${mm}-${dd}`;
+    this.downloadDailyReport(dateStr, dateStr);
+  }
+
+  downloadDailyReport(start = this.filterStartDate, end = this.filterEndDate) {
+    if (!start || !end) {
+      this.notification.error('Please select both Start Date and End Date to download the report.');
       return;
     }
-    const url = `production-reports/daily-report?date=${this.filterStartDate}`;
+    const url = `production-reports/daily-report?start_date=${start}&end_date=${end}`;
     this.api.get<any[]>(url).subscribe({
       next: (data) => {
         if (!data || data.length === 0) {
-          this.notification.info('No completed/dispatched jobs found for this date.');
+          this.notification.info('No completed/dispatched jobs found for this date range.');
           return;
         }
 
@@ -1198,8 +1211,12 @@ export class JobCardsComponent implements OnInit, OnDestroy {
             const autoTable = autoTableModule.default || (autoTableModule as any);
             const doc = new jsPDF('landscape', 'pt', 'a4');
 
-            const dateObj = new Date(this.filterStartDate);
-            const formattedDate = dateObj.toLocaleDateString('en-GB');
+            const startObj = new Date(start);
+            const endObj = new Date(end);
+            let formattedDate = startObj.toLocaleDateString('en-GB');
+            if (start !== end) {
+              formattedDate += ' - ' + endObj.toLocaleDateString('en-GB');
+            }
 
             autoTable(doc, {
               head: [
@@ -1252,7 +1269,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
             doc.text('REMARK :', doc.internal.pageSize.getWidth() / 2 - 20, finalY);
             doc.text('DIRECTOR SIGN', doc.internal.pageSize.getWidth() - 120, finalY);
 
-            doc.save(`Daily_Production_Report_${this.filterStartDate}.pdf`);
+            doc.save(`Production_Report_${start}_to_${end}.pdf`);
           });
         });
       },
