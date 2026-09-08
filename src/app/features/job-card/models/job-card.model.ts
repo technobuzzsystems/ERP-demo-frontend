@@ -58,6 +58,7 @@ export interface JobCardDetail {
   thickness_mm: number;
   gas_type: GasType;
   machine_no?: number | null;
+  machine?: { id: number; name: string; capacity?: string } | null;
   machine_operator?: string;
   machine_operator_id?: number | null;
   machineOperatorUser?: { id: number; full_name?: string; username?: string } | null;

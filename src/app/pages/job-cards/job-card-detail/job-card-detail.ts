@@ -98,7 +98,7 @@ import {
         <!-- Left: Job Card PDF preview, Workflow, Timeline -->
         <div class="lg:col-span-8 space-y-6">
           <div class="overflow-x-auto">
-            <app-job-card-print [jobCard]="card"></app-job-card-print>
+            <app-job-card-print [jobCard]="card" [resolvedMachineName]="getMachineName(card)"></app-job-card-print>
           </div>
 
           <!-- Production Workflow -->
@@ -433,7 +433,7 @@ import {
                 <h4 class="text-xs font-semibold text-gray-800 mb-1">Cutting</h4>
                 <div class="text-[11px] text-gray-600 mb-1">
                   <div>Operator: {{ card.machineOperatorUser?.full_name || card.machine_operator || 'Not Assigned' }}</div>
-                  <div>Machine: {{ getMachineName(card.machine_no) }}</div>
+                  <div>Machine: {{ getMachineName(card) }}</div>
                 </div>
                 <div class="text-[11px] font-medium" [ngClass]="{
                     'text-emerald-500': getStageStatus('Cutting') === 'Completed',
@@ -666,7 +666,7 @@ import {
       </div>
 
       <div *ngIf="jobCard() as card" [class.print-only]="printTarget() === 'job-card'">
-        <app-job-card-print *ngIf="printTarget() === 'job-card'" [jobCard]="card"></app-job-card-print>
+        <app-job-card-print *ngIf="printTarget() === 'job-card'" [jobCard]="card" [resolvedMachineName]="getMachineName(card)"></app-job-card-print>
       </div>
       
       @if (showInvoiceView() && selectedInvoice(); as invoice) {
@@ -1770,7 +1770,11 @@ export class JobCardDetailComponent implements OnInit {
     });
   }
 
-  getMachineName(id: any): string {
+  getMachineName(card: any): string {
+    if (card?.machine?.name) {
+      return `${card.machine.name}${card.machine.capacity ? ' (' + card.machine.capacity + ')' : ''}`;
+    }
+    const id = card?.machine_no;
     if (!id) return 'N/A';
     const m = this.machines().find((x) => String(x.id) === String(id) || x.name === String(id));
     return m ? `${m.name}${m.capacity ? ' (' + m.capacity + ')' : ''}` : `M/C No. ${id}`;

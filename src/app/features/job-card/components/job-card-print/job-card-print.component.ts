@@ -11,6 +11,7 @@ import { JobCardDetail } from '../../models/job-card.model';
 })
 export class JobCardPrintComponent {
   @Input({ required: true }) jobCard!: JobCardDetail;
+  @Input() resolvedMachineName?: string;
 
   getProcessQty(particular: string, field: 'required_qty' | 'actual_qty' = 'required_qty'): number | string {
     const process = this.jobCard.processes?.find((p) => p.particular === particular);
@@ -46,6 +47,12 @@ export class JobCardPrintComponent {
   }
 
   machineDisplay(): string {
+    if (this.resolvedMachineName) {
+      return this.resolvedMachineName;
+    }
+    if (this.jobCard.machine?.name) {
+      return `${this.jobCard.machine.name}${this.jobCard.machine.capacity ? ' (' + this.jobCard.machine.capacity + ')' : ''}`;
+    }
     return this.jobCard.machine_no ? `M/C ${this.jobCard.machine_no}` : '—';
   }
 
