@@ -59,6 +59,7 @@ export class UserEditComponent implements OnInit {
   readonly userCode = signal('');
   readonly isProtectedAdmin = signal(false);
   readonly roleOptions = signal<ActiveRoleOption[]>([]);
+  readonly showPassword = signal(false);
 
   readonly breadcrumbs = [
     { label: 'Dashboard', link: '/dashboard' },
@@ -104,6 +105,10 @@ export class UserEditComponent implements OnInit {
   isInvalid(controlName: UserEditControlName): boolean {
     const control = this.form.controls[controlName];
     return control.invalid && (control.dirty || control.touched);
+  }
+
+  togglePasswordVisibility(): void {
+    this.showPassword.update((visible) => !visible);
   }
 
   onSubmit(): void {
@@ -190,6 +195,10 @@ export class UserEditComponent implements OnInit {
           role_id: user.role_id,
           status: user.status,
         });
+
+        if (this.isProtectedAdmin()) {
+          this.form.controls.status.disable();
+        }
 
         this.loadRoleOptions(user.role_id, user.role, user.role_code ?? undefined);
       },

@@ -118,7 +118,7 @@ export class BendingWorkflowComponent implements OnInit, OnDestroy {
   }
 
   pageTitle(): string {
-    return this.tabConfig(this.activeTab())?.label ?? 'Bending Jobs';
+    return this.tabConfig(this.activeTab())?.label ?? 'Pending Jobs';
   }
 
   workflowTabLabel(): string {

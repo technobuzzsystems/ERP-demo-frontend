@@ -107,13 +107,21 @@
 
 
                   @if (activeTab() === 'pending') {
-                    <button type="button"
-                            [disabled]="actionLoading()"
-                            (click)="confirmStart(job)"
-                            title="Start cutting"
-                            class="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-all disabled:opacity-50 shadow-sm">
-                      Start
-                    </button>
+                    @if (job.ready_for_cutting) {
+                      <button type="button"
+                              [disabled]="actionLoading()"
+                              (click)="confirmStart(job)"
+                              title="Start cutting"
+                              class="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-all disabled:opacity-50 shadow-sm">
+                        Start
+                      </button>
+                    } @else {
+                      <a [routerLink]="['/job-cards', job.id]"
+                         title="Upload required files and release to cutting"
+                         class="px-3 py-1.5 text-xs font-bold bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 rounded-lg transition-all shadow-sm whitespace-nowrap">
+                        Review & Release
+                      </a>
+                    }
                   }
                   @if (activeTab() === 'in_progress') {
                     @if (canRollbackCutting() && job.inventory_deducted) {

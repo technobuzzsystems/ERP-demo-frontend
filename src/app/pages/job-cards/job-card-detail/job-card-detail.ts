@@ -153,7 +153,7 @@ import {
               <div class="space-y-2 pb-2 border-b border-gray-100">
                 <p class="text-[10px] text-gray-500">
                   @if (canUploadFiles()) {
-                    Upload files for this job. <span class="font-semibold text-amber-700">NC or NCEX and Production Report are required</span> before releasing to the cutting operator.
+                    Upload files for this job. <span class="font-semibold text-amber-700">NCE or NCEX and Production Report are required</span> before releasing to the cutting operator.
                   } @else {
                     Upload or replace the Production Report PDF used for job cost calculation.
                   }
@@ -527,7 +527,7 @@ import {
                   </li>
                 }
                 <li [class.text-emerald-600]="hasCuttingProgramFiles(jobCard()?.attachments)" [class.text-amber-600]="!hasCuttingProgramFiles(jobCard()?.attachments)">
-                  {{ hasCuttingProgramFiles(jobCard()?.attachments) ? '✓' : '○' }} NC or NCEX file uploaded (required)
+                  {{ hasCuttingProgramFiles(jobCard()?.attachments) ? '✓' : '○' }} NCE or NCEX file uploaded (required)
                 </li>
               </ul>
               <button type="button" (click)="releaseToCutting()" [disabled]="releasingToCutting || !canReleaseToCutting()"
@@ -749,7 +749,7 @@ export class JobCardDetailComponent implements OnInit {
 
   readonly attachmentOptions = ATTACHMENT_TYPE_OPTIONS;
   readonly formatAllowedExtensions = formatAllowedExtensions;
-  pendingUploadType: JobCardAttachmentType = 'NC';
+  pendingUploadType: JobCardAttachmentType = 'NCE';
   uploadingAttachment = false;
   releasingToCutting = false;
 
@@ -880,7 +880,7 @@ export class JobCardDetailComponent implements OnInit {
       return 'Pending';
     }
     if (stage === 'Dispatch') {
-      if (currentIndex >= statuses.indexOf('Completed') || currentIndex >= statuses.indexOf('Invoicing')) return 'Completed';
+      if (currentIndex >= statuses.indexOf('Completed')) return 'Completed';
       if (currentIndex === statuses.indexOf('Dispatch')) return 'In Progress';
       return 'Pending';
     }

@@ -832,7 +832,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
     const bendingStage = PRODUCTION_STAGES.find(s => s.key === 'bending');
     if (bendingStage) {
       const bendingPendingItem = {
-        label: 'Bending Jobs',
+        label: 'Pending Jobs',
         path: '/production/bending/pending',
         icon: bendingStage.icon,
         iconClass: '',

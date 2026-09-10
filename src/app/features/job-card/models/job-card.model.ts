@@ -3,7 +3,7 @@ export type GasType = 'Oxygen' | 'Nitrogen' | 'Air';
 export type JobCardAttachmentType =
   | 'DXF'
   | 'DWG'
-  | 'NC'
+  | 'NCE'
   | 'NCEX'
   | 'PRODUCTION_REPORT'
   | 'CUSTOMER_DRAWING'
@@ -176,7 +176,7 @@ export interface JobCardFormPayload {
 
 export const GAS_TYPES: GasType[] = ['Oxygen', 'Nitrogen', 'Air'];
 
-export const CUTTING_RELEASE_ATTACHMENT_TYPES: JobCardAttachmentType[] = ['NC', 'NCEX'];
+export const CUTTING_RELEASE_ATTACHMENT_TYPES: JobCardAttachmentType[] = ['NCE', 'NCEX'];
 
 export const PRODUCTION_REPORT_ATTACHMENT_TYPES: JobCardAttachmentType[] = ['PRODUCTION_REPORT'];
 
@@ -206,7 +206,7 @@ export function meetsCuttingReleaseRequirements(
 export const ATTACHMENT_TYPE_EXTENSIONS: Record<JobCardAttachmentType, string[]> = {
   DXF: ['.dxf'],
   DWG: ['.dwg'],
-  NC: ['.nc', '.txt'],
+  NCE: ['.nce'],
   NCEX: ['.ncex'],
   PRODUCTION_REPORT: ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif'],
   CUSTOMER_DRAWING: ['.pdf', '.dxf', '.dwg', '.png', '.jpg', '.jpeg'],
@@ -215,12 +215,12 @@ export const ATTACHMENT_TYPE_EXTENSIONS: Record<JobCardAttachmentType, string[]>
   BENDING_DRAWING: ['.pdf', '.dxf', '.dwg', '.png', '.jpg', '.jpeg'],
 };
 
-export const AUTOCAD_DRAWING_EXTENSIONS = ['.dxf', '.dwg', '.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.nc', '.ncex'];
+export const AUTOCAD_DRAWING_EXTENSIONS = ['.dxf', '.dwg', '.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.nce', '.ncex'];
 
 export function getFileExtension(filename: string): string {
-  const base = String(filename || '').split(/[/\\]/).pop() || '';
-  const dot = base.lastIndexOf('.');
-  return dot >= 0 ? base.slice(dot).toLowerCase() : '';
+  if (!filename) return '';
+  const lastDot = filename.lastIndexOf('.');
+  return lastDot === -1 ? '' : filename.substring(lastDot).toLowerCase();
 }
 
 export function getAllowedExtensions(type: JobCardAttachmentType): string[] {
@@ -242,7 +242,7 @@ export function isFileAllowedForExtensions(filename: string, extensions: string[
 export const ATTACHMENT_TYPE_OPTIONS: { value: JobCardAttachmentType; label: string; accept: string }[] = [
   { value: 'DXF', label: 'DXF File', accept: '' },
   { value: 'DWG', label: 'DWG File', accept: '' },
-  { value: 'NC', label: 'NC File', accept: '' },
+  { value: 'NCE', label: 'NCE File', accept: '' },
   { value: 'NCEX', label: 'NCEX File', accept: '' },
   { value: 'PRODUCTION_REPORT', label: 'Production Report', accept: '.pdf,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/*' },
   { value: 'CUSTOMER_DRAWING', label: 'Customer Drawing', accept: '.pdf,.png,.jpg,.jpeg,application/pdf,image/*' },
