@@ -53,6 +53,10 @@
               <td class="px-6 py-4 align-middle">
                 <div class="flex flex-col gap-1 items-start">
                   <a [routerLink]="['/job-cards', job.id]" class="font-bold text-emerald-600 hover:text-emerald-700 hover:underline">{{ job.job_number }}</a>
+                  @if (job.qc_rework) {
+                    <span class="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded border bg-rose-50 text-rose-700 border-rose-200">QC Rework</span>
+                    <span class="text-[10px] font-semibold text-rose-700">Remaining {{ job.qc_rework.rework_qty || 'qty' }} pcs</span>
+                  }
                   @if (activeTab() === 'pending' && job.priority) {
                     <div class="flex items-center gap-1.5">
                       <span class="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded border" [ngClass]="priorityBadgeClass(job.priority)">{{ job.priority }}</span>

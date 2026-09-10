@@ -54,7 +54,7 @@
                 <span class="line-clamp-2" [title]="job.reason">{{ job.reason }}</span>
               </td>
               <td class="py-3 pr-3 text-[11px] text-slate-500">
-                {{ job.blocked_at | date:'dd MMM yyyy' }}
+                {{ job.blocked_at | date:'dd MMM yyyy, h:mm a' }}
                 <div class="text-[10px] text-slate-400">{{ job.blocked_by }}</div>
               </td>
               <td class="py-3 text-right">

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Subject, switchMap, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { DialogService } from '../../core/services/dialog.service';
 
 interface InquiryEstimation {
   id: number;
@@ -801,6 +802,7 @@ interface InquiryListResponse {
 export class InquiriesComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly notification = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
   private readonly destroy$ = new Subject<void>();
   private readonly search$ = new Subject<void>();
   private readonly reload$ = new Subject<void>();
@@ -1027,13 +1029,21 @@ export class InquiriesComponent implements OnInit, OnDestroy {
   }
 
   closeInquiry(inquiryId: number) {
-    if (!confirm('Close this inquiry? Auto reminder emails will be stopped.')) return;
-    this.api.post<any>(`inquiries/${inquiryId}/close`, {}).subscribe({
-      next: () => {
-        this.notification.success('Inquiry closed. No further auto emails will be sent.');
-        this.loadInquiries();
-      },
-      error: err => this.notification.error(err?.error?.error || 'Failed to close inquiry.')
+    this.dialogs.confirm({
+      title: 'Close inquiry?',
+      message: 'Close this inquiry? Auto reminder emails will be stopped.',
+      confirmText: 'Close inquiry',
+      tone: 'warning',
+      icon: 'cancel',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.api.post<any>(`inquiries/${inquiryId}/close`, {}).subscribe({
+        next: () => {
+          this.notification.success('Inquiry closed. No further auto emails will be sent.');
+          this.loadInquiries();
+        },
+        error: err => this.notification.error(err?.error?.error || 'Failed to close inquiry.')
+      });
     });
   }
 
@@ -1054,22 +1064,30 @@ export class InquiriesComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (!confirm(`Send quotation email to ${recipientEmail}?`)) return;
+    this.dialogs.confirm({
+      title: 'Send quotation?',
+      message: `Send quotation email to ${recipientEmail}?`,
+      confirmText: 'Send email',
+      tone: 'success',
+      icon: 'forward_to_inbox',
+    }).subscribe((ok) => {
+      if (!ok) return;
 
-    this.sendingQuotationEmail.set(true);
-    this.api.post<any>(`inquiries/${inquiry.id}/send-quotation`, {
-      drawing_id:    drawing.id,
-      estimation_id: drawing.latest_estimation?.id ?? null,
-    }).subscribe({
-      next: res => {
-        this.sendingQuotationEmail.set(false);
-        this.notification.success(`✅ Quotation email sent to ${res.recipientEmail}`);
-        this.loadInquiries();
-      },
-      error: err => {
-        this.sendingQuotationEmail.set(false);
-        this.notification.error(err?.error?.error || 'Failed to send quotation email.');
-      }
+      this.sendingQuotationEmail.set(true);
+      this.api.post<any>(`inquiries/${inquiry.id}/send-quotation`, {
+        drawing_id:    drawing.id,
+        estimation_id: drawing.latest_estimation?.id ?? null,
+      }).subscribe({
+        next: res => {
+          this.sendingQuotationEmail.set(false);
+          this.notification.success(`Quotation email sent to ${res.recipientEmail}`);
+          this.loadInquiries();
+        },
+        error: err => {
+          this.sendingQuotationEmail.set(false);
+          this.notification.error(err?.error?.error || 'Failed to send quotation email.');
+        }
+      });
     });
   }
 

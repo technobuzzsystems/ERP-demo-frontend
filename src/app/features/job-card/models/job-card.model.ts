@@ -117,6 +117,16 @@ export interface JobCardDetail {
   qc_blocked_by?: number | null;
   qc_unblocked_at?: string | null;
   qc_unblocked_by?: number | null;
+  qc_rework?: {
+    id: number;
+    stage: string;
+    material_source: 'Scrap' | 'Fresh Sheet';
+    rework_qty: number;
+    reason?: string | null;
+    status: string;
+    requires_fresh_sheet?: boolean;
+    requires_scrap?: boolean;
+  } | null;
   qualityCheckInspector?: { id: number; full_name?: string; username?: string } | null;
   fabrication_required: boolean;
   fabrication_qty?: number | null;
@@ -334,7 +344,7 @@ export function formPayloadToApi(payload: JobCardFormPayload) {
   return {
     customer_id: customerId,
     customer_email: payload.customer_email || null,
-    customer_mobile: payload.customer_mobile || null,
+    customer_mobile: toApiMobile(payload.customer_mobile),
     customer_address: payload.customer_address || null,
     drawing_id: payload.drawing_id,
     job_date: payload.job_date,
@@ -363,12 +373,128 @@ export function formPayloadToApi(payload: JobCardFormPayload) {
   };
 }
 
+function toApiMobile(value?: string | null): string | null {
+  if (value == null || !String(value).trim()) return null;
+  let digits = String(value).replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+  else if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  return digits || null;
+}
+
 export function jobHasPurchaseOrder(job: {
   with_po?: boolean | null;
   customer_po_no?: string | null;
 } | null | undefined): boolean {
   if (!job) return false;
   return Boolean(job.with_po) || Boolean(String(job.customer_po_no || '').trim());
+}
+
+export function jobCardDisplayStatus(job?: {
+  status?: string | null;
+  is_qc_blocked?: boolean;
+  is_paused?: boolean;
+  qc_rework?: unknown;
+} | null): string {
+  if (!job) return '';
+  if (job.is_qc_blocked) return 'QC Blocked';
+  if (job.qc_rework) return 'QC Rework';
+  if (job.is_paused) return 'Paused';
+  return job.status || '';
+}
+
+export type QcStepState = 'pending' | 'done' | 'rejected';
+
+function jobQtyProcess(job: any): { required_qty?: number | null; actual_qty?: number | null } | undefined {
+  return (job?.processes || []).find((item: { particular?: string }) => item.particular === 'Job Qty');
+}
+
+function jobRequiredQty(job: any): number {
+  const fromProcess = Number(jobQtyProcess(job)?.required_qty) || 0;
+  const listed = job?.job_qty != null ? Number(job.job_qty) || 0 : 0;
+  return Math.max(fromProcess, listed);
+}
+
+function cuttingQcInspectedQty(job: any): number | null {
+  if (job?.cutting_qc_actual_qty != null && job.cutting_qc_actual_qty !== '') {
+    return Number(job.cutting_qc_actual_qty);
+  }
+  const processActual = jobQtyProcess(job)?.actual_qty;
+  if (processActual == null) return null;
+  return Number(processActual);
+}
+
+export function cuttingQcRemainingQty(job: any): number {
+  if (!job) return 0;
+  const reworkQty = Number(job?.qc_rework?.rework_qty) || 0;
+  if (reworkQty > 0) return reworkQty;
+  const qty = jobRequiredQty(job);
+  const actual = cuttingQcInspectedQty(job);
+  if (actual == null || qty <= 0) return 0;
+  return Math.max(qty - actual, 0);
+}
+
+export function hasOpenRemainingCuttingQc(job: any): boolean {
+  if (!job) return false;
+  const blocked = Boolean(job.is_qc_blocked) && (!job.qc_block_stage || job.qc_block_stage === 'Cutting QC');
+  if (blocked) return false;
+  if (job.qc_rework) return true;
+  if (job.cutting_qc_status === 'rejected') return true;
+  return cuttingQcRemainingQty(job) > 0;
+}
+
+export function needsNewCuttingQualityReport(job: any): boolean {
+  if (!job?.cutting_qc_quality_check_at) return false;
+  if (hasOpenRemainingCuttingQc(job) || job.qc_rework) return true;
+  const qty = jobRequiredQty(job);
+  const actual = cuttingQcInspectedQty(job);
+  if (actual != null && qty > 0 && actual < qty) return true;
+  if (actual != null && qty > 0 && actual >= qty) return false;
+  return true;
+}
+
+export function isCuttingQcReportPending(job: any): boolean {
+  return hasOpenRemainingCuttingQc(job) || needsNewCuttingQualityReport(job);
+}
+
+export function qcReportState(job: any, kind: 'cutting' | 'bending' = 'cutting'): QcStepState {
+  if (!job) return 'pending';
+  const stage = kind === 'cutting' ? 'Cutting QC' : 'Bending QC';
+  const status = kind === 'cutting' ? job.cutting_qc_status : job.bending_qc_status;
+  const checkedAt = kind === 'cutting' ? job.cutting_qc_quality_check_at : job.bending_qc_quality_check_at;
+  const blocked = Boolean(job.is_qc_blocked) && (!job.qc_block_stage || job.qc_block_stage === stage);
+
+  if (blocked || status === 'rejected') return 'rejected';
+
+  if (kind === 'cutting') {
+    if (needsNewCuttingQualityReport(job) || hasOpenRemainingCuttingQc(job)) return 'pending';
+    if (status === 'passed') return 'done';
+    const qty = jobRequiredQty(job);
+    const actual = cuttingQcInspectedQty(job);
+    if (checkedAt && actual != null && qty > 0 && actual >= qty) return 'done';
+    return 'pending';
+  }
+
+  if (job.qc_rework) return 'pending';
+  if (status === 'passed') return 'done';
+  if (checkedAt && status !== 'rejected') return 'done';
+  return 'pending';
+}
+
+export function qcInspectionState(
+  job: any,
+  kind: 'cutting' | 'bending' = 'cutting',
+  inspection?: { status?: string } | null,
+): QcStepState {
+  if (!job) return 'pending';
+  const stage = kind === 'cutting' ? 'Cutting QC' : 'Bending QC';
+  const status = kind === 'cutting' ? job.cutting_qc_status : job.bending_qc_status;
+  const blocked = Boolean(job.is_qc_blocked) && (!job.qc_block_stage || job.qc_block_stage === stage);
+
+  if (blocked || status === 'rejected') return 'rejected';
+  if (job.qc_rework) return 'pending';
+  if (inspection?.status === 'Passed') return 'done';
+  if (inspection?.status === 'Rejected') return 'rejected';
+  return 'pending';
 }
 
 export function resolveInvoiceQuantity(job: {

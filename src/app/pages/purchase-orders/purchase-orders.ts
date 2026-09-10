@@ -5,6 +5,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { DialogService } from '../../core/services/dialog.service';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
@@ -889,6 +890,7 @@ export class PurchaseOrdersComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
 
   canCreate(): boolean {
     return this.auth.hasPermission('purchase_orders.create');
@@ -1812,7 +1814,14 @@ export class PurchaseOrdersComponent implements OnInit {
   }
 
   onDeletePO(id: number) {
-    if (confirm('Delete this purchase order?')) {
+    this.dialogs.confirm({
+      title: 'Delete purchase order?',
+      message: 'Delete this purchase order? This action cannot be undone.',
+      confirmText: 'Delete',
+      tone: 'danger',
+      icon: 'delete',
+    }).subscribe((ok) => {
+      if (!ok) return;
       this.api.delete(`purchase-orders/${id}`).subscribe({
         next: () => {
           this.notification.success('Purchase Order deleted.');
@@ -1820,7 +1829,7 @@ export class PurchaseOrdersComponent implements OnInit {
         },
         error: (err) => this.notification.error(err.error?.error || 'Failed to delete PO.')
       });
-    }
+    });
   }
 
   amountInWords(amount: number): string {

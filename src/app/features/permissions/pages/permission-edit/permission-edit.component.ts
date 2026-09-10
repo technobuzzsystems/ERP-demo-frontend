@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatDialog } from '@angular/material/dialog';
 
 import { PermissionService } from '../../services/permission.service';
 import {
@@ -13,12 +12,10 @@ import {
 } from '../../models/permission.model';
 import { PermissionStatus } from '../../models/permission.interface';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { DialogService } from '../../../../core/services/dialog.service';
 import { BreadcrumbComponent } from '../../../../shared/components/breadcrumb/breadcrumb.component';
 import { PageBackNavComponent } from '../../../../shared/components/page-back-nav/page-back-nav.component';
-import {
-  ConfirmDialogComponent,
-  ConfirmDialogData,
-} from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ConfirmDialogData } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-permission-edit',
@@ -36,7 +33,7 @@ import {
 export class PermissionEditComponent implements OnInit {
   private readonly permissionService = inject(PermissionService);
   private readonly notification = inject(NotificationService);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialogs = inject(DialogService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -173,12 +170,6 @@ export class PermissionEditComponent implements OnInit {
   }
 
   private openConfirm(data: ConfirmDialogData) {
-    return this.dialog
-      .open(ConfirmDialogComponent, {
-        width: '420px',
-        data,
-        disableClose: true,
-      })
-      .afterClosed();
+    return this.dialogs.confirm(data);
   }
 }

@@ -19,9 +19,26 @@ export interface CuttingStartConfirm {
         <div class="w-full max-w-md rounded-2xl bg-white border border-gray-200 shadow-2xl p-5 md:p-6 space-y-4">
           @if (mode === 'start') {
             <div>
-              <h3 class="text-lg font-bold text-gray-900">Start Cutting</h3>
-              <p class="text-xs text-gray-500 mt-1">Job {{ job.job_number }} — enter how many sheets to use.</p>
+              <h3 class="text-lg font-bold text-gray-900">{{ isQcRework ? 'Start QC Rework Cutting' : 'Start Cutting' }}</h3>
+              <p class="text-xs text-gray-500 mt-1">Job {{ job.job_number }} — {{ isQcRework ? 'cut only the remaining quantity instructed by admin.' : 'enter how many sheets to use.' }}</p>
             </div>
+
+            @if (isQcRework) {
+              <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 space-y-2 text-sm">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-rose-700">QC Failed — Rework</p>
+                <div class="flex justify-between gap-3">
+                  <span class="text-rose-800">Remaining pieces</span>
+                  <span class="font-black text-rose-900">{{ reworkQtyLabel }}</span>
+                </div>
+                <div class="flex justify-between gap-3">
+                  <span class="text-rose-800">Admin material</span>
+                  <span class="font-black text-rose-900">{{ requiredSourceLabel }}</span>
+                </div>
+                @if (job.qc_rework?.reason) {
+                  <p class="text-[11px] text-rose-800 pt-1 border-t border-rose-200">{{ job.qc_rework.reason }}</p>
+                }
+              </div>
+            }
 
             <div class="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 space-y-3 text-sm">
               <div class="flex justify-between gap-3">
@@ -54,19 +71,39 @@ export interface CuttingStartConfirm {
                   {{ availableSheets }}
                 </span>
               </div>
-              <label for="use-scrap" class="flex items-start gap-2.5 rounded-lg border border-gray-200 bg-white px-3 py-2.5 cursor-pointer">
+              <label for="use-scrap"
+                     class="flex items-start gap-2.5 rounded-lg border px-3 py-2.5"
+                     [class.border-gray-200]="!sourceLocked"
+                     [class.bg-white]="!sourceLocked"
+                     [class.cursor-pointer]="!sourceLocked"
+                     [class.border-rose-200]="sourceLocked"
+                     [class.bg-rose-50]="sourceLocked"
+                     [class.cursor-not-allowed]="sourceLocked">
                 <input id="use-scrap"
                        type="checkbox"
                        [(ngModel)]="useScrap"
-                       class="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+                       [disabled]="sourceLocked"
+                       class="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 disabled:opacity-60" />
                 <span>
                   <span class="block font-semibold text-gray-900">Use scrap</span>
-                  <span class="block text-[11px] text-gray-500 leading-snug">Do not deduct inventory. Use leftover / scrap material instead of a full sheet.</span>
+                  <span class="block text-[11px] text-gray-500 leading-snug">
+                    @if (requiresFreshSheet) {
+                      Admin required a fresh sheet. Scrap is not allowed for this rework.
+                    } @else if (requiresScrap) {
+                      Admin required scrap material. Inventory will not be deducted.
+                    } @else {
+                      Do not deduct inventory. Use leftover / scrap material instead of a full sheet.
+                    }
+                  </span>
                 </span>
               </label>
             </div>
 
-            @if (useScrap) {
+            @if (requiresFreshSheet && useScrap) {
+              <p class="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                Admin instructed to use a fresh sheet, not scrap.
+              </p>
+            } @else if (useScrap) {
               <p class="text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2">
                 This job will start using scrap. Inventory stock will not be deducted. You can still stop or hold this job later.
               </p>
@@ -84,7 +121,11 @@ export interface CuttingStartConfirm {
             } @else {
               <p class="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
                 Insufficient {{ isCustomerMaterial ? 'customer' : 'sheet' }} stock. Available {{ availableSheets }}, you entered {{ sheetsToUse }}.
-                Check Use scrap, or add matching material and thickness in {{ isCustomerMaterial ? 'Customer Inventory' : 'Sheet Inventory' }} first.
+                @if (requiresFreshSheet) {
+                  Admin required a fresh sheet, so this job cannot start on scrap. Add matching stock first.
+                } @else {
+                  Check Use scrap, or add matching material and thickness in {{ isCustomerMaterial ? 'Customer Inventory' : 'Sheet Inventory' }} first.
+                }
               </p>
             }
           } @else {
@@ -153,8 +194,35 @@ export class StockStartDialogComponent implements OnChanges {
       const suggested = this.suggestedSheets;
       const available = this.availableSheets;
       this.sheetsToUse = available > 0 ? Math.min(suggested, available) : suggested;
-      this.useScrap = false;
+      this.useScrap = this.requiresScrap;
     }
+  }
+
+  get isQcRework(): boolean {
+    return Boolean(this.job?.qc_rework);
+  }
+
+  get requiresFreshSheet(): boolean {
+    return this.job?.qc_rework?.material_source === 'Fresh Sheet';
+  }
+
+  get requiresScrap(): boolean {
+    return this.job?.qc_rework?.material_source === 'Scrap';
+  }
+
+  get sourceLocked(): boolean {
+    return this.requiresFreshSheet || this.requiresScrap;
+  }
+
+  get requiredSourceLabel(): string {
+    if (this.requiresScrap) return 'Use scrap (admin)';
+    if (this.requiresFreshSheet) return 'Use fresh sheet (admin)';
+    return 'Operator choice';
+  }
+
+  get reworkQtyLabel(): string {
+    const qty = Number(this.job?.qc_rework?.rework_qty) || 0;
+    return qty > 0 ? String(qty) : 'As instructed';
   }
 
   get isCustomerMaterial(): boolean {
@@ -189,14 +257,16 @@ export class StockStartDialogComponent implements OnChanges {
   }
 
   get canConfirmStart(): boolean {
+    if (this.requiresFreshSheet && this.useScrap) return false;
+    if (this.requiresScrap) return true;
     return this.useScrap || (this.isValidQty && this.hasEnoughStock);
   }
 
   confirm(): void {
     if (this.mode === 'start' && !this.canConfirmStart) return;
     this.confirmed.emit({
-      num_of_sheets: this.useScrap ? 0 : this.parsedSheets,
-      use_scrap: this.useScrap,
+      num_of_sheets: (this.requiresScrap || this.useScrap) ? 0 : this.parsedSheets,
+      use_scrap: this.requiresScrap ? true : (this.requiresFreshSheet ? false : this.useScrap),
     });
   }
 }

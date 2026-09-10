@@ -15,6 +15,7 @@ import {
   rejectReasonLabel,
 } from '../../constants/cutting-qc-workflow.config';
 import { drawingLabel } from '../../../cutting-workflow/constants/cutting-workflow.config';
+import { qcInspectionState, qcReportState, needsNewCuttingQualityReport, QcStepState } from '../../../job-card/models/job-card.model';
 
 @Component({
   selector: 'app-cutting-qc-workflow',
@@ -62,8 +63,8 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
   showInspectionMenu = signal(false);
   selectedJob = signal<any | null>(null);
   menuLoading = signal(false);
-  qualityCheckDone = signal(false);
-  cuttingInspectionDone = signal(false);
+  qualityCheckState = signal<QcStepState>('pending');
+  cuttingInspectionState = signal<QcStepState>('pending');
 
   ngOnInit(): void {
     const initialTab = this.route.snapshot.data['qcTab'] as CuttingQcTab | undefined;
@@ -185,21 +186,51 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
     this.selectedJob.set(job);
     this.showInspectionMenu.set(true);
     this.menuLoading.set(true);
-    this.qualityCheckDone.set(Boolean(job.cutting_qc_quality_check_at));
+    this.qualityCheckState.set(qcReportState(job, 'cutting'));
 
-    this.api.get<any[]>(`job-cards/${job.id}/qc-inspections`).subscribe({
-      next: (inspections) => {
-        const cuttingInspection = (inspections || []).find((item) => item.inspection_type === 'Cutting');
-        this.cuttingInspectionDone.set(
-          Boolean(cuttingInspection && ['Passed', 'Rejected', 'Rework', 'Skipped'].includes(cuttingInspection.status))
-        );
-        this.menuLoading.set(false);
+    this.api.get<any>(`job-cards/${job.id}`).subscribe({
+      next: (fullJob) => {
+        const current = fullJob || job;
+        this.selectedJob.set(current);
+        this.qualityCheckState.set(qcReportState(current, 'cutting'));
+        this.api.get<any[]>(`job-cards/${job.id}/qc-inspections`).subscribe({
+          next: (inspections) => {
+            const cuttingInspection = (inspections || []).find((item) => item.inspection_type === 'Cutting');
+            this.cuttingInspectionState.set(qcInspectionState(current, 'cutting', cuttingInspection));
+            this.menuLoading.set(false);
+          },
+          error: () => {
+            this.cuttingInspectionState.set(qcInspectionState(current, 'cutting', null));
+            this.menuLoading.set(false);
+          },
+        });
       },
       error: () => {
-        this.cuttingInspectionDone.set(false);
-        this.menuLoading.set(false);
+        this.api.get<any[]>(`job-cards/${job.id}/qc-inspections`).subscribe({
+          next: (inspections) => {
+            const cuttingInspection = (inspections || []).find((item) => item.inspection_type === 'Cutting');
+            this.cuttingInspectionState.set(qcInspectionState(job, 'cutting', cuttingInspection));
+            this.menuLoading.set(false);
+          },
+          error: () => {
+            this.cuttingInspectionState.set(qcInspectionState(job, 'cutting', null));
+            this.menuLoading.set(false);
+          },
+        });
       },
     });
+  }
+
+  qcStateClass(state: QcStepState): string {
+    if (state === 'done') return 'bg-emerald-100 text-emerald-700';
+    if (state === 'rejected') return 'bg-rose-100 text-rose-700';
+    return 'bg-amber-100 text-amber-800';
+  }
+
+  qcStateLabel(state: QcStepState): string {
+    if (state === 'done') return 'Done';
+    if (state === 'rejected') return 'Reject';
+    return 'Pending';
   }
 
   closeInspectionMenu(): void {
@@ -210,8 +241,37 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
   startQualityCheck(): void {
     const job = this.selectedJob();
     if (!job) return;
+    const remaining = needsNewCuttingQualityReport(job);
+    this.closeInspectionMenu();
+    this.router.navigate(
+      ['/production/job-cards', job.id, 'cutting-quality-check'],
+      remaining ? { queryParams: { round: 'new' } } : {},
+    );
+  }
+
+  startPreviousQualityReport(): void {
+    const job = this.selectedJob();
+    if (!job) return;
     this.closeInspectionMenu();
     this.router.navigate(['/production/job-cards', job.id, 'cutting-quality-check']);
+  }
+
+  startRemainingQualityReport(): void {
+    const job = this.selectedJob();
+    if (!job) return;
+    this.closeInspectionMenu();
+    this.router.navigate(
+      ['/production/job-cards', job.id, 'cutting-quality-check'],
+      { queryParams: { round: 'new' } },
+    );
+  }
+
+  hasPreviousQualityReport(): boolean {
+    return Boolean(this.selectedJob()?.cutting_qc_quality_check_at);
+  }
+
+  hasRemainingQualityReport(): boolean {
+    return needsNewCuttingQualityReport(this.selectedJob());
   }
 
   startCuttingInspection(): void {

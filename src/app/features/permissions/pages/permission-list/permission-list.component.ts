@@ -7,7 +7,6 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { MatTableModule } from '@angular/material/table';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSortModule, Sort } from '@angular/material/sort';
-import { MatDialog } from '@angular/material/dialog';
 
 import { PermissionService } from '../../services/permission.service';
 import { Permission } from '../../models/permission.interface';
@@ -20,11 +19,9 @@ import {
 } from '../../models/permission.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { DialogService } from '../../../../core/services/dialog.service';
 import { HasPermissionDirective } from '../../../../core/directives/has-permission.directive';
-import {
-  ConfirmDialogComponent,
-  ConfirmDialogData,
-} from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ConfirmDialogData } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-permission-list',
@@ -44,7 +41,7 @@ export class PermissionListComponent implements OnInit {
   private readonly permissionService = inject(PermissionService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialogs = inject(DialogService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -186,12 +183,6 @@ export class PermissionListComponent implements OnInit {
   }
 
   private openConfirm(data: ConfirmDialogData) {
-    return this.dialog
-      .open(ConfirmDialogComponent, {
-        width: '420px',
-        data,
-        disableClose: true,
-      })
-      .afterClosed();
+    return this.dialogs.confirm(data);
   }
 }

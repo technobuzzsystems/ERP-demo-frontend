@@ -3,9 +3,11 @@ import { CommonModule } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { DialogService } from '../../core/services/dialog.service';
 import { RouterLink, Router } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { StockStartDialogComponent, CuttingStartConfirm } from '../../shared/components/stock-start-dialog/stock-start-dialog.component';
+import { qcInspectionState, qcReportState, hasOpenRemainingCuttingQc, needsNewCuttingQualityReport, QcStepState } from '../../features/job-card/models/job-card.model';
 
 interface JobCard {
   id: number;
@@ -29,6 +31,16 @@ interface JobCard {
     required: number;
     available: number | null;
     sufficient: boolean;
+  };
+  qc_rework?: {
+    id: number;
+    stage: string;
+    material_source: 'Scrap' | 'Fresh Sheet';
+    rework_qty: number;
+    reason?: string | null;
+    status: string;
+    requires_fresh_sheet?: boolean;
+    requires_scrap?: boolean;
   };
   [key: string]: any;
 }
@@ -172,11 +184,23 @@ interface WorkflowStats {
                           <a [routerLink]="['/job-cards', job.id]" class="font-mono text-xs text-emerald-700 font-bold hover:text-emerald-800 hover:underline">
                             {{ job.job_number }}
                           </a>
+                          @if (job.qc_rework) {
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-200 uppercase">QC Rework</span>
+                          }
                           @if (job.priority === 'Urgent' || job.priority === 'High') {
                             <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-100 text-red-700 border border-red-200 uppercase">{{ job.priority }}</span>
                           }
                         </div>
                         <div class="text-[13px] font-medium text-gray-500 mt-1">{{ job.customer_name }}</div>
+                        @if (job.qc_rework) {
+                          <div class="mt-1.5 text-[11px] font-semibold text-rose-700">
+                            Remaining {{ job.qc_rework.rework_qty || 'qty' }} pcs ·
+                            {{ job.qc_rework.material_source === 'Scrap' ? 'Use scrap (admin)' : 'Use fresh sheet (admin)' }}
+                          </div>
+                          @if (job.qc_rework.reason) {
+                            <div class="text-[10px] text-rose-600 mt-0.5 line-clamp-1" [title]="job.qc_rework.reason">QC: {{ job.qc_rework.reason }}</div>
+                          }
+                        }
                       </td>
                       <td class="px-6 py-4">
                         <div class="text-[13px] font-bold text-gray-900">{{ job.material_name }}</div>
@@ -196,8 +220,15 @@ interface WorkflowStats {
                         }
                       </td>
                       <td class="px-6 py-4">
-                        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 uppercase tracking-wider">
-                          {{ job.status }}
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider"
+                              [class.bg-rose-50]="job.qc_rework"
+                              [class.text-rose-700]="job.qc_rework"
+                              [class.border]="true"
+                              [class.border-rose-200]="job.qc_rework"
+                              [class.bg-amber-50]="!job.qc_rework"
+                              [class.text-amber-700]="!job.qc_rework"
+                              [class.border-amber-200]="!job.qc_rework">
+                          {{ job.qc_rework ? 'QC Rework' : job.status }}
                         </span>
                       </td>
                       <td class="px-6 py-4 text-right">
@@ -272,7 +303,12 @@ interface WorkflowStats {
           <div>
             <h3 class="text-lg font-bold text-gray-900">Start Inspection</h3>
             <p class="text-xs text-gray-500 mt-1">
-              Job {{ selectedJob()?.job_number }} — choose one or both reports (both are optional).
+              Job {{ selectedJob()?.job_number }} —
+              @if (canCreateNewQualityReport()) {
+                first quality report is done. Create a new remaining QC report (pass combines, reject needs admin approval again).
+              } @else {
+                choose one or both reports (both are optional).
+              }
             </p>
           </div>
 
@@ -280,18 +316,43 @@ interface WorkflowStats {
             <div class="py-6 text-center text-sm text-gray-500">Loading...</div>
           } @else {
             <div class="space-y-3">
-              <button type="button" (click)="startQualityCheck()"
-                      class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-gray-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition-all text-left group">
-                <div>
-                  <div class="font-bold text-gray-900 group-hover:text-emerald-700">{{ activeWorkflow() === 'cutting-qc' ? 'Cutting' : 'Bending' }} Quality Report</div>
-                  <div class="text-xs text-gray-500 mt-0.5">Verify job qty, material, thickness & actual qty</div>
-                </div>
-                @if (qualityCheckDone()) {
+              @if (hasPreviousQualityReport() && canCreateNewQualityReport()) {
+                <button type="button" (click)="startPreviousQualityReport()"
+                        class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-gray-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition-all text-left group">
+                  <div>
+                    <div class="font-bold text-gray-900 group-hover:text-emerald-700">Previous {{ activeWorkflow() === 'cutting-qc' ? 'Cutting' : 'Bending' }} Quality Report</div>
+                    <div class="text-xs text-gray-500 mt-0.5">First QC round — view previous details</div>
+                  </div>
                   <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-emerald-100 text-emerald-700">Done</span>
-                } @else {
-                  <span class="shrink-0 text-emerald-600 font-bold text-lg">&rarr;</span>
-                }
-              </button>
+                </button>
+                <button type="button" (click)="startRemainingQualityReport()"
+                        class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-amber-300 hover:border-amber-500 hover:bg-amber-50/50 transition-all text-left group">
+                  <div>
+                    <div class="font-bold text-gray-900 group-hover:text-amber-800">Create Remaining QC Report</div>
+                    <div class="text-xs text-gray-500 mt-0.5">New report for remaining qty. Pass combines with previous; reject repeats admin approval.</div>
+                  </div>
+                  <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-amber-100 text-amber-800">Pending</span>
+                </button>
+              } @else {
+                <button type="button" (click)="startQualityCheck()"
+                        class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-gray-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition-all text-left group">
+                  <div>
+                    <div class="font-bold text-gray-900 group-hover:text-emerald-700">{{ activeWorkflow() === 'cutting-qc' ? 'Cutting' : 'Bending' }} Quality Report</div>
+                    <div class="text-xs text-gray-500 mt-0.5">Verify job qty, material, thickness & actual qty</div>
+                  </div>
+                  @if (qualityCheckState(); as state) {
+                    <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded"
+                          [class.bg-emerald-100]="state === 'done'"
+                          [class.text-emerald-700]="state === 'done'"
+                          [class.bg-rose-100]="state === 'rejected'"
+                          [class.text-rose-700]="state === 'rejected'"
+                          [class.bg-amber-100]="state === 'pending'"
+                          [class.text-amber-800]="state === 'pending'">
+                      {{ state === 'done' ? 'Done' : (state === 'rejected' ? 'Reject' : 'Pending') }}
+                    </span>
+                  }
+                </button>
+              }
 
               <button type="button" (click)="startInspectionReport()"
                       class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-gray-200 hover:border-sky-500 hover:bg-sky-50/50 transition-all text-left group">
@@ -299,10 +360,16 @@ interface WorkflowStats {
                   <div class="font-bold text-gray-900 group-hover:text-sky-700">{{ activeWorkflow() === 'cutting-qc' ? 'Cutting' : 'Bending' }} Inspection Report</div>
                   <div class="text-xs text-gray-500 mt-0.5">Dimensional & visual inspection form</div>
                 </div>
-                @if (inspectionDone()) {
-                  <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-sky-100 text-sky-700">Done</span>
-                } @else {
-                  <span class="shrink-0 text-sky-600 font-bold text-lg">&rarr;</span>
+                @if (inspectionState(); as state) {
+                  <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded"
+                        [class.bg-sky-100]="state === 'done'"
+                        [class.text-sky-700]="state === 'done'"
+                        [class.bg-rose-100]="state === 'rejected'"
+                        [class.text-rose-700]="state === 'rejected'"
+                        [class.bg-amber-100]="state === 'pending'"
+                        [class.text-amber-800]="state === 'pending'">
+                    {{ state === 'done' ? 'Done' : (state === 'rejected' ? 'Reject' : 'Pending') }}
+                  </span>
                 }
               </button>
             </div>
@@ -337,13 +404,14 @@ export class OperatorDashboardComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
   private readonly router = inject(Router);
 
   showInspectionMenu = signal(false);
   selectedJob = signal<JobCard | null>(null);
   menuLoading = signal(false);
-  qualityCheckDone = signal(false);
-  inspectionDone = signal(false);
+  qualityCheckState = signal<QcStepState>('pending');
+  inspectionState = signal<QcStepState>('pending');
 
   currentUser = signal<any>(null);
   activeWorkflow = signal<'cutting' | 'bending' | 'cutting-qc' | 'bending-qc' | 'dispatch' | null>(null);
@@ -539,7 +607,17 @@ export class OperatorDashboardComponent implements OnInit {
       return;
     }
 
-    if (confirm(`Start ${job.job_number}?`)) {
+    this.dialogs.confirm({
+      title: job.qc_rework ? 'Start QC rework' : 'Start job',
+      message: job.qc_rework
+        ? `Start QC rework for ${job.job_number}? Remaining ${job.qc_rework.rework_qty || 'qty'} pcs.`
+        : `Start ${job.job_number}?`,
+      confirmText: 'Start',
+      cancelText: 'Cancel',
+      tone: 'success',
+      icon: 'play_circle',
+    }).subscribe((ok) => {
+      if (!ok) return;
       this.api.put(`job-cards/${job.id}/workflow`, { action }).subscribe({
         next: () => {
           this.notification.success('Job started successfully');
@@ -549,7 +627,7 @@ export class OperatorDashboardComponent implements OnInit {
           this.notification.error(err.error?.error || 'Failed to start job');
         }
       });
-    }
+    });
   }
 
   closeStartDialog(): void {
@@ -562,7 +640,7 @@ export class OperatorDashboardComponent implements OnInit {
     this.startLoading.set(true);
     this.api.put(`job-cards/${job.id}/workflow`, {
       action: 'start_cutting',
-      num_of_sheets: result?.use_scrap ? undefined : result?.num_of_sheets,
+      num_of_sheets: result?.use_scrap ? undefined : (Number(result?.num_of_sheets) || 1),
       use_scrap: Boolean(result?.use_scrap),
     }).subscribe({
       next: () => {
@@ -621,21 +699,33 @@ export class OperatorDashboardComponent implements OnInit {
     const action = actionMap[this.activeWorkflow() || ''];
     if (!action) return;
 
-    const reason = prompt('Please enter a reason for stopping:');
-    if (reason === null) return; // User cancelled
+    const reason$ = this.dialogs.prompt({
+      title: 'Stop job',
+      message: `Please enter a reason for stopping ${job.job_number}.`,
+      confirmText: 'Stop job',
+      cancelText: 'Cancel',
+      tone: 'warning',
+      icon: 'pause_circle',
+      promptLabel: 'Reason',
+      promptPlaceholder: 'e.g. Machine issue, waiting for material...',
+    });
 
-    this.api.put(`job-cards/${job.id}/workflow`, { 
-      action,
-      pause_reason: 'Other',
-      pause_reason_note: reason || 'Other'
-    }).subscribe({
-      next: () => {
-        this.notification.success('Job stopped');
-        this.loadDashboardData();
-      },
-      error: (err) => {
-        this.notification.error(err.error?.error || 'Failed to stop job');
-      }
+    reason$.subscribe((reason) => {
+      if (reason === null) return;
+
+      this.api.put(`job-cards/${job.id}/workflow`, { 
+        action,
+        pause_reason: 'Other',
+        pause_reason_note: reason || 'Other'
+      }).subscribe({
+        next: () => {
+          this.notification.success('Job stopped');
+          this.loadDashboardData();
+        },
+        error: (err) => {
+          this.notification.error(err.error?.error || 'Failed to stop job');
+        }
+      });
     });
   }
 
@@ -651,7 +741,15 @@ export class OperatorDashboardComponent implements OnInit {
     const action = actionMap[this.activeWorkflow() || ''];
     if (!action) return;
 
-    if (confirm(`Mark ${job.job_number} as completed?`)) {
+    this.dialogs.confirm({
+      title: 'Complete job',
+      message: `Mark ${job.job_number} as completed?`,
+      confirmText: 'Complete',
+      cancelText: 'Cancel',
+      tone: 'success',
+      icon: 'task_alt',
+    }).subscribe((ok) => {
+      if (!ok) return;
       this.api.put(`job-cards/${job.id}/workflow`, { action }).subscribe({
         next: () => {
           this.notification.success('Job marked as completed');
@@ -661,30 +759,38 @@ export class OperatorDashboardComponent implements OnInit {
           this.notification.error(err.error?.error || 'Failed to complete job');
         }
       });
-    }
+    });
   }
 
   openInspectionMenu(job: JobCard): void {
     this.selectedJob.set(job);
     this.showInspectionMenu.set(true);
     this.menuLoading.set(true);
-    
-    const wf = this.activeWorkflow();
-    const isCutting = wf === 'cutting-qc';
-    const checkAtField = isCutting ? job['cutting_qc_quality_check_at'] : job['bending_qc_quality_check_at'];
-    this.qualityCheckDone.set(Boolean(checkAtField));
 
-    this.api.get<any[]>(`job-cards/${job.id}/qc-inspections`).subscribe({
-      next: (inspections) => {
-        const inspectionType = isCutting ? 'Cutting' : 'Bending';
-        const inspection = (inspections || []).find((item) => item.inspection_type === inspectionType);
-        this.inspectionDone.set(
-          Boolean(inspection && ['Passed', 'Rejected', 'Rework', 'Skipped'].includes(inspection.status))
-        );
-        this.menuLoading.set(false);
+    const wf = this.activeWorkflow();
+    const kind = wf === 'bending-qc' ? 'bending' : 'cutting';
+    this.qualityCheckState.set(qcReportState(job, kind));
+
+    this.api.get<any>(`job-cards/${job.id}`).subscribe({
+      next: (fullJob) => {
+        const current = fullJob || job;
+        this.selectedJob.set(current);
+        this.qualityCheckState.set(qcReportState(current, kind));
+        this.api.get<any[]>(`job-cards/${job.id}/qc-inspections`).subscribe({
+          next: (inspections) => {
+            const inspectionType = kind === 'cutting' ? 'Cutting' : 'Bending';
+            const inspection = (inspections || []).find((item) => item.inspection_type === inspectionType);
+            this.inspectionState.set(qcInspectionState(current, kind, inspection));
+            this.menuLoading.set(false);
+          },
+          error: () => {
+            this.inspectionState.set(qcInspectionState(current, kind, null));
+            this.menuLoading.set(false);
+          },
+        });
       },
       error: () => {
-        this.inspectionDone.set(false);
+        this.inspectionState.set(qcInspectionState(job, kind, null));
         this.menuLoading.set(false);
       },
     });
@@ -698,9 +804,49 @@ export class OperatorDashboardComponent implements OnInit {
   startQualityCheck(): void {
     const job = this.selectedJob();
     if (!job) return;
+    const remaining = this.activeWorkflow() === 'cutting-qc' && needsNewCuttingQualityReport(job);
+    this.closeInspectionMenu();
+    const type = this.activeWorkflow() === 'cutting-qc' ? 'cutting-quality-check' : 'bending-quality-check';
+    this.router.navigate(
+      ['/production/job-cards', job.id, type],
+      remaining ? { queryParams: { round: 'new' } } : {},
+    );
+  }
+
+  startPreviousQualityReport(): void {
+    const job = this.selectedJob();
+    if (!job) return;
     this.closeInspectionMenu();
     const type = this.activeWorkflow() === 'cutting-qc' ? 'cutting-quality-check' : 'bending-quality-check';
     this.router.navigate(['/production/job-cards', job.id, type]);
+  }
+
+  startRemainingQualityReport(): void {
+    const job = this.selectedJob();
+    if (!job) return;
+    this.closeInspectionMenu();
+    const type = this.activeWorkflow() === 'cutting-qc' ? 'cutting-quality-check' : 'bending-quality-check';
+    this.router.navigate(
+      ['/production/job-cards', job.id, type],
+      { queryParams: { round: 'new' } },
+    );
+  }
+
+  hasPreviousQualityReport(): boolean {
+    return Boolean(this.selectedJob()?.['cutting_qc_quality_check_at']);
+  }
+
+  hasRemainingQualityReport(): boolean {
+    return this.canCreateNewQualityReport();
+  }
+
+  canCreateNewQualityReport(): boolean {
+    const job = this.selectedJob();
+    if (!job) return false;
+    if (this.activeWorkflow() === 'cutting-qc') {
+      return needsNewCuttingQualityReport(job);
+    }
+    return hasOpenRemainingCuttingQc(job);
   }
 
   startInspectionReport(): void {

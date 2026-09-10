@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { DialogService } from '../../../../core/services/dialog.service';
 import { BendingWorkflowService } from '../../services/bending-workflow.service';
 import {
   BENDING_PAUSE_REASONS,
@@ -28,6 +29,7 @@ export class BendingWorkflowComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly workflowService = inject(BendingWorkflowService);
   private readonly notification = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
   private readonly destroy$ = new Subject<void>();
   private readonly reload$ = new Subject<void>();
   private readonly search$ = new Subject<void>();
@@ -161,8 +163,16 @@ export class BendingWorkflowComponent implements OnInit, OnDestroy {
   }
 
   confirmStart(job: any): void {
-    if (!confirm(`Start bending job ${job.job_number}?`)) return;
-    this.runWorkflow(job, 'start_bending', 'Bending started successfully.');
+    this.dialogs.confirm({
+      title: 'Start bending',
+      message: `Start bending job ${job.job_number}?`,
+      confirmText: 'Start',
+      tone: 'success',
+      icon: 'play_circle',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.runWorkflow(job, 'start_bending', 'Bending started successfully.');
+    });
   }
 
   openStopDialog(job: any): void {
@@ -206,13 +216,29 @@ export class BendingWorkflowComponent implements OnInit, OnDestroy {
   }
 
   confirmResume(job: any): void {
-    if (!confirm(`Resume bending job ${job.job_number}?`)) return;
-    this.runWorkflow(job, 'resume_bending', 'Bending resumed successfully.');
+    this.dialogs.confirm({
+      title: 'Resume bending',
+      message: `Resume bending job ${job.job_number}?`,
+      confirmText: 'Resume',
+      tone: 'success',
+      icon: 'play_circle',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.runWorkflow(job, 'resume_bending', 'Bending resumed successfully.');
+    });
   }
 
   confirmComplete(job: any): void {
-    if (!confirm(`Mark job ${job.job_number} as bending complete and send to Bending QC?`)) return;
-    this.runWorkflow(job, 'complete_bending', 'Job sent to Bending QC for inspection.');
+    this.dialogs.confirm({
+      title: 'Complete bending',
+      message: `Mark job ${job.job_number} as bending complete and send to Bending QC?`,
+      confirmText: 'Send to QC',
+      tone: 'success',
+      icon: 'task_alt',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.runWorkflow(job, 'complete_bending', 'Job sent to Bending QC for inspection.');
+    });
   }
 
   private runWorkflow(

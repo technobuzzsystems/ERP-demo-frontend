@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { DialogService } from '../../../../core/services/dialog.service';
 import { ApiService } from '../../../../core/services/api.service';
 import { BendingQcWorkflowService } from '../../services/bending-qc-workflow.service';
 import {
@@ -18,6 +19,7 @@ import {
 } from '../../constants/bending-qc-workflow.config';
 import { bendingMachineLabel } from '../../../bending-workflow/constants/bending-workflow.config';
 import { drawingLabel } from '../../../cutting-workflow/constants/cutting-workflow.config';
+import { qcInspectionState, qcReportState, QcStepState } from '../../../job-card/models/job-card.model';
 
 @Component({
   selector: 'app-bending-qc-workflow',
@@ -33,6 +35,7 @@ export class BendingQcWorkflowComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly workflowService = inject(BendingQcWorkflowService);
   private readonly notification = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
   private readonly api = inject(ApiService);
   private readonly destroy$ = new Subject<void>();
   private readonly reload$ = new Subject<void>();
@@ -73,8 +76,8 @@ export class BendingQcWorkflowComponent implements OnInit, OnDestroy {
   showInspectionMenu = signal(false);
   selectedJob = signal<any | null>(null);
   menuLoading = signal(false);
-  qualityCheckDone = signal(false);
-  bendingInspectionDone = signal(false);
+  qualityCheckState = signal<QcStepState>('pending');
+  bendingInspectionState = signal<QcStepState>('pending');
 
   ngOnInit(): void {
     const initialTab = this.route.snapshot.data['qcTab'] as BendingQcTab | undefined;
@@ -196,21 +199,42 @@ export class BendingQcWorkflowComponent implements OnInit, OnDestroy {
     this.selectedJob.set(job);
     this.showInspectionMenu.set(true);
     this.menuLoading.set(true);
-    this.qualityCheckDone.set(Boolean(job.bending_qc_quality_check_at));
+    this.qualityCheckState.set(qcReportState(job, 'bending'));
 
-    this.api.get<any[]>(`job-cards/${job.id}/qc-inspections`).subscribe({
-      next: (inspections) => {
-        const bendingInspection = (inspections || []).find((item) => item.inspection_type === 'Bending');
-        this.bendingInspectionDone.set(
-          Boolean(bendingInspection && ['Passed', 'Rejected', 'Rework', 'Skipped'].includes(bendingInspection.status))
-        );
-        this.menuLoading.set(false);
+    this.api.get<any>(`job-cards/${job.id}`).subscribe({
+      next: (fullJob) => {
+        const current = fullJob || job;
+        this.selectedJob.set(current);
+        this.qualityCheckState.set(qcReportState(current, 'bending'));
+        this.api.get<any[]>(`job-cards/${job.id}/qc-inspections`).subscribe({
+          next: (inspections) => {
+            const bendingInspection = (inspections || []).find((item) => item.inspection_type === 'Bending');
+            this.bendingInspectionState.set(qcInspectionState(current, 'bending', bendingInspection));
+            this.menuLoading.set(false);
+          },
+          error: () => {
+            this.bendingInspectionState.set(qcInspectionState(current, 'bending', null));
+            this.menuLoading.set(false);
+          },
+        });
       },
       error: () => {
-        this.bendingInspectionDone.set(false);
+        this.bendingInspectionState.set(qcInspectionState(job, 'bending', null));
         this.menuLoading.set(false);
       },
     });
+  }
+
+  qcStateClass(state: QcStepState): string {
+    if (state === 'done') return 'bg-emerald-100 text-emerald-700';
+    if (state === 'rejected') return 'bg-rose-100 text-rose-700';
+    return 'bg-amber-100 text-amber-800';
+  }
+
+  qcStateLabel(state: QcStepState): string {
+    if (state === 'done') return 'Done';
+    if (state === 'rejected') return 'Reject';
+    return 'Pending';
   }
 
   closeInspectionMenu(): void {
@@ -233,8 +257,16 @@ export class BendingQcWorkflowComponent implements OnInit, OnDestroy {
   }
 
   confirmPass(job: any): void {
-    if (!confirm('Are you sure you want to approve this job?')) return;
-    this.runWorkflow(job, 'pass_bending_qc', 'Job passed QC and sent for charge marking.');
+    this.dialogs.confirm({
+      title: 'Approve job',
+      message: 'Are you sure you want to approve this job? It will be sent for charge marking.',
+      confirmText: 'Approve',
+      tone: 'success',
+      icon: 'verified',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.runWorkflow(job, 'pass_bending_qc', 'Job passed QC and sent for charge marking.');
+    });
   }
 
   openRejectDialog(job: any): void {

@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatDialog } from '@angular/material/dialog';
 
 import { UserService } from '../../services/user.service';
 import {
@@ -14,12 +13,10 @@ import {
 } from '../../models/user.model';
 import { ActiveRoleOption, UserStatus } from '../../models/user.interface';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { DialogService } from '../../../../core/services/dialog.service';
 import { BreadcrumbComponent } from '../../../../shared/components/breadcrumb/breadcrumb.component';
 import { PageBackNavComponent } from '../../../../shared/components/page-back-nav/page-back-nav.component';
-import {
-  ConfirmDialogComponent,
-  ConfirmDialogData,
-} from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ConfirmDialogData } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 type UserEditControlName =
   | 'full_name'
@@ -45,7 +42,7 @@ type UserEditControlName =
 export class UserEditComponent implements OnInit {
   private readonly userService = inject(UserService);
   private readonly notification = inject(NotificationService);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialogs = inject(DialogService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -291,12 +288,6 @@ export class UserEditComponent implements OnInit {
   }
 
   private openConfirm(data: ConfirmDialogData) {
-    return this.dialog
-      .open(ConfirmDialogComponent, {
-        width: '420px',
-        data,
-        disableClose: true,
-      })
-      .afterClosed();
+    return this.dialogs.confirm(data);
   }
 }

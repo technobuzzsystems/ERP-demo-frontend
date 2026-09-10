@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { DialogService } from '../../core/services/dialog.service';
 
 @Component({
   selector: 'app-vendors',
@@ -171,6 +172,7 @@ export class VendorsComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
 
   canCreate(): boolean {
     return this.auth.hasPermission('vendors.create');
@@ -310,7 +312,14 @@ export class VendorsComponent implements OnInit {
   }
 
   onDeleteVendor(id: number) {
-    if (confirm('Are you sure you want to delete this vendor? This action cannot be undone.')) {
+    this.dialogs.confirm({
+      title: 'Delete vendor?',
+      message: 'Are you sure you want to delete this vendor? This action cannot be undone.',
+      confirmText: 'Delete',
+      tone: 'danger',
+      icon: 'delete',
+    }).subscribe((ok) => {
+      if (!ok) return;
       this.api.delete<any>(`vendors/${id}`).subscribe({
         next: () => {
           this.notification.success('Vendor deleted successfully.');
@@ -320,6 +329,6 @@ export class VendorsComponent implements OnInit {
           this.notification.error(err.error?.error || 'Failed to delete vendor.');
         }
       });
-    }
+    });
   }
 }

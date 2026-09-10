@@ -2,9 +2,9 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { DialogService } from '../../core/services/dialog.service';
 import { RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
-import { ConfirmDialogComponent, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { FormsModule } from '@angular/forms';
 import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -16,18 +16,22 @@ import { MatButtonModule } from '@angular/material/button';
   template: `
     <h2 mat-dialog-title class="!text-base !font-bold">Variance / Rework Required</h2>
     <mat-dialog-content class="!text-sm !flex !flex-col !gap-3">
-      <p>Job Card #{{ data.job.job_id }} has been blocked due to: {{ data.job.reason }}</p>
+      <p>Job Card #{{ data.job.job_id }} is blocked at {{ data.job.stage }}: {{ data.job.reason }}</p>
+      <p class="text-xs text-gray-500">
+        Scrap / Fresh Sheet sends the job back for {{ isBending ? 'bending' : 'cutting' }} and QC again.
+        Short Close accepts the variance and continues to the next process.
+      </p>
       
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-gray-700">Rework Quantity Required:</label>
-        <input type="number" [(ngModel)]="reworkQty" class="border rounded p-2 text-sm w-full" />
+        <label class="text-xs font-semibold text-gray-700">Rework Quantity (remaining pieces):</label>
+        <input type="number" min="1" [(ngModel)]="reworkQty" class="border rounded p-2 text-sm w-full" />
       </div>
 
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-gray-700">Material Source / Action:</label>
+        <label class="text-xs font-semibold text-gray-700">Admin Action:</label>
         <select [(ngModel)]="materialSource" class="border rounded p-2 text-sm w-full">
-          <option value="Scrap">Use Scrap Material</option>
-          <option value="Fresh Sheet">Use Fresh Sheet</option>
+          <option value="Scrap">Use Scrap Material — recut / rebending + QC</option>
+          <option value="Fresh Sheet">Use Fresh Sheet — recut / rebending + QC</option>
           <option value="Short Close">Short Close (Accept Variance)</option>
         </select>
       </div>
@@ -44,8 +48,13 @@ export class VarianceReworkDialogComponent implements OnInit {
   materialSource = 'Scrap';
   reworkQty = 0;
 
+  get isBending(): boolean {
+    return this.data?.job?.stage === 'Bending QC';
+  }
+
   ngOnInit() {
-    // Admin manually types rework quantity based on the reason/report
+    const remaining = Number(this.data?.job?.remaining_qty);
+    this.reworkQty = remaining > 0 ? remaining : 1;
   }
 
   submit() {
@@ -66,6 +75,7 @@ export class QcBlockedJobsComponent implements OnInit {
   private api = inject(ApiService);
   private notification = inject(NotificationService);
   private dialog = inject(MatDialog);
+  private dialogs = inject(DialogService);
 
   loading = signal(false);
   blockedJobs = signal<any[]>([]);
@@ -77,7 +87,7 @@ export class QcBlockedJobsComponent implements OnInit {
 
   fetchBlockedJobs() {
     this.loading.set(true);
-    this.api.get<any>('dashboard/admin').subscribe({
+    this.api.get<any>('dashboard/admin', { all: '1' }).subscribe({
       next: (res) => {
         this.blockedJobs.set(res.blockedJobs || []);
         this.loading.set(false);
@@ -94,11 +104,7 @@ export class QcBlockedJobsComponent implements OnInit {
 
     // The API maps qc_block_stage to 'stage' and cutting_qc_actual_qty to 'reported_qty'
     // It doesn't return job_qty directly here, but we can assume if it's 'Cutting QC' and has a mismatch reason
-    const isCuttingMismatch = job.stage === 'Cutting QC' && job.reason && job.reason.includes('Variance');
-    
-    // We will just open the Variance dialog for any Cutting QC block to be safe,
-    // or rely on the stage and reported_qty
-    if (job.stage === 'Cutting QC') {
+    if (job.stage === 'Cutting QC' || job.stage === 'Bending QC') {
       this.dialog.open(VarianceReworkDialogComponent, {
         width: '450px',
         disableClose: true,
@@ -122,17 +128,14 @@ export class QcBlockedJobsComponent implements OnInit {
       return;
     }
 
-    this.dialog.open(ConfirmDialogComponent, {
-      width: '420px',
-      disableClose: true,
-      data: {
-        title: 'Activate Job',
-        message: `Are you sure you want to activate Job Card #${job.job_number}? This will unblock it and move it to the appropriate stage.`,
-        confirmText: 'Activate',
-        cancelText: 'Cancel',
-        tone: 'primary',
-      } as ConfirmDialogData,
-    }).afterClosed().subscribe((confirmed) => {
+    this.dialogs.confirm({
+      title: 'Activate Job',
+      message: `Are you sure you want to activate Job Card #${job.job_number}? This will unblock it and move it to the appropriate stage.`,
+      confirmText: 'Activate',
+      cancelText: 'Cancel',
+      tone: 'primary',
+      icon: 'play_circle',
+    }).subscribe((confirmed) => {
       if (confirmed) {
         this.unblockingJobId.set(job.id);
         this.api.post(`job-cards/${job.id}/unblock-qc`, {}).subscribe({

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { DialogService } from '../../core/services/dialog.service';
 
 @Component({
   selector: 'app-units',
@@ -115,6 +116,7 @@ export class UnitsComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
 
   canCreate(): boolean {
     return this.auth.hasPermission('units.create');
@@ -221,7 +223,14 @@ export class UnitsComponent implements OnInit {
   }
 
   onDeleteUnit(id: number) {
-    if (confirm('Are you sure you want to delete this measurement unit?')) {
+    this.dialogs.confirm({
+      title: 'Delete unit?',
+      message: 'Are you sure you want to delete this measurement unit?',
+      confirmText: 'Delete',
+      tone: 'danger',
+      icon: 'delete',
+    }).subscribe((ok) => {
+      if (!ok) return;
       this.api.delete<any>(`units/${id}`).subscribe({
         next: () => {
           this.notification.success('Unit deleted successfully.');
@@ -231,6 +240,6 @@ export class UnitsComponent implements OnInit {
           this.notification.error(err.error?.error || 'Failed to delete unit.');
         }
       });
-    }
+    });
   }
 }

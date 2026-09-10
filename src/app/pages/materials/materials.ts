@@ -5,6 +5,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { DialogService } from '../../core/services/dialog.service';
 
 interface MaterialItem {
   id: number;
@@ -146,6 +147,7 @@ export class MaterialsComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
 
   readonly pageSizeOptions = [10, 25, 50];
 
@@ -277,14 +279,21 @@ export class MaterialsComponent implements OnInit {
   }
 
   onDeleteMaterial(id: number): void {
-    if (!confirm('Are you sure you want to delete this material?')) return;
-
-    this.api.delete(`materials/${id}`).subscribe({
-      next: () => {
-        this.notification.success('Material deleted successfully.');
-        this.loadMaterials();
-      },
-      error: (err) => this.notification.error(err.error?.error || 'Failed to delete material.'),
+    this.dialogs.confirm({
+      title: 'Delete material?',
+      message: 'Are you sure you want to delete this material?',
+      confirmText: 'Delete',
+      tone: 'danger',
+      icon: 'delete',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.api.delete(`materials/${id}`).subscribe({
+        next: () => {
+          this.notification.success('Material deleted successfully.');
+          this.loadMaterials();
+        },
+        error: (err) => this.notification.error(err.error?.error || 'Failed to delete material.'),
+      });
     });
   }
 }

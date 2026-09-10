@@ -12,11 +12,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatInputModule } from '@angular/material/input';
-import { MatDialog } from '@angular/material/dialog';
 import { takeUntil, Subject, forkJoin, Observable } from 'rxjs';
 import { ApiService } from '../../../../core/services/api.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { DialogService } from '../../../../core/services/dialog.service';
 import { extractListItems } from '../../../../core/utils/api-response.helper';
 import { JobCardService } from '../../services/job-card.service';
 import {
@@ -37,10 +37,6 @@ import {
 } from '../../models/job-card.model';
 import { JobCardPrintComponent } from '../../components/job-card-print/job-card-print.component';
 import { PageBackNavComponent } from '../../../../shared/components/page-back-nav/page-back-nav.component';
-import {
-  ConfirmDialogComponent,
-  ConfirmDialogData,
-} from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 type FormControlName =
   | 'customer_id'
@@ -162,7 +158,7 @@ export class JobCardFormComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
   private readonly jobCardService = inject(JobCardService);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialogs = inject(DialogService);
   private readonly destroy$ = new Subject<void>();
 
   readonly gasTypes = GAS_TYPES;
@@ -923,24 +919,18 @@ export class JobCardFormComponent implements OnInit {
     const label = getAttachmentTypeLabel(attachment.attachment_type);
     const fileName = attachment.filename || 'this file';
 
-    this.dialog
-      .open(ConfirmDialogComponent, {
-        width: '420px',
-        disableClose: true,
-        data: {
-          title: 'Remove file?',
-          message: `Are you sure you want to delete ${label} "${fileName}"? This action cannot be undone.`,
-          confirmText: 'Delete',
-          cancelText: 'Cancel',
-          tone: 'danger',
-        } satisfies ConfirmDialogData,
-      })
-      .afterClosed()
-      .subscribe((confirmed) => {
-        if (confirmed) {
-          this.removeAttachment(attachment);
-        }
-      });
+    this.dialogs.confirm({
+      title: 'Remove file?',
+      message: `Are you sure you want to delete ${label} "${fileName}"? This action cannot be undone.`,
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      tone: 'danger',
+      icon: 'delete',
+    }).subscribe((confirmed) => {
+      if (confirmed) {
+        this.removeAttachment(attachment);
+      }
+    });
   }
 
   removeAttachment(attachment: JobCardAttachment): void {

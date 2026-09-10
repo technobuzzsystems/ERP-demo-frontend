@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { DialogService } from '../../core/services/dialog.service';
 
 @Component({
   selector: 'app-items',
@@ -197,6 +198,7 @@ export class ItemsComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
 
   canCreate(): boolean {
     return this.auth.hasPermission('items.create');
@@ -378,7 +380,14 @@ export class ItemsComponent implements OnInit {
   }
 
   onDeleteItem(id: number) {
-    if (confirm('Are you sure you want to delete this item?')) {
+    this.dialogs.confirm({
+      title: 'Delete item?',
+      message: 'Are you sure you want to delete this item?',
+      confirmText: 'Delete',
+      tone: 'danger',
+      icon: 'delete',
+    }).subscribe((ok) => {
+      if (!ok) return;
       this.api.delete(`items/${id}`).subscribe({
         next: () => {
           this.notification.success('Item deleted successfully.');
@@ -386,6 +395,6 @@ export class ItemsComponent implements OnInit {
         },
         error: (err) => this.notification.error(err.error?.error || 'Failed to delete item.')
       });
-    }
+    });
   }
 }

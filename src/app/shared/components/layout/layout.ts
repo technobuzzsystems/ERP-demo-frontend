@@ -24,7 +24,7 @@ import { presentAlertNotification, relativeTimeLabel } from '../../../core/utils
 import {
   LucideLayoutDashboard, LucideInbox, LucideUsers, LucideClipboardList, LucideSettings, LucideTrendingUp, LucideUserCog, LucideShield, LucideLock, 
   LucideShoppingCart, LucideFileText, LucideRuler, LucideFactory, LucidePackage, LucideFolder, LucideScissors, LucideSquare, LucideWrench, LucideTruck, 
-  LucideReceipt, LucideLogOut, LucideChevronRight, LucideMenu, LucideBell, LucideCircle
+  LucideReceipt, LucideLogOut, LucideChevronRight, LucideChevronLeft, LucideMenu, LucideBell, LucideCircle, LucidePanelLeftClose, LucidePanelLeftOpen
 } from '@lucide/angular';
 
 interface MenuItem {
@@ -49,7 +49,7 @@ interface MenuSection {
     CommonModule,
     LucideLayoutDashboard, LucideInbox, LucideUsers, LucideClipboardList, LucideSettings, LucideTrendingUp, LucideUserCog, LucideShield, LucideLock, 
     LucideShoppingCart, LucideFileText, LucideRuler, LucideFactory, LucidePackage, LucideFolder, LucideScissors, LucideSquare, LucideWrench, LucideTruck, 
-    LucideReceipt, LucideLogOut, LucideChevronRight, LucideMenu, LucideBell, LucideCircle
+    LucideReceipt, LucideLogOut, LucideChevronRight, LucideChevronLeft, LucideMenu, LucideBell, LucideCircle, LucidePanelLeftClose, LucidePanelLeftOpen
   ],
   template: `
     <ng-container [ngSwitch]="getMapped(icon)">
@@ -75,7 +75,10 @@ interface MenuSection {
       <svg *ngSwitchCase="'Receipt'" lucideReceipt [class]="customClass"></svg>
       <svg *ngSwitchCase="'LogOut'" lucideLogOut [class]="customClass"></svg>
       <svg *ngSwitchCase="'ChevronRight'" lucideChevronRight [class]="customClass"></svg>
+      <svg *ngSwitchCase="'ChevronLeft'" lucideChevronLeft [class]="customClass"></svg>
       <svg *ngSwitchCase="'Menu'" lucideMenu [class]="customClass"></svg>
+      <svg *ngSwitchCase="'PanelLeftClose'" lucidePanelLeftClose [class]="customClass"></svg>
+      <svg *ngSwitchCase="'PanelLeftOpen'" lucidePanelLeftOpen [class]="customClass"></svg>
       <svg *ngSwitchCase="'Bell'" lucideBell [class]="customClass"></svg>
       <svg *ngSwitchDefault lucideCircle [class]="customClass"></svg>
     </ng-container>
@@ -109,7 +112,10 @@ export class SidebarIconComponent {
       '🧾': 'Receipt',
       'log-out': 'LogOut',
       'chevron-right': 'ChevronRight',
+      'chevron-left': 'ChevronLeft',
       'menu': 'Menu',
+      'panel-left-close': 'PanelLeftClose',
+      'panel-left-open': 'PanelLeftOpen',
       'bell': 'Bell',
     };
     return map[iconOrEmoji] || 'Circle';
@@ -131,15 +137,31 @@ export class SidebarIconComponent {
     <div class="h-screen overflow-hidden flex bg-[#F8FAFC] text-gray-900 font-sans font-[Inter]">
       
       <!-- Floating Premium Sidebar -->
-      <aside [class.translate-x-0]="sidebarOpen()" [class.-translate-x-[110%]]="!sidebarOpen()"
-             class="no-print fixed inset-y-0 left-0 z-50 w-[280px] bg-sidebar border-r border-sidebar-hover transition-transform duration-300 md:translate-x-0 flex flex-col overflow-hidden shadow-xl">
+      <aside [class.translate-x-0]="sidebarOpen()"
+             [class.-translate-x-[110%]]="!sidebarOpen()"
+             [class.sidebar-collapsed]="sidebarCollapsed()"
+             [class.md:!w-20]="sidebarCollapsed()"
+             class="no-print fixed inset-y-0 left-0 z-50 w-[280px] bg-sidebar border-r border-sidebar-hover transition-all duration-300 ease-in-out md:translate-x-0 flex flex-col overflow-visible shadow-xl">
         
+        <!-- Slide toggle (desktop) -->
+        <button type="button"
+                (click)="toggleDesktopSidebar(); $event.stopPropagation()"
+                class="sidebar-edge-toggle hidden md:flex absolute top-[84px] -right-3 z-[90] w-6 h-6 items-center justify-center rounded-full bg-white border border-gray-200 text-gray-600 shadow-md hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 transition-all"
+                [attr.title]="sidebarCollapsed() ? 'Expand menu' : 'Collapse menu'"
+                [attr.aria-label]="sidebarCollapsed() ? 'Expand menu' : 'Collapse menu'"
+                [attr.aria-expanded]="!sidebarCollapsed()">
+          <span class="inline-flex transition-transform duration-300" [class.rotate-180]="sidebarCollapsed()">
+            <app-sidebar-icon icon="chevron-left" customClass="w-3.5 h-3.5"></app-sidebar-icon>
+          </span>
+        </button>
+
+        <div class="flex flex-col h-full overflow-hidden">
         <!-- Sidebar Logo -->
-        <div class="h-[72px] px-6 flex items-center gap-3 border-b border-sidebar-hover">
+        <div class="sidebar-logo h-[72px] px-6 flex items-center gap-3 border-b border-sidebar-hover shrink-0">
           <div class="w-9 h-9 bg-white rounded-lg flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
             <img src="assets/images/logo.png" alt="Hindustan Laser Logo" class="w-full h-full object-contain p-0.5">
           </div>
-          <div class="flex flex-col justify-center mt-0.5">
+          <div class="sidebar-brand-text flex flex-col justify-center mt-0.5 min-w-0">
             <h1 class="font-bold tracking-tight text-[15px] text-white leading-none mb-1">Hindustan ERP</h1>
             <p class="text-[10px] font-bold tracking-widest text-primary-400 uppercase leading-none">Enterprise</p>
           </div>
@@ -149,7 +171,7 @@ export class SidebarIconComponent {
         <nav class="flex-1 min-h-0 px-3 py-6 overflow-y-auto overscroll-contain custom-scrollbar relative space-y-6">
           <ng-container *ngFor="let section of menuSections(); let lastSection = last">
             <div>
-              <h3 class="px-3 text-[11px] font-bold text-sidebar-text uppercase tracking-wider mb-2.5">{{ section.title }}</h3>
+              <h3 class="sidebar-section-title px-3 text-[11px] font-bold text-sidebar-text uppercase tracking-wider mb-2.5">{{ section.title }}</h3>
               
               <div class="space-y-1">
                 <ng-container *ngFor="let item of section.items">
@@ -157,23 +179,24 @@ export class SidebarIconComponent {
                   <div *ngIf="item.children; else flatLink">
                     <button type="button"
                             (click)="toggleGroup(item.label)"
+                            [attr.title]="item.label"
                             [class.bg-sidebar-hover]="isGroupActive(item)"
                             [class.text-sidebar-text-active]="isGroupActive(item)"
-                            class="relative w-full flex items-center justify-between gap-3 px-3 h-10 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-text-active transition-all duration-200 font-medium text-[14px] group"
+                            class="sidebar-nav-item relative w-full flex items-center justify-between gap-3 px-3 h-10 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-text-active transition-all duration-200 font-medium text-[14px] group"
                             [class.font-semibold]="isGroupActive(item)">
                       <!-- Active Indicator -->
                       <div *ngIf="isGroupActive(item)" class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-primary-500 rounded-r-md"></div>
                       
                       <span class="flex items-center gap-3 min-w-0 flex-1">
-                        <app-sidebar-icon [icon]="item.icon" [customClass]="isGroupActive(item) ? 'w-5 h-5 text-primary-400' : 'w-5 h-5 text-sidebar-text group-hover:text-sidebar-text-active'"></app-sidebar-icon>
-                        <span class="truncate whitespace-nowrap">{{ item.label }}</span>
+                        <app-sidebar-icon [icon]="item.icon" [customClass]="isGroupActive(item) ? 'w-5 h-5 text-primary-400 shrink-0' : 'w-5 h-5 text-sidebar-text group-hover:text-sidebar-text-active shrink-0'"></app-sidebar-icon>
+                        <span class="sidebar-label truncate whitespace-nowrap">{{ item.label }}</span>
                       </span>
-                      <app-sidebar-icon icon="chevron-right" customClass="w-4 h-4 shrink-0 transition-transform duration-200 text-sidebar-text"
+                      <app-sidebar-icon icon="chevron-right" customClass="sidebar-group-chevron w-4 h-4 shrink-0 transition-transform duration-200 text-sidebar-text"
                             [class.rotate-90]="isGroupExpanded(item.label)"></app-sidebar-icon>
                     </button>
                     
                     <!-- Children -->
-                    <div *ngIf="isGroupExpanded(item.label)" class="ml-9 mt-1 space-y-1 py-1">
+                    <div *ngIf="isGroupExpanded(item.label)" class="sidebar-children ml-9 mt-1 space-y-1 py-1">
                       <a *ngFor="let child of item.children"
                          [routerLink]="child.path"
                          (click)="closeMobileSidebar()"
@@ -191,17 +214,18 @@ export class SidebarIconComponent {
                        (click)="closeMobileSidebar()"
                        routerLinkActive="active-menu-item"
                        #rla="routerLinkActive"
+                       [attr.title]="item.label"
                        [class.bg-sidebar-hover]="rla.isActive"
                        [class.text-sidebar-text-active]="rla.isActive"
                        [class.font-semibold]="rla.isActive"
                        [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-                       class="relative flex items-center gap-3 px-3 h-10 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-text-active transition-all duration-200 font-medium text-[14px] group">
+                       class="sidebar-nav-item relative flex items-center gap-3 px-3 h-10 rounded-lg text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-text-active transition-all duration-200 font-medium text-[14px] group">
                       
                       <!-- Active Indicator -->
                       <div *ngIf="rla.isActive" class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-primary-500 rounded-r-md"></div>
                       
-                      <app-sidebar-icon [icon]="item.icon" [customClass]="rla.isActive ? 'w-5 h-5 text-primary-400' : 'w-5 h-5 text-sidebar-text group-hover:text-sidebar-text-active'"></app-sidebar-icon>
-                      <span class="truncate whitespace-nowrap">{{ item.label }}</span>
+                      <app-sidebar-icon [icon]="item.icon" [customClass]="rla.isActive ? 'w-5 h-5 text-primary-400 shrink-0' : 'w-5 h-5 text-sidebar-text group-hover:text-sidebar-text-active shrink-0'"></app-sidebar-icon>
+                      <span class="sidebar-label truncate whitespace-nowrap">{{ item.label }}</span>
                     </a>
                   </ng-template>
                 </ng-container>
@@ -211,14 +235,15 @@ export class SidebarIconComponent {
         </nav>
 
         <!-- Sidebar Footer (Profile & Logout) -->
-        <div class="p-4 border-t border-sidebar-hover space-y-3">
+        <div class="p-4 border-t border-sidebar-hover space-y-3 shrink-0">
           <!-- Premium Profile Card -->
-          <div class="flex items-center gap-3 p-3 rounded-xl hover:bg-sidebar-hover transition-colors cursor-pointer group"
+          <div class="sidebar-profile flex items-center gap-3 p-3 rounded-xl hover:bg-sidebar-hover transition-colors cursor-pointer group"
+               [attr.title]="auth.currentUser()?.username || 'Profile'"
                (click)="goToProfile()">
-            <div class="w-10 h-10 rounded-full bg-primary-900 text-primary-300 flex items-center justify-center font-bold">
+            <div class="w-10 h-10 rounded-full bg-primary-900 text-primary-300 flex items-center justify-center font-bold shrink-0">
               {{ auth.currentUser()?.username?.[0]?.toUpperCase() }}
             </div>
-            <div class="flex-1 min-w-0">
+            <div class="sidebar-user-meta flex-1 min-w-0">
               <h4 class="font-bold text-sm text-white truncate">{{ auth.currentUser()?.username }}</h4>
               <p class="text-[11px] text-sidebar-text font-medium uppercase tracking-wider truncate mt-0.5">{{ auth.currentUser()?.role }}</p>
             </div>
@@ -226,15 +251,19 @@ export class SidebarIconComponent {
 
           <!-- Logout Button -->
           <button (click)="logout()" 
-                  class="w-full h-10 rounded-lg bg-transparent hover:bg-sidebar-hover text-sidebar-text hover:text-white transition-all duration-200 text-[13px] font-semibold flex items-center justify-center gap-2">
-            <app-sidebar-icon icon="log-out" customClass="w-[18px] h-[18px]"></app-sidebar-icon>
-            <span>Sign Out</span>
+                  title="Sign Out"
+                  class="sidebar-signout w-full h-10 rounded-lg bg-transparent hover:bg-sidebar-hover text-sidebar-text hover:text-white transition-all duration-200 text-[13px] font-semibold flex items-center justify-center gap-2">
+            <app-sidebar-icon icon="log-out" customClass="w-[18px] h-[18px] shrink-0"></app-sidebar-icon>
+            <span class="sidebar-signout-label">Sign Out</span>
           </button>
+        </div>
         </div>
       </aside>
 
       <!-- Main Workspace Area -->
-      <div class="flex-1 flex flex-col min-w-0 md:pl-[280px] h-screen">
+      <div class="flex-1 flex flex-col min-w-0 h-screen transition-[padding] duration-300 ease-in-out"
+           [class.md:pl-[280px]]="!sidebarCollapsed()"
+           [class.md:pl-20]="sidebarCollapsed()">
         
         <!-- Sticky Header Wrapper -->
         <div class="app-header no-print shrink-0 relative z-[80] bg-white border-b border-gray-200 shadow-sm h-[72px] overflow-visible">
@@ -242,8 +271,13 @@ export class SidebarIconComponent {
           <header class="w-full h-full flex items-center justify-between px-6">
           
             <!-- Sidebar Toggle -->
-            <button (click)="sidebarOpen.set(!sidebarOpen())" class="md:hidden p-2 rounded-lg bg-gray-50 text-gray-600 hover:bg-gray-100 transition-colors mr-4">
-              <app-sidebar-icon icon="menu" customClass="w-5 h-5"></app-sidebar-icon>
+            <button type="button"
+                    (click)="toggleSidebar()"
+                    class="p-2 rounded-lg bg-gray-50 text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors mr-3 shrink-0"
+                    [attr.title]="sidebarToggleTitle()"
+                    [attr.aria-label]="sidebarToggleTitle()"
+                    [attr.aria-expanded]="isDesktop() ? !sidebarCollapsed() : sidebarOpen()">
+              <app-sidebar-icon [icon]="sidebarToggleIcon()" customClass="w-5 h-5"></app-sidebar-icon>
             </button>
             
             <!-- Left side header -->
@@ -419,6 +453,33 @@ export class SidebarIconComponent {
           -ms-overflow-style: none;
           scrollbar-width: none;
         }
+        @media (min-width: 768px) {
+          aside.sidebar-collapsed .sidebar-label,
+          aside.sidebar-collapsed .sidebar-section-title,
+          aside.sidebar-collapsed .sidebar-brand-text,
+          aside.sidebar-collapsed .sidebar-user-meta,
+          aside.sidebar-collapsed .sidebar-signout-label,
+          aside.sidebar-collapsed .sidebar-group-chevron,
+          aside.sidebar-collapsed .sidebar-children {
+            display: none;
+          }
+          aside.sidebar-collapsed .sidebar-logo,
+          aside.sidebar-collapsed .sidebar-nav-item,
+          aside.sidebar-collapsed .sidebar-signout {
+            justify-content: center;
+            padding-left: 0.5rem;
+            padding-right: 0.5rem;
+            gap: 0;
+          }
+          aside.sidebar-collapsed .sidebar-profile {
+            justify-content: center;
+            padding: 0.5rem;
+          }
+          aside.sidebar-collapsed nav {
+            padding-left: 0.5rem;
+            padding-right: 0.5rem;
+          }
+        }
       </style>
     </div>
   `
@@ -478,7 +539,9 @@ export class LayoutComponent implements OnInit, OnDestroy {
   }
 
   sidebarOpen = signal<boolean>(false);
+  sidebarCollapsed = signal<boolean>(false);
   expandedGroups = signal<Set<string>>(new Set());
+  private readonly sidebarCollapsedKey = 'hl.sidebarCollapsed';
 
   // Global Search
   globalSearchQuery = '';
@@ -502,6 +565,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this.restoreSidebarCollapsed();
     this.autoExpandActiveGroup(this.router.url);
     this.routerSub = this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
@@ -953,6 +1017,14 @@ export class LayoutComponent implements OnInit, OnDestroy {
   }
 
   toggleGroup(label: string) {
+    if (this.sidebarCollapsed() && this.isDesktop()) {
+      this.setSidebarCollapsed(false);
+      const opened = new Set(this.expandedGroups());
+      opened.add(label);
+      this.expandedGroups.set(opened);
+      return;
+    }
+
     const next = new Set(this.expandedGroups());
     if (next.has(label)) {
       next.delete(label);
@@ -993,6 +1065,51 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   closeMobileSidebar() {
     this.sidebarOpen.set(false);
+  }
+
+  isDesktop(): boolean {
+    return typeof window !== 'undefined' && window.innerWidth >= 768;
+  }
+
+  sidebarToggleIcon(): string {
+    if (!this.isDesktop()) return 'menu';
+    return this.sidebarCollapsed() ? 'panel-left-open' : 'panel-left-close';
+  }
+
+  sidebarToggleTitle(): string {
+    if (!this.isDesktop()) {
+      return this.sidebarOpen() ? 'Close menu' : 'Open menu';
+    }
+    return this.sidebarCollapsed() ? 'Expand menu' : 'Collapse menu';
+  }
+
+  toggleSidebar() {
+    if (this.isDesktop()) {
+      this.toggleDesktopSidebar();
+      return;
+    }
+    this.sidebarOpen.update((open) => !open);
+  }
+
+  toggleDesktopSidebar() {
+    this.setSidebarCollapsed(!this.sidebarCollapsed());
+  }
+
+  private restoreSidebarCollapsed() {
+    try {
+      this.sidebarCollapsed.set(localStorage.getItem(this.sidebarCollapsedKey) === '1');
+    } catch {
+      this.sidebarCollapsed.set(false);
+    }
+  }
+
+  private setSidebarCollapsed(collapsed: boolean) {
+    this.sidebarCollapsed.set(collapsed);
+    try {
+      localStorage.setItem(this.sidebarCollapsedKey, collapsed ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
   }
 
   logout() {

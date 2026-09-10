@@ -6,6 +6,7 @@ import { ClipboardCheckIcon, LayersIcon, PackageIcon, PrinterIcon, ArrowLeftIcon
 import { LucideAngularModule } from 'lucide-angular';
 import { JobCardService } from '../../../job-card/services/job-card.service';
 import { JobCardDetail } from '../../../job-card/models/job-card.model';
+import { ApiService } from '../../../../core/services/api.service';
 
 @Component({
   selector: 'app-cutting-quality-check-report',
@@ -18,6 +19,7 @@ export class CuttingQualityCheckReportComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
   private readonly jobCardService = inject(JobCardService);
+  private readonly api = inject(ApiService);
   private readonly dialogRef = inject(MatDialogRef<CuttingQualityCheckReportComponent>, { optional: true });
   private readonly dialogData = inject(MAT_DIALOG_DATA, { optional: true }) as { jobCardId: number } | null;
   private readonly renderer = inject(Renderer2);
@@ -37,14 +39,38 @@ export class CuttingQualityCheckReportComponent implements OnInit {
   jobCardId = signal<number | null>(null);
   jobCard = signal<JobCardDetail | null>(null);
   loading = signal(true);
+  qcAttempts = signal<any[]>([]);
 
-  jobQty = computed(() => {
+  originalJobQty = computed(() => {
     const job = this.jobCard();
     if (!job) return 0;
-    if (job.job_qty != null) return Number(job.job_qty);
     const process = (job.processes || []).find((p) => p.particular === 'Job Qty');
-    return process?.required_qty ?? 0;
+    const fromProcess = process?.required_qty != null ? Number(process.required_qty) : 0;
+    if (fromProcess > 0) return fromProcess;
+    return Number(job.job_qty) || 0;
   });
+
+  remainingQty = computed(() => {
+    const actual = this.actualQty();
+    const original = this.originalJobQty();
+    if (actual != null && original > 0 && actual >= original) return 0;
+    const reworkQty = Number(this.jobCard()?.qc_rework?.rework_qty) || 0;
+    if (reworkQty > 0) return reworkQty;
+    if (actual == null) return 0;
+    return Math.max(original - actual, 0);
+  });
+
+  thisRoundRequired = computed(() => {
+    const checks = this.qcAttempts().filter((log) =>
+      log.event === 'blocked' || log.event === 'checked' || log.event === 'rejected'
+    );
+    const check = checks[checks.length - 1];
+    const expected = this.logMeta(check)['expected_qty'];
+    if (expected != null && expected !== '') return Number(expected);
+    return this.originalJobQty();
+  });
+
+  jobQty = computed(() => this.originalJobQty());
 
   materialName = computed(() => {
     const job = this.jobCard();
@@ -64,7 +90,23 @@ export class CuttingQualityCheckReportComponent implements OnInit {
   qtyMismatch = computed(() => {
     const actual = this.actualQty();
     if (actual === null) return false;
-    return actual !== this.jobQty();
+    return actual !== this.originalJobQty();
+  });
+
+  isRework = computed(() => this.remainingQty() > 0);
+
+  reworkSourceLabel = computed(() => {
+    const source = this.jobCard()?.qc_rework?.material_source;
+    if (source === 'Scrap') return 'Use scrap material only (admin)';
+    if (source === 'Fresh Sheet') return 'Use a fresh sheet only (admin)';
+    return null;
+  });
+
+  reportStatusLabel = computed(() => {
+    const job = this.jobCard();
+    if (job?.is_qc_blocked) return 'Exception';
+    if (this.isRework() || this.qtyMismatch()) return 'Pending';
+    return 'Completed';
   });
 
   inspectedByName = computed(() => {
@@ -101,11 +143,60 @@ export class CuttingQualityCheckReportComponent implements OnInit {
       next: (job) => {
         this.jobCard.set(job);
         this.loading.set(false);
+        this.api.get<{ logs?: any[] }>(`job-cards/${id}/stage-logs`).subscribe({
+          next: (res) => {
+            const logs = (res?.logs || []).filter((log: any) =>
+              log.stage === 'Cutting QC'
+            );
+            this.qcAttempts.set([...logs].reverse());
+          },
+          error: () => this.qcAttempts.set([]),
+        });
       },
       error: () => {
         this.loading.set(false);
       },
     });
+  }
+
+  attemptLabel(event: string): string {
+    if (event === 'inspection_passed' || event === 'inspected') return 'Inspection Passed';
+    if (event === 'inspection_rejected') return 'Inspection Rejected';
+    if (event === 'inspection_rework') return 'Inspection Rework';
+    if (event === 'inspection_skipped') return 'Inspection Skipped';
+    if (event === 'blocked' || event === 'rejected') return 'QC Failed';
+    if (event === 'passed' || event === 'checked') return 'Quality Report';
+    if (event === 'unblocked') return 'Admin approved rework';
+    return event;
+  }
+
+  attemptUser(log: any): string {
+    return log?.performedByUser?.full_name || log?.performedByUser?.username || '—';
+  }
+
+  attemptQty(log: any): string {
+    const meta = this.logMeta(log);
+    if (meta['actual_qty'] != null) {
+      const expected = meta['expected_qty'] ?? meta['original_job_qty'];
+      return expected != null ? `${meta['actual_qty']} of ${expected}` : String(meta['actual_qty']);
+    }
+    if (meta['rework_qty'] != null) {
+      return `${meta['rework_qty']} pcs remaining`;
+    }
+    return '';
+  }
+
+  private logMeta(log: any): any {
+    const raw = log?.metadata;
+    if (!raw) return {};
+    if (typeof raw === 'string') {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return {};
+      }
+    }
+    return raw;
   }
 
   printReport(): void {

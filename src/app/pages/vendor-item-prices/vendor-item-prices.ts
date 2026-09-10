@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { DialogService } from '../../core/services/dialog.service';
 
 @Component({
   selector: 'app-vendor-item-prices',
@@ -172,6 +173,7 @@ export class VendorItemPricesComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
 
   canCreate(): boolean {
     return this.auth.hasPermission('vendor_item_prices.create');
@@ -327,14 +329,22 @@ export class VendorItemPricesComponent implements OnInit {
   }
 
   onDelete(id: number) {
-    if (!confirm('Delete this vendor item price?')) return;
-    this.api.delete(`vendor-item-prices/${id}`).subscribe({
-      next: () => {
-        this.notification.success('Price deleted.');
-        this.loadPrices();
-        this.loadCompare();
-      },
-      error: (err) => this.notification.error(err.error?.error || 'Failed to delete price.'),
+    this.dialogs.confirm({
+      title: 'Delete price?',
+      message: 'Delete this vendor item price? This cannot be undone.',
+      confirmText: 'Delete',
+      tone: 'danger',
+      icon: 'delete',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.api.delete(`vendor-item-prices/${id}`).subscribe({
+        next: () => {
+          this.notification.success('Price deleted.');
+          this.loadPrices();
+          this.loadCompare();
+        },
+        error: (err) => this.notification.error(err.error?.error || 'Failed to delete price.'),
+      });
     });
   }
 }

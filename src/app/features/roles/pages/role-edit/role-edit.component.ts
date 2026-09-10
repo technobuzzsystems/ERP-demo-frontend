@@ -3,19 +3,16 @@ import { CommonModule } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatDialog } from '@angular/material/dialog';
 
 import { RoleService } from '../../services/role.service';
 import { ROLE_STATUSES } from '../../models/role.model';
 import { RoleStatus } from '../../models/role.interface';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { DialogService } from '../../../../core/services/dialog.service';
 import { BreadcrumbComponent } from '../../../../shared/components/breadcrumb/breadcrumb.component';
 import { PageBackNavComponent } from '../../../../shared/components/page-back-nav/page-back-nav.component';
-import {
-  ConfirmDialogComponent,
-  ConfirmDialogData,
-} from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ConfirmDialogData } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-role-edit',
@@ -34,7 +31,7 @@ export class RoleEditComponent implements OnInit {
   private readonly roleService = inject(RoleService);
   private readonly auth = inject(AuthService);
   private readonly notification = inject(NotificationService);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialogs = inject(DialogService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -163,12 +160,6 @@ export class RoleEditComponent implements OnInit {
   }
 
   private openConfirm(data: ConfirmDialogData) {
-    return this.dialog
-      .open(ConfirmDialogComponent, {
-        width: '420px',
-        data,
-        disableClose: true,
-      })
-      .afterClosed();
+    return this.dialogs.confirm(data);
   }
 }

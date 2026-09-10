@@ -9,12 +9,39 @@ import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { extractListItems } from '../../core/utils/api-response.helper';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
+import { jobCardDisplayStatus } from '../../features/job-card/models/job-card.model';
 
 interface JobCardListResponse {
   total: number;
   page: number;
   limit: number;
   jobCards: any[];
+  period?: { from?: string | null; to?: string | null };
+  summary?: {
+    total: number;
+    running: number;
+    completed: number;
+    pendingQc: number;
+    dispatchReady: number;
+    qcBlocked: number;
+    qcRework?: number;
+  };
+}
+
+function padDatePart(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function toYmd(date: Date): string {
+  return `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}-${padDatePart(date.getDate())}`;
+}
+
+function currentMonthRange(): { from: string; to: string } {
+  const now = new Date();
+  return {
+    from: toYmd(new Date(now.getFullYear(), now.getMonth(), 1)),
+    to: toYmd(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+  };
 }
 
 @Component({
@@ -26,10 +53,10 @@ interface JobCardListResponse {
     <div class="space-y-6 pb-12">
       
       <!-- Summary KPI Cards & Actions -->
-      <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
+      <div class="grid grid-cols-2 lg:grid-cols-8 gap-3">
         <div (click)="setQuickFilter('')"
              class="bg-white rounded-[12px] p-2.5 border shadow-sm hover:shadow-md transition-all relative overflow-hidden group cursor-pointer"
-             [ngClass]="filterStatus === '' ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-gray-200'">
+             [ngClass]="filterStatus === '' && !filterQcBlocked && !filterQcRework ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-gray-200'">
           <div class="absolute -right-4 -top-4 w-12 h-12 bg-blue-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
           <div class="flex justify-between items-center relative z-10">
             <div>
@@ -76,6 +103,32 @@ interface JobCardListResponse {
               <h3 class="text-lg font-bold text-gray-900 leading-none">{{ stats.pendingQc }}</h3>
             </div>
             <span class="material-symbols-outlined text-purple-500 text-[20px]">fact_check</span>
+          </div>
+        </div>
+
+        <div (click)="setQuickFilter('QC Blocked')"
+             class="bg-white rounded-[12px] p-2.5 border shadow-sm hover:shadow-md transition-all relative overflow-hidden group cursor-pointer"
+             [ngClass]="filterQcBlocked ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-gray-200'">
+          <div class="absolute -right-4 -top-4 w-12 h-12 bg-rose-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
+          <div class="flex justify-between items-center relative z-10">
+            <div>
+              <p class="text-[9px] font-semibold text-gray-500 uppercase tracking-wider mb-0.5">QC Blocked</p>
+              <h3 class="text-lg font-bold text-gray-900 leading-none">{{ stats.qcBlocked }}</h3>
+            </div>
+            <span class="material-symbols-outlined text-rose-500 text-[20px]">gpp_bad</span>
+          </div>
+        </div>
+
+        <div (click)="setQuickFilter('QC Rework')"
+             class="bg-white rounded-[12px] p-2.5 border shadow-sm hover:shadow-md transition-all relative overflow-hidden group cursor-pointer"
+             [ngClass]="filterQcRework ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-gray-200'">
+          <div class="absolute -right-4 -top-4 w-12 h-12 bg-orange-500/10 rounded-full group-hover:scale-150 transition-transform duration-500"></div>
+          <div class="flex justify-between items-center relative z-10">
+            <div>
+              <p class="text-[9px] font-semibold text-gray-500 uppercase tracking-wider mb-0.5">QC Rework</p>
+              <h3 class="text-lg font-bold text-gray-900 leading-none">{{ stats.qcRework }}</h3>
+            </div>
+            <span class="material-symbols-outlined text-orange-500 text-[20px]">replay</span>
           </div>
         </div>
 
@@ -130,6 +183,8 @@ interface JobCardListResponse {
                 <option value="Invoicing">Invoicing</option>
                 <option value="Dispatch">Dispatch</option>
                 <option value="Completed">Completed</option>
+                <option value="QC Blocked">QC Blocked</option>
+                <option value="QC Rework">QC Rework</option>
               </select>
             </div>
             <div class="relative">
@@ -160,10 +215,15 @@ interface JobCardListResponse {
             </div>
             <div class="relative flex items-center col-span-2 gap-2">
               <div class="relative flex-1 flex items-center">
-                <span class="material-symbols-outlined absolute left-3 text-gray-400 text-[16px]">calendar_month</span>
-                <input type="date" [(ngModel)]="filterStartDate" (ngModelChange)="onDateFilterChange()" class="w-1/2 pl-9 pr-2 py-2 bg-gray-50 border border-gray-200 rounded-l-xl outline-none text-xs font-medium text-gray-700 focus:border-emerald-500 transition-colors" title="Start Date">
-                <input type="date" [(ngModel)]="filterEndDate" (ngModelChange)="onDateFilterChange()" class="w-1/2 px-2 py-2 bg-gray-50 border border-gray-200 border-l-0 rounded-r-xl outline-none text-xs font-medium text-gray-700 focus:border-emerald-500 transition-colors" title="End Date">
+                <span class="material-symbols-outlined absolute left-3 text-gray-400 text-[16px] z-10">calendar_month</span>
+                <input type="date" [(ngModel)]="filterStartDate" (ngModelChange)="onDateFilterChange()" class="w-1/2 pl-9 pr-2 py-2 bg-gray-50 border border-gray-200 rounded-l-xl outline-none text-xs font-medium text-gray-700 focus:border-emerald-500 transition-colors" title="From date">
+                <input type="date" [(ngModel)]="filterEndDate" (ngModelChange)="onDateFilterChange()" class="w-1/2 px-2 py-2 bg-gray-50 border border-gray-200 border-l-0 rounded-r-xl outline-none text-xs font-medium text-gray-700 focus:border-emerald-500 transition-colors" title="To date">
               </div>
+              @if (!isCurrentMonthFilter()) {
+                <button type="button" (click)="resetToCurrentMonth()" class="h-full px-3 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-xl text-[11px] font-bold whitespace-nowrap">
+                  This Month
+                </button>
+              }
               <button (click)="downloadDailyReport()" [disabled]="!filterStartDate" class="h-full px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl flex items-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm border border-emerald-700/50" title="Download Daily Production Report (Requires Start Date)">
                 <span class="material-symbols-outlined text-[18px]">picture_as_pdf</span>
                 <span class="text-xs font-bold tracking-wide">PDF</span>
@@ -172,15 +232,19 @@ interface JobCardListResponse {
           </div>
         </div>
 
-        @if (filterStatus) {
-          <div class="flex items-center gap-2 pt-1">
-            <span class="text-[11px] text-gray-500 font-medium">Active Status Filter:</span>
+        <div class="flex items-center gap-2 pt-1 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border"
+                [ngClass]="isCurrentMonthFilter() ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-blue-50 text-blue-700 border-blue-200'">
+            {{ isCurrentMonthFilter() ? 'Current month' : 'Custom date range' }}
+          </span>
+          @if (filterStatus) {
+            <span class="text-[11px] text-gray-500 font-medium">Status:</span>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
               <span>{{ filterStatus }}</span>
               <button type="button" (click)="setQuickFilter('')" class="hover:text-emerald-900 cursor-pointer text-sm leading-none">×</button>
             </span>
-          </div>
-        }
+          }
+        </div>
       </div>
 
       <!-- Job Cards Table View -->
@@ -192,8 +256,8 @@ interface JobCardListResponse {
                 <th class="py-2 px-3 whitespace-nowrap cursor-pointer hover:bg-gray-100 transition-colors" (click)="onSort('job_number')">
                   Job Reference <span *ngIf="sortBy === 'job_number'" class="inline-block">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
                 </th>
-                <th class="py-2 px-3 whitespace-nowrap cursor-pointer hover:bg-gray-100 transition-colors" (click)="onSort('created_at')">
-                  Date <span *ngIf="sortBy === 'created_at'" class="inline-block">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                <th class="py-2 px-3 whitespace-nowrap cursor-pointer hover:bg-gray-100 transition-colors" (click)="onSort('job_date')">
+                  Date <span *ngIf="sortBy === 'job_date' || sortBy === 'created_at'" class="inline-block">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
                 </th>
                 <th class="py-2 px-3 whitespace-nowrap cursor-pointer hover:bg-gray-100 transition-colors" (click)="onSort('customer')">
                   Customer <span *ngIf="sortBy === 'customer'" class="inline-block">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
@@ -211,7 +275,7 @@ interface JobCardListResponse {
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-100 text-sm">
-              <ng-container *ngFor="let card of filteredJobCards; trackBy: trackJobCard">
+              <ng-container *ngFor="let card of jobCards(); trackBy: trackJobCard">
                 <!-- Main Row -->
                 <tr class="hover:bg-emerald-50/30 transition-colors group">
                   <td class="py-2 px-3 align-middle">
@@ -220,7 +284,7 @@ interface JobCardListResponse {
                     </div>
                   </td>
                   <td class="py-2 px-3 align-middle text-gray-600 font-mono text-[11px] whitespace-nowrap">
-                    {{ card.created_at | date:'dd MMM yyyy' }}
+                    {{ (card.job_date || card.created_at) | date:'dd MMM yyyy' }}
                   </td>
                   <td class="py-2 px-3 align-middle">
                     <div class="flex items-center gap-2">
@@ -245,15 +309,16 @@ interface JobCardListResponse {
                     <span class="px-2 py-0.5 text-[10px] font-semibold uppercase rounded-full tracking-wider border whitespace-nowrap inline-block"
                           [ngClass]="{
                             'bg-rose-50 text-rose-600 border-rose-200': card.is_qc_blocked,
-                            'bg-amber-50 text-amber-600 border-amber-200': card.is_paused && !card.is_qc_blocked,
-                            'bg-orange-50 text-orange-600 border-orange-200': !card.is_paused && !card.is_qc_blocked && card.status === 'Pending',
-                            'bg-blue-50 text-blue-600 border-blue-200': !card.is_paused && !card.is_qc_blocked && (card.status === 'Cutting' || card.status === 'Bending'),
-                            'bg-purple-50 text-purple-600 border-purple-200': !card.is_paused && !card.is_qc_blocked && (card.status === 'Cutting QC' || card.status === 'Bending QC'),
-                            'bg-cyan-50 text-cyan-600 border-cyan-200': !card.is_paused && !card.is_qc_blocked && (card.status === 'Dispatch' || card.status === 'Invoicing'),
-                            'bg-emerald-50 text-emerald-600 border-emerald-200': !card.is_paused && !card.is_qc_blocked && card.status === 'Completed',
-                            'bg-red-50 text-red-600 border-red-200': !card.is_paused && !card.is_qc_blocked && card.status === 'Cancelled'
+                            'bg-orange-50 text-orange-700 border-orange-200': !card.is_qc_blocked && card.qc_rework,
+                            'bg-amber-50 text-amber-600 border-amber-200': card.is_paused && !card.is_qc_blocked && !card.qc_rework,
+                            'bg-orange-50 text-orange-600 border-orange-200': !card.is_paused && !card.is_qc_blocked && !card.qc_rework && card.status === 'Pending',
+                            'bg-blue-50 text-blue-600 border-blue-200': !card.is_paused && !card.is_qc_blocked && !card.qc_rework && (card.status === 'Cutting' || card.status === 'Bending'),
+                            'bg-purple-50 text-purple-600 border-purple-200': !card.is_paused && !card.is_qc_blocked && !card.qc_rework && (card.status === 'Cutting QC' || card.status === 'Bending QC'),
+                            'bg-cyan-50 text-cyan-600 border-cyan-200': !card.is_paused && !card.is_qc_blocked && !card.qc_rework && (card.status === 'Dispatch' || card.status === 'Invoicing'),
+                            'bg-emerald-50 text-emerald-600 border-emerald-200': !card.is_paused && !card.is_qc_blocked && !card.qc_rework && card.status === 'Completed',
+                            'bg-red-50 text-red-600 border-red-200': !card.is_paused && !card.is_qc_blocked && !card.qc_rework && card.status === 'Cancelled'
                           }">
-                      {{ card.is_qc_blocked ? 'BLOCKED' : (card.is_paused ? 'PAUSED' : card.status) }}
+                      {{ displayJobStatus(card) }}
                     </span>
                   </td>
                   <td class="py-2 px-3 align-middle text-right">
@@ -274,7 +339,7 @@ interface JobCardListResponse {
               </ng-container>
 
               <!-- Empty state inside table body -->
-              <tr *ngIf="!loading() && !filteredJobCards.length">
+              <tr *ngIf="!loading() && !jobCards().length">
                 <td colspan="7" class="px-6 py-16 text-center">
                   <span class="material-symbols-outlined text-5xl text-gray-300 mb-3 block">search_off</span>
                   <h3 class="text-base font-semibold text-gray-900 tracking-tight">No Job Cards Found</h3>
@@ -591,6 +656,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   total = signal(0);
   pageIndex = signal(0);
   pageSize = signal(25);
+  summary = signal<JobCardListResponse['summary'] | null>(null);
   readonly pageSizeOptions = [5, 10, 25, 50];
   searchQuery = '';
 
@@ -647,7 +713,21 @@ export class JobCardsComponent implements OnInit, OnDestroy {
 
     this.route.queryParams.pipe(takeUntil(this.destroy$)).subscribe(params => {
       if (params['status'] !== undefined) {
-        this.filterStatus = params['status'];
+        this.filterStatus = params['status'] || '';
+        this.filterQcBlocked = params['status'] === 'QC Blocked';
+        this.filterQcRework = params['status'] === 'QC Rework';
+      }
+      if (params['qc_blocked'] === 'true') {
+        this.filterQcBlocked = true;
+        if (!this.filterStatus) {
+          this.filterStatus = 'QC Blocked';
+        }
+      }
+      if (params['qc_rework'] === 'true') {
+        this.filterQcRework = true;
+        if (!this.filterStatus) {
+          this.filterStatus = 'QC Rework';
+        }
       }
       if (params['pending_release'] !== undefined) {
         this.filterPendingRelease = params['pending_release'] === 'true';
@@ -656,6 +736,10 @@ export class JobCardsComponent implements OnInit, OnDestroy {
       }
       if (params['search'] !== undefined) {
         this.searchQuery = params['search'];
+      }
+      if (params['start_date'] || params['end_date']) {
+        this.filterStartDate = params['start_date'] || this.filterStartDate;
+        this.filterEndDate = params['end_date'] || this.filterEndDate;
       }
       if (params['stage'] || params['workflow_stage']) {
         const stage = (params['stage'] || params['workflow_stage']).toLowerCase();
@@ -725,6 +809,9 @@ export class JobCardsComponent implements OnInit, OnDestroy {
         this.total.set(res.total ?? 0);
         this.pageIndex.set(Math.max(0, (res.page ?? 1) - 1));
         this.pageSize.set(res.limit ?? 25);
+        if (res.summary) {
+          this.summary.set(res.summary);
+        }
         this.loading.set(false);
       },
       error: () => {
@@ -744,8 +831,14 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     if (this.searchQuery.trim()) {
       params['search'] = this.searchQuery.trim();
     }
-    if (this.filterStatus) {
+    if (this.filterStatus && this.filterStatus !== 'QC Blocked' && this.filterStatus !== 'QC Rework') {
       params['status'] = this.filterStatus;
+    }
+    if (this.filterQcBlocked) {
+      params['is_qc_blocked'] = 'true';
+    }
+    if (this.filterQcRework) {
+      params['qc_rework'] = 'true';
     }
     if (this.filterPendingRelease) {
       params['pending_release'] = 'true';
@@ -755,6 +848,15 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     }
     if (this.filterEndDate) {
       params['end_date'] = this.filterEndDate;
+    }
+    if (this.filterMachine) {
+      params['machine_no'] = this.filterMachine;
+    }
+    if (this.filterOperator) {
+      params['machine_operator_id'] = this.filterOperator;
+    }
+    if (this.filterMaterial) {
+      params['material_name'] = this.filterMaterial;
     }
     return params;
   }
@@ -1113,42 +1215,73 @@ export class JobCardsComponent implements OnInit, OnDestroy {
 
   // Frontend filter properties
   filterStatus = '';
+  filterQcBlocked = false;
+  filterQcRework = false;
   filterMachine = '';
   filterOperator = '';
   filterMaterial = '';
   
   // Date Range and Sorting
-  filterStartDate = '';
-  filterEndDate = '';
-  sortBy = 'created_at';
+  filterStartDate = currentMonthRange().from;
+  filterEndDate = currentMonthRange().to;
+  sortBy = 'job_date';
   sortOrder: 'asc' | 'desc' = 'desc';
 
   setQuickFilter(status: string) {
+    this.filterQcBlocked = status === 'QC Blocked';
+    this.filterQcRework = status === 'QC Rework';
     this.filterStatus = status;
     this.pageIndex.set(0);
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { status: status || null },
+      queryParams: {
+        status: status || null,
+        qc_blocked: this.filterQcBlocked ? 'true' : null,
+        qc_rework: this.filterQcRework ? 'true' : null,
+      },
       queryParamsHandling: 'merge'
     });
     this.loadJobCards();
   }
 
   onFilterStatusChange() {
+    this.filterQcBlocked = this.filterStatus === 'QC Blocked';
+    this.filterQcRework = this.filterStatus === 'QC Rework';
     this.pageIndex.set(0);
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { status: this.filterStatus || null },
+      queryParams: {
+        status: this.filterStatus || null,
+        qc_blocked: this.filterQcBlocked ? 'true' : null,
+        qc_rework: this.filterQcRework ? 'true' : null,
+      },
       queryParamsHandling: 'merge'
     });
     this.loadJobCards();
   }
 
   onFilterChange() {
-    // triggers local filter update via getter
+    this.pageIndex.set(0);
+    this.loadJobCards();
   }
 
   onDateFilterChange() {
+    const current = currentMonthRange();
+    if (!this.filterStartDate) this.filterStartDate = current.from;
+    if (!this.filterEndDate) this.filterEndDate = current.to;
+    this.pageIndex.set(0);
+    this.loadJobCards();
+  }
+
+  isCurrentMonthFilter(): boolean {
+    const current = currentMonthRange();
+    return this.filterStartDate === current.from && this.filterEndDate === current.to;
+  }
+
+  resetToCurrentMonth() {
+    const current = currentMonthRange();
+    this.filterStartDate = current.from;
+    this.filterEndDate = current.to;
     this.pageIndex.set(0);
     this.loadJobCards();
   }
@@ -1274,25 +1407,32 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   }
 
   get stats() {
+    const summary = this.summary();
+    if (summary) {
+      return {
+        total: summary.total,
+        running: summary.running,
+        completed: summary.completed,
+        pendingQc: summary.pendingQc,
+        dispatchReady: summary.dispatchReady,
+        qcBlocked: summary.qcBlocked,
+        qcRework: summary.qcRework || 0,
+      };
+    }
     const cards = this.jobCards();
     return {
       total: this.total(),
-      running: cards.filter(c => c.status === 'Cutting' || c.status === 'Bending').length,
+      running: cards.filter(c => !c.is_qc_blocked && (c.status === 'Cutting' || c.status === 'Bending')).length,
       completed: cards.filter(c => c.status === 'Completed').length,
-      pendingQc: cards.filter(c => c.status === 'Cutting QC' || c.status === 'Bending QC').length,
-      dispatchReady: cards.filter(c => c.status === 'Dispatch' || c.status === 'Invoicing').length
+      pendingQc: cards.filter(c => !c.is_qc_blocked && (c.status === 'Cutting QC' || c.status === 'Bending QC')).length,
+      dispatchReady: cards.filter(c => !c.is_qc_blocked && (c.status === 'Dispatch' || c.status === 'Invoicing')).length,
+      qcBlocked: cards.filter(c => c.is_qc_blocked).length,
+      qcRework: cards.filter(c => c.qc_rework && !c.is_qc_blocked).length,
     };
   }
 
-  // Computed filtered cards based on local filters
-  get filteredJobCards() {
-    let cards = this.jobCards();
-    if (this.filterStatus) cards = cards.filter(c => c.status === this.filterStatus);
-    if (this.filterMachine) cards = cards.filter(c => c.machine_no == this.filterMachine);
-    if (this.filterOperator) cards = cards.filter(c => String(c.machine_operator_id) === String(this.filterOperator));
-    if (this.filterMaterial) cards = cards.filter(c => c.material_name === this.filterMaterial);
-    
-    return cards;
+  displayJobStatus(card: any): string {
+    return jobCardDisplayStatus(card);
   }
 
   printJobCard(id: number, event: Event) {

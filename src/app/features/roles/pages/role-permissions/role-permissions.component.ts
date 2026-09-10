@@ -16,6 +16,7 @@ import { Permission } from '../../../permissions/models/permission.interface';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { PageTitleService } from '../../../../core/services/page-title.service';
+import { DialogService } from '../../../../core/services/dialog.service';
 
 @Component({
   selector: 'app-role-permissions',
@@ -38,6 +39,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly pageTitleService = inject(PageTitleService);
+  private readonly dialogs = inject(DialogService);
 
   readonly loading = signal(true);
   readonly saving = signal(false);
@@ -229,11 +231,22 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
   }
 
   onCancel(): void {
-    if (this.hasUnsavedChanges()) {
-      const confirmed = window.confirm('You have unsaved permission changes. Leave this page without saving?');
-      if (!confirmed) return;
+    const leave = () => this.router.navigate(['/roles/view', this.roleId()]);
+    if (!this.hasUnsavedChanges()) {
+      leave();
+      return;
     }
-    this.router.navigate(['/roles/view', this.roleId()]);
+
+    this.dialogs.confirm({
+      title: 'Leave without saving?',
+      message: 'You have unsaved permission changes. If you leave now, those changes will be lost.',
+      confirmText: 'Leave',
+      cancelText: 'Stay',
+      tone: 'warning',
+      icon: 'logout',
+    }).subscribe((ok) => {
+      if (ok) leave();
+    });
   }
 
   trackPermissionCode(_index: number, permission: Permission): string {

@@ -121,6 +121,12 @@ input[type="number"] {
     color: #dc2626;
     border-color: #fecaca;
   }
+
+  &--pending {
+    background: #fff7ed;
+    color: #c2410c;
+    border-color: #fed7aa;
+  }
 }
 
 /* Base Layout */

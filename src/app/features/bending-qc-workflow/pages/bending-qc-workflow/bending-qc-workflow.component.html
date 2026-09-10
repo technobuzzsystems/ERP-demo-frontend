@@ -157,11 +157,10 @@
               <div class="font-bold text-gray-900 group-hover:text-emerald-700">Bending Quality Report</div>
               <div class="text-xs text-gray-500 mt-0.5">Verify job strokes & actual strokes</div>
             </div>
-            @if (qualityCheckDone()) {
-              <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-emerald-100 text-emerald-700">Done</span>
-            } @else {
-              <span class="shrink-0 text-emerald-600 font-bold text-lg">&rarr;</span>
-            }
+            <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded"
+                  [ngClass]="qcStateClass(qualityCheckState())">
+              {{ qcStateLabel(qualityCheckState()) }}
+            </span>
           </button>
 
           <button type="button" (click)="startBendingInspection()"
@@ -170,11 +169,10 @@
               <div class="font-bold text-gray-900 group-hover:text-sky-700">Bending Inspection Report</div>
               <div class="text-xs text-gray-500 mt-0.5">Dimensional & visual inspection form</div>
             </div>
-            @if (bendingInspectionDone()) {
-              <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-sky-100 text-sky-700">Done</span>
-            } @else {
-              <span class="shrink-0 text-sky-600 font-bold text-lg">&rarr;</span>
-            }
+            <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded"
+                  [ngClass]="qcStateClass(bendingInspectionState())">
+              {{ qcStateLabel(bendingInspectionState()) }}
+            </span>
           </button>
         </div>
       }

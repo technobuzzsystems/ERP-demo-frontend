@@ -6,22 +6,19 @@ import { MatDialog } from '@angular/material/dialog';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { DialogService } from '../../../core/services/dialog.service';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { JobCardPrintComponent } from '../../../features/job-card/components/job-card-print/job-card-print.component';
 import { InvoicePrintComponent } from '../../../features/invoicing-workflow/components/invoice-print/invoice-print.component';
 import { billingStatusLabel } from '../../../features/invoicing-workflow/models/invoice.model';
 import { ChallanPrintComponent } from '../../../features/dispatch-workflow/components/challan-print/challan-print.component';
 import { CuttingQualityCheckReportComponent } from '../../../features/cutting-qc-workflow/pages/cutting-quality-check-report/cutting-quality-check-report.component';
-import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, meetsCuttingReleaseRequirements, getAttachmentTypeLabel, formatAllowedExtensions, isFileAllowedForAttachmentType, resolveInvoiceSubtotal, jobHasPurchaseOrder } from '../../../features/job-card/models/job-card.model';
+import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, JobCardAttachmentType, hasCuttingProgramFiles, meetsCuttingReleaseRequirements, getAttachmentTypeLabel, formatAllowedExtensions, isFileAllowedForAttachmentType, resolveInvoiceSubtotal, jobHasPurchaseOrder, jobCardDisplayStatus } from '../../../features/job-card/models/job-card.model';
 import { JobCardService } from '../../../features/job-card/services/job-card.service';
 import { hasOperationalPermissions, isAdminRole, isDispatchSupervisorRole, canViewJobCharges } from '../../../core/constants/role.constants';
 import { resolveFileUrl } from '../../../core/utils/file-url.util';
 import { extractListItems } from '../../../core/utils/api-response.helper';
 import { JobCostBreakdown, resolveChargeInputDimensions, resolveCuttingSizeDimensions } from '../../../core/services/job-cost-calculation.service';
-import {
-  ConfirmDialogComponent,
-  ConfirmDialogData,
-} from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-job-card-detail',
@@ -59,15 +56,17 @@ import {
               <!-- Status Badge -->
               <span *ngIf="jobCard()?.status" class="px-3 py-1 text-[11px] font-bold uppercase rounded-full tracking-wider border whitespace-nowrap"
                   [ngClass]="{
-                    'bg-orange-50 text-orange-600 border-orange-200': jobCard()?.status === 'Pending',
-                    'bg-blue-50 text-blue-600 border-blue-200': jobCard()?.status === 'Cutting' || jobCard()?.status === 'Bending',
-                    'bg-purple-50 text-purple-600 border-purple-200': jobCard()?.status === 'Cutting QC' || jobCard()?.status === 'Bending QC',
-                    'bg-amber-50 text-amber-700 border-amber-200': jobCard()?.status === 'Charges',
-                    'bg-cyan-50 text-cyan-600 border-cyan-200': jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Invoicing',
-                    'bg-emerald-50 text-emerald-600 border-emerald-200': jobCard()?.status === 'Completed',
-                    'bg-red-50 text-red-600 border-red-200': jobCard()?.status === 'Cancelled'
+                    'bg-rose-50 text-rose-600 border-rose-200': jobCard()?.is_qc_blocked,
+                    'bg-orange-50 text-orange-700 border-orange-200': !jobCard()?.is_qc_blocked && !!jobCard()?.qc_rework,
+                    'bg-amber-50 text-amber-600 border-amber-200': !jobCard()?.is_qc_blocked && !jobCard()?.qc_rework && jobCard()?.status === 'Pending',
+                    'bg-blue-50 text-blue-600 border-blue-200': !jobCard()?.is_qc_blocked && !jobCard()?.qc_rework && (jobCard()?.status === 'Cutting' || jobCard()?.status === 'Bending'),
+                    'bg-purple-50 text-purple-600 border-purple-200': !jobCard()?.is_qc_blocked && !jobCard()?.qc_rework && (jobCard()?.status === 'Cutting QC' || jobCard()?.status === 'Bending QC'),
+                    'bg-amber-50 text-amber-700 border-amber-200': !jobCard()?.is_qc_blocked && !jobCard()?.qc_rework && jobCard()?.status === 'Charges',
+                    'bg-cyan-50 text-cyan-600 border-cyan-200': !jobCard()?.is_qc_blocked && !jobCard()?.qc_rework && (jobCard()?.status === 'Dispatch' || jobCard()?.status === 'Invoicing'),
+                    'bg-emerald-50 text-emerald-600 border-emerald-200': !jobCard()?.is_qc_blocked && !jobCard()?.qc_rework && jobCard()?.status === 'Completed',
+                    'bg-red-50 text-red-600 border-red-200': !jobCard()?.is_qc_blocked && !jobCard()?.qc_rework && jobCard()?.status === 'Cancelled'
                   }">
-                {{ jobCard()?.status }}
+                {{ displayJobStatus() }}
               </span>
             </div>
             
@@ -94,6 +93,15 @@ import {
         </div>
       </div>
 
+      <div *ngIf="jobCard()?.qc_rework as rework" class="rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 no-print">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-orange-700 mb-1">QC Rework — not passed yet</p>
+        <p class="text-sm font-semibold text-orange-950">
+          Remaining {{ rework.rework_qty || 'qty' }} pcs ·
+          {{ rework.material_source === 'Scrap' ? 'Use scrap material only' : 'Use a fresh sheet only' }}
+        </p>
+        <p *ngIf="rework.reason" class="text-xs text-orange-800 mt-1">Remark: {{ rework.reason }}</p>
+      </div>
+
       <div *ngIf="jobCard() as card" class="grid grid-cols-1 lg:grid-cols-12 gap-6 no-print items-start">
         <!-- Left: Job Card PDF preview, Workflow, Timeline -->
         <div class="lg:col-span-8 space-y-6">
@@ -110,17 +118,105 @@ import {
                   <span class="text-gray-500 uppercase tracking-wider text-[10px]">{{ stage }}</span>
                   <span class="text-sm font-bold" [ngClass]="{
                     'text-emerald-600': getStageStatus(stage) === 'Completed',
-                    'text-amber-600': getStageStatus(stage) === 'In Progress',
-                    'text-red-600': getStageStatus(stage) === 'Paused',
+                    'text-amber-600': getStageStatus(stage) === 'In Progress' || getStageStatus(stage) === 'Rework',
+                    'text-red-600': getStageStatus(stage) === 'Paused' || getStageStatus(stage) === 'Blocked',
                     'text-gray-400': getStageStatus(stage) === 'Pending'
                   }">
-                    {{ getStageStatus(stage) === 'Completed' ? '✓ Completed' : 
-                       getStageStatus(stage) === 'In Progress' ? '● In Progress' : 
-                       getStageStatus(stage) === 'Paused' ? '⏸ Paused' : '— Pending' }}
+                    {{ stageStatusLabel(stage) }}
                   </span>
                 </div>
               </ng-container>
             </div>
+          </div>
+
+          <!-- Process History: Cutting / QC / Bending attempts — always on every job card -->
+          <div *ngIf="!showLimitedDispatchView() && !isOperator()" class="p-5 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-4">
+            <h3 class="font-semibold text-sm text-gray-900 uppercase tracking-widest border-b border-gray-100 pb-3">Process History</h3>
+            <div class="rounded-xl border p-3 text-[11px]"
+                 [class.border-rose-200]="jobCard()?.is_qc_blocked"
+                 [class.bg-rose-50]="jobCard()?.is_qc_blocked"
+                 [class.border-emerald-200]="!jobCard()?.is_qc_blocked"
+                 [class.bg-emerald-50/70]="!jobCard()?.is_qc_blocked">
+              <p class="uppercase tracking-wider font-semibold text-gray-500">Current state</p>
+              <p class="text-sm font-bold mt-0.5"
+                 [class.text-rose-700]="jobCard()?.is_qc_blocked"
+                 [class.text-emerald-800]="!jobCard()?.is_qc_blocked">
+                {{ displayJobStatus() }}
+              </p>
+              <p class="text-gray-600 mt-1" *ngIf="jobCard()?.is_qc_blocked">
+                QC blocked{{ jobCard()?.qc_block_stage ? ' at ' + jobCard()?.qc_block_stage : '' }}{{ jobCard()?.qc_block_reason ? ' — ' + jobCard()?.qc_block_reason : '' }}.
+                Admin must activate before work continues.
+              </p>
+              <p class="text-gray-600 mt-1" *ngIf="latestStageLog() as latest">
+                Last action: {{ stageEventLabel(latest) }}
+                · {{ displayDateTime(latest.occurred_at) }}
+                · {{ stageLogUser(latest) }}
+              </p>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3">
+                <p class="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">Cutting</p>
+                <p class="text-lg font-bold text-gray-900 leading-none mt-1">{{ processHistorySummary().cutting_attempts }}</p>
+                <p class="text-[10px] text-gray-400 mt-1">times done</p>
+              </div>
+              <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3">
+                <p class="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">Cutting QC</p>
+                <p class="text-lg font-bold text-gray-900 leading-none mt-1">{{ processHistorySummary().cutting_qc_attempts }}</p>
+                <p class="text-[10px] text-gray-400 mt-1">times done</p>
+              </div>
+              <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3">
+                <p class="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">Bending</p>
+                <p class="text-lg font-bold text-gray-900 leading-none mt-1">{{ processHistorySummary().bending_attempts }}</p>
+                <p class="text-[10px] text-gray-400 mt-1">times done</p>
+              </div>
+              <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3">
+                <p class="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">Bending QC</p>
+                <p class="text-lg font-bold text-gray-900 leading-none mt-1">{{ processHistorySummary().bending_qc_attempts }}</p>
+                <p class="text-[10px] text-gray-400 mt-1">times done</p>
+              </div>
+            </div>
+            <div class="overflow-x-auto" *ngIf="stageLogs().length > 0">
+              <table class="w-full text-left">
+                <thead>
+                  <tr class="border-b border-gray-100 text-[10px] uppercase tracking-wider text-gray-400">
+                    <th class="pb-2 pr-3 font-semibold">Date & Time</th>
+                    <th class="pb-2 pr-3 font-semibold">Stage</th>
+                    <th class="pb-2 pr-3 font-semibold">Event</th>
+                    <th class="pb-2 pr-3 font-semibold">#</th>
+                    <th class="pb-2 pr-3 font-semibold">Qty</th>
+                    <th class="pb-2 pr-3 font-semibold">By</th>
+                    <th class="pb-2 font-semibold">Note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let log of chronologicalStageLogs()" class="border-b border-gray-50 last:border-0">
+                    <td class="py-2 pr-3 text-[11px] text-gray-700 whitespace-nowrap">{{ displayDateTime(log.occurred_at) }}</td>
+                    <td class="py-2 pr-3 text-[11px] font-semibold text-gray-900">{{ log.stage }}</td>
+                    <td class="py-2 pr-3">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                            [ngClass]="{
+                              'bg-blue-50 text-blue-700 border-blue-100': log.event === 'started',
+                              'bg-emerald-50 text-emerald-700 border-emerald-100': log.event === 'completed' || log.event === 'passed' || log.event === 'unblocked' || log.event === 'inspection_passed' || log.event === 'inspection_skipped',
+                              'bg-rose-50 text-rose-700 border-rose-100': log.event === 'rejected' || log.event === 'blocked' || log.event === 'inspection_rejected',
+                              'bg-amber-50 text-amber-700 border-amber-100': log.event === 'paused' || log.event === 'inspection_rework',
+                              'bg-orange-50 text-orange-700 border-orange-100': log.event === 'checked' && stageLogMeta(log)?.has_mismatch,
+                              'bg-sky-50 text-sky-700 border-sky-100': log.event === 'inspected',
+                              'bg-gray-50 text-gray-600 border-gray-100': log.event === 'resumed' || (log.event === 'checked' && !stageLogMeta(log)?.has_mismatch)
+                            }">
+                        {{ stageEventLabel(log) }}
+                      </span>
+                    </td>
+                    <td class="py-2 pr-3 text-[11px] font-mono text-gray-600">{{ log.attempt_no || '—' }}</td>
+                    <td class="py-2 pr-3 text-[11px] font-semibold text-gray-800 whitespace-nowrap">{{ stageLogQty(log) }}</td>
+                    <td class="py-2 pr-3 text-[11px] text-gray-600">{{ stageLogUser(log) }}</td>
+                    <td class="py-2 text-[11px] text-gray-500 max-w-[240px]">
+                      <span class="line-clamp-3" [title]="stageLogRemark(log)">{{ stageLogRemark(log) }}</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p *ngIf="stageLogs().length === 0" class="text-xs text-gray-400 py-2">No process steps recorded yet for this job card.</p>
           </div>
 
           <!-- Activity Timeline (Production Pauses) -->
@@ -438,12 +534,10 @@ import {
                 <div class="text-[11px] font-medium" [ngClass]="{
                     'text-emerald-500': getStageStatus('Cutting') === 'Completed',
                     'text-amber-500': getStageStatus('Cutting') === 'In Progress',
-                    'text-red-500': getStageStatus('Cutting') === 'Paused',
+                    'text-red-500': getStageStatus('Cutting') === 'Paused' || getStageStatus('Cutting') === 'Blocked',
                     'text-gray-400': getStageStatus('Cutting') === 'Pending'
                   }">
-                    {{ getStageStatus('Cutting') === 'Completed' ? '✓ Completed' : 
-                       getStageStatus('Cutting') === 'In Progress' ? '● In Progress' : 
-                       getStageStatus('Cutting') === 'Paused' ? '⏸ Paused' : '— Pending' }}
+                    {{ stageStatusLabel('Cutting') }}
                 </div>
               </div>
               
@@ -457,12 +551,10 @@ import {
                   <div class="text-[11px] font-medium" [ngClass]="{
                       'text-emerald-500': getStageStatus('Bending') === 'Completed',
                       'text-amber-500': getStageStatus('Bending') === 'In Progress',
-                      'text-red-500': getStageStatus('Bending') === 'Paused',
+                      'text-red-500': getStageStatus('Bending') === 'Paused' || getStageStatus('Bending') === 'Blocked',
                       'text-gray-400': getStageStatus('Bending') === 'Pending'
                     }">
-                      {{ getStageStatus('Bending') === 'Completed' ? '✓ Completed' : 
-                         getStageStatus('Bending') === 'In Progress' ? '● In Progress' : 
-                         getStageStatus('Bending') === 'Paused' ? '⏸ Paused' : '— Pending' }}
+                      {{ stageStatusLabel('Bending') }}
                   </div>
                 </ng-container>
                 <div *ngIf="!card.bending_required" class="text-[11px] text-gray-400 font-medium">Not Required</div>
@@ -545,7 +637,14 @@ import {
                 <div *ngIf="hasCuttingQualityCheckReport()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
                   <div class="flex flex-col">
                     <span class="font-bold text-gray-900">Cutting Quality Report</span>
-                    <span class="text-gray-500">Completed • {{ displayDate(jobCard()?.cutting_qc_quality_check_at) }}</span>
+                    <span class="text-gray-500">
+                      {{ jobCard()?.qc_rework ? 'QC Rework' : 'Completed' }}
+                      · {{ displayDate(jobCard()?.cutting_qc_quality_check_at) }}
+                      · Inspected {{ jobCard()?.cutting_qc_actual_qty ?? '—' }}
+                    </span>
+                    <span *ngIf="jobCard()?.cutting_qc_qty_deviation_reason" class="text-orange-700">
+                      Remark: {{ jobCard()?.cutting_qc_qty_deviation_reason }}
+                    </span>
                   </div>
                   <button type="button" *ngIf="canViewCuttingQualityCheckReport()" (click)="openCuttingQualityReport()"
                      class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors cursor-pointer">
@@ -565,7 +664,11 @@ import {
                 <div *ngFor="let qc of qcInspections()" class="flex items-center justify-between border border-gray-100 rounded-lg p-2 bg-gray-50/50">
                   <div class="flex flex-col">
                     <span class="font-bold text-gray-900">{{ qcInspectionLabel(qc) }}</span>
-                    <span class="text-gray-500">{{ qc.status }} • {{ displayDate(qc.inspected_at || qc.createdAt) }}</span>
+                    <span class="text-gray-500">
+                      {{ qc.status }} · {{ displayDate(qc.inspected_at || qc.createdAt) }}
+                      · Accepted {{ qc.accepted_qty ?? '—' }} · Rejected {{ qc.rejected_qty ?? '—' }}
+                    </span>
+                    <span *ngIf="qc.remarks" class="text-orange-700">Remark: {{ qc.remarks }}</span>
                   </div>
                   <a *ngIf="qc.status !== 'Draft' && canViewQcReport(qc)" [routerLink]="qc.inspection_type === 'Bending' ? ['/production/bending-qc-reports', qc.id] : ['/production/qc-reports', qc.id]" class="text-emerald-600 hover:text-emerald-700 font-semibold px-3 py-1 bg-emerald-50 rounded-md transition-colors">
                     View
@@ -746,6 +849,7 @@ export class JobCardDetailComponent implements OnInit {
   private readonly notification = inject(NotificationService);
   private readonly jobCardService = inject(JobCardService);
   private readonly dialog = inject(MatDialog);
+  private readonly dialogs = inject(DialogService);
 
   readonly attachmentOptions = ATTACHMENT_TYPE_OPTIONS;
   readonly formatAllowedExtensions = formatAllowedExtensions;
@@ -760,6 +864,13 @@ export class JobCardDetailComponent implements OnInit {
   designers = signal<any[]>([]);
   qcInspections = signal<any[]>([]);
   stopLogs = signal<any[]>([]);
+  stageLogs = signal<any[]>([]);
+  stageLogSummary = signal<{
+    cutting_attempts: number;
+    cutting_qc_attempts: number;
+    bending_attempts: number;
+    bending_qc_attempts: number;
+  } | null>(null);
   invoices = signal<any[]>([]);
   printTarget = signal<'job-card' | 'invoice' | 'challan' | null>(null);
 
@@ -844,22 +955,29 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   // --- Production Status Helpers ---
-  getStageStatus(stage: string): 'Completed' | 'In Progress' | 'Paused' | 'Pending' | 'Not Required' {
+  getStageStatus(stage: string): 'Completed' | 'In Progress' | 'Paused' | 'Pending' | 'Blocked' | 'Rework' | 'Not Required' {
     const card = this.jobCard();
     if (!card) return 'Pending';
-    
+
     const statuses = ['Pending', 'Cutting', 'Cutting QC', 'Bending', 'Bending QC', 'Charges', 'Invoicing', 'Dispatch', 'Completed'];
     const currentIndex = statuses.indexOf(card.status) >= 0 ? statuses.indexOf(card.status) : 0;
-    
+    const blockedStage = card.qc_block_stage || card.status;
+    const reworkStage = card.qc_rework?.stage;
+
     if (stage === 'Design') {
       return currentIndex >= statuses.indexOf('Cutting') ? 'Completed' : (card.status === 'Pending' ? 'In Progress' : 'Pending');
     }
     if (stage === 'Cutting') {
+      if (reworkStage === 'Cutting' && currentIndex <= statuses.indexOf('Cutting')) {
+        return currentIndex === statuses.indexOf('Cutting') ? 'In Progress' : 'Rework';
+      }
       if (currentIndex >= statuses.indexOf('Cutting QC')) return 'Completed';
       if (currentIndex === statuses.indexOf('Cutting')) return card.is_paused ? 'Paused' : 'In Progress';
       return 'Pending';
     }
     if (stage === 'Cutting QC') {
+      if (card.is_qc_blocked && blockedStage === 'Cutting QC') return 'Blocked';
+      if (reworkStage === 'Cutting') return 'Rework';
       const pastQc = !card.bending_required
         ? currentIndex >= statuses.indexOf('Charges')
         : currentIndex >= statuses.indexOf('Bending');
@@ -869,12 +987,17 @@ export class JobCardDetailComponent implements OnInit {
     }
     if (stage === 'Bending') {
       if (!card.bending_required) return 'Not Required';
+      if (reworkStage === 'Bending' && currentIndex <= statuses.indexOf('Bending')) {
+        return currentIndex === statuses.indexOf('Bending') ? 'In Progress' : 'Rework';
+      }
       if (currentIndex >= statuses.indexOf('Bending QC')) return 'Completed';
       if (currentIndex === statuses.indexOf('Bending')) return card.is_paused ? 'Paused' : 'In Progress';
       return 'Pending';
     }
     if (stage === 'Bending QC') {
       if (!card.bending_required) return 'Not Required';
+      if (card.is_qc_blocked && blockedStage === 'Bending QC') return 'Blocked';
+      if (reworkStage === 'Bending') return 'Rework';
       if (currentIndex >= statuses.indexOf('Charges')) return 'Completed';
       if (currentIndex === statuses.indexOf('Bending QC')) return 'In Progress';
       return 'Pending';
@@ -885,6 +1008,133 @@ export class JobCardDetailComponent implements OnInit {
       return 'Pending';
     }
     return 'Pending';
+  }
+
+  stageStatusLabel(stage: string): string {
+    const status = this.getStageStatus(stage);
+    if (status === 'Completed') return '✓ Completed';
+    if (status === 'In Progress') return '● In Progress';
+    if (status === 'Paused') return '⏸ Paused';
+    if (status === 'Blocked') return '⛔ QC Blocked';
+    if (status === 'Rework') return '↻ QC Rework';
+    return '— Pending';
+  }
+
+  stageEventLabel(eventOrLog: string | { event?: string; metadata?: any }): string {
+    const log = typeof eventOrLog === 'string' ? { event: eventOrLog } : (eventOrLog || {});
+    const event = log.event || '';
+    const meta = this.stageLogMeta(log);
+    if (event === 'inspection_passed' || event === 'inspected' || meta.inspection_status === 'Passed') {
+      return 'Inspection Passed';
+    }
+    if (event === 'inspection_rejected' || meta.inspection_status === 'Rejected') {
+      return 'Inspection Rejected';
+    }
+    if (event === 'inspection_rework' || meta.inspection_status === 'Rework') {
+      return 'Inspection Rework';
+    }
+    if (event === 'inspection_skipped' || meta.inspection_status === 'Skipped') {
+      return 'Inspection Skipped';
+    }
+    if (event === 'checked') {
+      return meta.has_mismatch ? 'Quality Failed' : 'Quality Report';
+    }
+    if (event === 'blocked' && meta.action === 'partial_cutting_qc') {
+      return 'Inspection Hold';
+    }
+    const labels: Record<string, string> = {
+      started: 'Started',
+      completed: 'Completed',
+      passed: 'QC Passed',
+      rejected: 'QC Rejected',
+      blocked: 'QC Blocked',
+      unblocked: 'Admin Approved',
+      paused: 'Paused',
+      resumed: 'Resumed',
+    };
+    return labels[event] || event;
+  }
+
+  latestStageLog(): any | null {
+    return this.stageLogs()[0] || null;
+  }
+
+  stageLogUser(log: any): string {
+    return log?.performedByUser?.full_name || log?.performedByUser?.username || 'System';
+  }
+
+  displayJobStatus(): string {
+    return jobCardDisplayStatus(this.jobCard());
+  }
+
+  chronologicalStageLogs(): any[] {
+    return [...this.stageLogs()].slice().reverse();
+  }
+
+  processHistorySummary(): {
+    cutting_attempts: number;
+    cutting_qc_attempts: number;
+    bending_attempts: number;
+    bending_qc_attempts: number;
+  } {
+    const summary = this.stageLogSummary();
+    return {
+      cutting_attempts: Number(summary?.cutting_attempts) || 0,
+      cutting_qc_attempts: Number(summary?.cutting_qc_attempts) || 0,
+      bending_attempts: Number(summary?.bending_attempts) || 0,
+      bending_qc_attempts: Number(summary?.bending_qc_attempts) || 0,
+    };
+  }
+
+  stageLogMeta(log: any): any {
+    const raw = log?.metadata;
+    if (!raw) return {};
+    if (typeof raw === 'string') {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return {};
+      }
+    }
+    return raw;
+  }
+
+  stageLogQty(log: any): string {
+    const meta = this.stageLogMeta(log);
+    if (meta.accepted_qty != null || meta.rejected_qty != null) {
+      return `A ${meta.accepted_qty ?? 0} · R ${meta.rejected_qty ?? 0}`;
+    }
+    if (meta.actual_qty != null) {
+      const expected = meta.expected_qty ?? meta.original_job_qty;
+      return expected != null ? `${meta.actual_qty} / ${expected}` : String(meta.actual_qty);
+    }
+    if (meta.rework_qty != null) {
+      return `${meta.rework_qty} remaining`;
+    }
+    return '—';
+  }
+
+  stageLogRemark(log: any): string {
+    const meta = this.stageLogMeta(log);
+    const parts = [log?.note, meta.material_source ? `Material: ${meta.material_source}` : '']
+      .map((part) => String(part || '').trim())
+      .filter(Boolean);
+    return parts.join(' · ') || '—';
+  }
+
+  displayDateTime(value?: string | null): string {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    });
   }
 
   /** Admin or assigned designer can assign cutting/bending operators. */
@@ -1636,24 +1886,18 @@ export class JobCardDetailComponent implements OnInit {
     const label = this.attachmentTypeLabel(attachment);
     const fileName = attachment.filename || 'this file';
 
-    this.dialog
-      .open(ConfirmDialogComponent, {
-        width: '420px',
-        disableClose: true,
-        data: {
-          title: 'Remove file?',
-          message: `Are you sure you want to delete ${label} "${fileName}"? This action cannot be undone.`,
-          confirmText: 'Delete',
-          cancelText: 'Cancel',
-          tone: 'danger',
-        } satisfies ConfirmDialogData,
-      })
-      .afterClosed()
-      .subscribe((confirmed) => {
-        if (confirmed) {
-          this.removeAttachment(attachment);
-        }
-      });
+    this.dialogs.confirm({
+      title: 'Remove file?',
+      message: `Are you sure you want to delete ${label} "${fileName}"? This action cannot be undone.`,
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      tone: 'danger',
+      icon: 'delete',
+    }).subscribe((confirmed) => {
+      if (confirmed) {
+        this.removeAttachment(attachment);
+      }
+    });
   }
 
   removeAttachment(attachment: JobCardAttachment): void {
@@ -1831,6 +2075,13 @@ export class JobCardDetailComponent implements OnInit {
         this.api.get<any>(`job-cards/${id}/stop-logs`).subscribe({
           next: (logs) => this.stopLogs.set(logs),
           error: (err) => console.error('Failed to load stop logs', err),
+        });
+        this.api.get<{ logs?: any[]; summary?: any }>(`job-cards/${id}/stage-logs`).subscribe({
+          next: (res) => {
+            this.stageLogs.set(res?.logs || []);
+            this.stageLogSummary.set(res?.summary || null);
+          },
+          error: (err) => console.error('Failed to load process history', err),
         });
       },
       error: () => this.notification.error('Failed to load Job Card details.')

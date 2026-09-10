@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { DialogService } from '../../../../core/services/dialog.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { CuttingWorkflowService } from '../../services/cutting-workflow.service';
 import { StockStartDialogComponent, CuttingStartConfirm } from '../../../../shared/components/stock-start-dialog/stock-start-dialog.component';
@@ -30,6 +31,7 @@ export class CuttingWorkflowComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly workflowService = inject(CuttingWorkflowService);
   private readonly notification = inject(NotificationService);
+  private readonly dialogs = inject(DialogService);
   private readonly auth = inject(AuthService);
   private readonly destroy$ = new Subject<void>();
   private readonly reload$ = new Subject<void>();
@@ -191,7 +193,7 @@ export class CuttingWorkflowComponent implements OnInit, OnDestroy {
         : 'Job started and matching sheet stock deducted.',
       {
         use_scrap: Boolean(result?.use_scrap),
-        ...(result?.use_scrap ? {} : { num_of_sheets: result?.num_of_sheets }),
+        ...(result?.use_scrap ? {} : { num_of_sheets: Number(result?.num_of_sheets) || 1 }),
       },
       () => this.closeStartDialog()
     );
@@ -262,13 +264,29 @@ export class CuttingWorkflowComponent implements OnInit, OnDestroy {
   }
 
   confirmResume(job: any): void {
-    if (!confirm(`Resume job ${job.job_number}?`)) return;
-    this.runWorkflow(job, 'resume_cutting', 'Job resumed successfully.');
+    this.dialogs.confirm({
+      title: 'Resume cutting',
+      message: `Resume job ${job.job_number}?`,
+      confirmText: 'Resume',
+      tone: 'success',
+      icon: 'play_circle',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.runWorkflow(job, 'resume_cutting', 'Job resumed successfully.');
+    });
   }
 
   confirmComplete(job: any): void {
-    if (!confirm(`Mark job ${job.job_number} as cutting complete and send to QC?`)) return;
-    this.runWorkflow(job, 'complete_cutting', 'Job sent to Cutting QC for inspection.');
+    this.dialogs.confirm({
+      title: 'Complete cutting',
+      message: `Mark job ${job.job_number} as cutting complete and send to QC?`,
+      confirmText: 'Send to QC',
+      tone: 'success',
+      icon: 'task_alt',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.runWorkflow(job, 'complete_cutting', 'Job sent to Cutting QC for inspection.');
+    });
   }
 
   private runWorkflow(

@@ -143,7 +143,12 @@
       <div>
         <h3 class="text-lg font-bold text-gray-900">Start Inspection</h3>
         <p class="text-xs text-gray-500 mt-1">
-          Job {{ selectedJob()?.job_number }} — choose one or both reports (both are optional).
+          Job {{ selectedJob()?.job_number }} —
+          @if (hasRemainingQualityReport()) {
+            first quality report is done. Create a remaining QC report (pass combines, reject needs admin approval again).
+          } @else {
+            choose one or both reports (both are optional).
+          }
         </p>
       </div>
 
@@ -151,18 +156,36 @@
         <div class="py-6 text-center text-sm text-gray-500">Loading...</div>
       } @else {
         <div class="space-y-3">
-          <button type="button" (click)="startQualityCheck()"
-                  class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-gray-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition-all text-left group">
-            <div>
-              <div class="font-bold text-gray-900 group-hover:text-emerald-700">Cutting Quality Report</div>
-              <div class="text-xs text-gray-500 mt-0.5">Verify job qty, material, thickness & actual qty</div>
-            </div>
-            @if (qualityCheckDone()) {
+          @if (hasPreviousQualityReport() && hasRemainingQualityReport()) {
+            <button type="button" (click)="startPreviousQualityReport()"
+                    class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-gray-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition-all text-left group">
+              <div>
+                <div class="font-bold text-gray-900 group-hover:text-emerald-700">Previous Cutting Quality Report</div>
+                <div class="text-xs text-gray-500 mt-0.5">First QC round — view only</div>
+              </div>
               <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-emerald-100 text-emerald-700">Done</span>
-            } @else {
-              <span class="shrink-0 text-emerald-600 font-bold text-lg">&rarr;</span>
-            }
-          </button>
+            </button>
+            <button type="button" (click)="startRemainingQualityReport()"
+                    class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-amber-300 hover:border-amber-500 hover:bg-amber-50/50 transition-all text-left group">
+              <div>
+                <div class="font-bold text-gray-900 group-hover:text-amber-800">Create Remaining QC Report</div>
+                <div class="text-xs text-gray-500 mt-0.5">New report for remaining qty. Pass combines; reject repeats admin approval.</div>
+              </div>
+              <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-amber-100 text-amber-800">Pending</span>
+            </button>
+          } @else {
+            <button type="button" (click)="startQualityCheck()"
+                    class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-gray-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition-all text-left group">
+              <div>
+                <div class="font-bold text-gray-900 group-hover:text-emerald-700">Cutting Quality Report</div>
+                <div class="text-xs text-gray-500 mt-0.5">Verify job qty, material, thickness & actual qty</div>
+              </div>
+              <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded"
+                    [ngClass]="qcStateClass(qualityCheckState())">
+                {{ qcStateLabel(qualityCheckState()) }}
+              </span>
+            </button>
+          }
 
           <button type="button" (click)="startCuttingInspection()"
                   class="w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-gray-200 hover:border-sky-500 hover:bg-sky-50/50 transition-all text-left group">
@@ -170,11 +193,10 @@
               <div class="font-bold text-gray-900 group-hover:text-sky-700">Cutting Inspection Report</div>
               <div class="text-xs text-gray-500 mt-0.5">Dimensional & visual inspection form</div>
             </div>
-            @if (cuttingInspectionDone()) {
-              <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-sky-100 text-sky-700">Done</span>
-            } @else {
-              <span class="shrink-0 text-sky-600 font-bold text-lg">&rarr;</span>
-            }
+            <span class="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase rounded"
+                  [ngClass]="qcStateClass(cuttingInspectionState())">
+              {{ qcStateLabel(cuttingInspectionState()) }}
+            </span>
           </button>
         </div>
       }

@@ -1,5 +1,6 @@
 import { Component, inject, signal, computed, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -18,6 +19,17 @@ interface JobCardItem {
   operator: string;
   priority: string;
   deadline: string;
+}
+
+interface ReworkJobItem {
+  id: number;
+  job_id: string;
+  client: string;
+  status: string;
+  remaining_qty?: number;
+  material_source?: string;
+  reason?: string | null;
+  material: string;
 }
 
 interface BlockedJobItem {
@@ -81,7 +93,16 @@ interface MaterialStat {
   percentage: number;
 }
 
+interface DashboardPeriod {
+  from: string | null;
+  to: string | null;
+  label: string;
+  is_current_month: boolean;
+  is_all?: boolean;
+}
+
 interface DashboardData {
+  period?: DashboardPeriod;
   totalRevenue: number;
   paidRevenue: number;
   totalOutstanding?: number;
@@ -104,6 +125,8 @@ interface DashboardData {
   criticalJobs: JobCardItem[];
   blockedJobs?: BlockedJobItem[];
   blockedJobsCount?: number;
+  reworkJobs?: ReworkJobItem[];
+  reworkJobsCount?: number;
   pausedJobs?: any[];
   pausedJobsCount?: number;
   recentActivities: Array<{
@@ -116,10 +139,35 @@ interface DashboardData {
   }>;
 }
 
+function padDatePart(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function toYmd(date: Date): string {
+  return `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}-${padDatePart(date.getDate())}`;
+}
+
+function currentMonthRange(): { from: string; to: string } {
+  const now = new Date();
+  return {
+    from: toYmd(new Date(now.getFullYear(), now.getMonth(), 1)),
+    to: toYmd(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+  };
+}
+
+function formatDisplayDate(value: string): string {
+  if (!value) return '';
+  return new Date(`${value}T00:00:00`).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, DesignerDashboardComponent, OperatorDashboardComponent],
+  imports: [CommonModule, FormsModule, RouterLink, DesignerDashboardComponent, OperatorDashboardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (isDesigner()) {
@@ -131,6 +179,55 @@ interface DashboardData {
         
 
         <div class="space-y-4 sm:space-y-6">
+
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-xs">
+          <div class="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4">
+            <div class="min-w-0">
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border"
+                   [ngClass]="isCurrentMonthView()
+                     ? 'bg-emerald-50 text-emerald-800 border-emerald-100'
+                     : 'bg-blue-50 text-blue-800 border-blue-100'">
+                <span class="material-symbols-outlined text-[15px]">calendar_month</span>
+                {{ isCurrentMonthView() ? 'Current Month Status' : 'Custom Date Range' }}
+              </div>
+              <p class="text-sm font-semibold text-slate-800 mt-2">{{ periodLabel() }}</p>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Dashboard loads this month by default. Select a date range and click Load to view other records.
+              </p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-end gap-2.5">
+              <label class="block">
+                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">From</span>
+                <input type="date"
+                       [ngModel]="fromDate()"
+                       (ngModelChange)="fromDate.set($event)"
+                       class="w-full sm:w-40 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15">
+              </label>
+              <label class="block">
+                <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">To</span>
+                <input type="date"
+                       [ngModel]="toDate()"
+                       (ngModelChange)="toDate.set($event)"
+                       class="w-full sm:w-40 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15">
+              </label>
+              <button type="button"
+                      (click)="applyDateFilter()"
+                      [disabled]="dashboardLoading() || !fromDate() || !toDate()"
+                      class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm shadow-emerald-600/20 transition-colors">
+                {{ dashboardLoading() ? 'Loading…' : 'Load' }}
+              </button>
+              @if (!isCurrentMonthSelection()) {
+                <button type="button"
+                        (click)="resetToCurrentMonth()"
+                        [disabled]="dashboardLoading()"
+                        class="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors">
+                  This Month
+                </button>
+              }
+            </div>
+          </div>
+        </div>
 
         <!-- Core KPI Statistics Grid -->
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5"
@@ -336,6 +433,148 @@ interface DashboardData {
 
       </div>
 
+        <!-- QC Blocked Jobs (Admin view) -->
+        @if (isAdmin() && (dashboardData()?.blockedJobsCount || 0) > 0) {
+          <div class="bg-white border border-rose-200/80 rounded-2xl p-6 shadow-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-sm sm:text-base font-bold text-slate-900">QC Blocked Jobs</h2>
+                  <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">
+                    {{ dashboardData()?.blockedJobsCount }}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  Cutting or Bending QC rejected. Admin must approve before recut, rebending, or the next process.
+                </p>
+              </div>
+              <a routerLink="/qc-blocked-jobs"
+                 class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer">
+                <span>Open Action Queue</span>
+                <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+              </a>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left">
+                <thead>
+                  <tr class="border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-400">
+                    <th class="pb-2 pr-3 font-semibold">Job</th>
+                    <th class="pb-2 pr-3 font-semibold">Customer</th>
+                    <th class="pb-2 pr-3 font-semibold">Stage</th>
+                    <th class="pb-2 pr-3 font-semibold">Reason</th>
+                    <th class="pb-2 pr-3 font-semibold">Blocked</th>
+                    <th class="pb-2 font-semibold text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (job of dashboardData()?.blockedJobs || []; track job.id) {
+                    <tr class="border-b border-slate-50 last:border-0">
+                      <td class="py-3 pr-3">
+                        <button type="button" (click)="openJobCard(job.id)"
+                                class="text-xs font-bold text-emerald-700 hover:underline cursor-pointer">
+                          {{ job.job_id }}
+                        </button>
+                        <div class="text-[10px] text-slate-400 mt-0.5">{{ job.material }}</div>
+                      </td>
+                      <td class="py-3 pr-3 text-xs text-slate-700 font-medium">{{ job.client }}</td>
+                      <td class="py-3 pr-3">
+                        <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold border border-rose-100">
+                          {{ job.stage }}
+                        </span>
+                      </td>
+                      <td class="py-3 pr-3 text-xs text-slate-600 max-w-[220px]">
+                        <span class="line-clamp-2" [title]="job.reason">{{ job.reason }}</span>
+                      </td>
+                      <td class="py-3 pr-3 text-[11px] text-slate-500">
+                        {{ job.blocked_at | date:'dd MMM yyyy, h:mm a' }}
+                        <div class="text-[10px] text-slate-400">{{ job.blocked_by }}</div>
+                      </td>
+                      <td class="py-3 text-right">
+                        <a routerLink="/qc-blocked-jobs"
+                           class="inline-flex items-center px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-bold shadow-sm transition-colors no-underline">
+                          Activate
+                        </a>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+
+        @if (isAdmin() && (dashboardData()?.reworkJobsCount || 0) > 0) {
+          <div class="bg-white border border-orange-200/80 rounded-2xl p-6 shadow-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-sm sm:text-base font-bold text-slate-900">QC Rework Jobs</h2>
+                  <span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 text-xs font-bold">
+                    {{ dashboardData()?.reworkJobsCount }}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  QC has not passed yet. Remaining quantity, remarks, and every cutting/QC step are on the job card.
+                </p>
+              </div>
+              <a routerLink="/job-cards" [queryParams]="{ status: 'QC Rework' }"
+                 class="px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer">
+                <span>View QC Rework</span>
+                <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+              </a>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left">
+                <thead>
+                  <tr class="border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-400">
+                    <th class="pb-2 pr-3 font-semibold">Job</th>
+                    <th class="pb-2 pr-3 font-semibold">Customer</th>
+                    <th class="pb-2 pr-3 font-semibold">Stage</th>
+                    <th class="pb-2 pr-3 font-semibold">Remaining</th>
+                    <th class="pb-2 pr-3 font-semibold">Remark</th>
+                    <th class="pb-2 font-semibold text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (job of dashboardData()?.reworkJobs || []; track job.id) {
+                    <tr class="border-b border-slate-50 last:border-0">
+                      <td class="py-3 pr-3">
+                        <button type="button" (click)="openJobCard(job.id)"
+                                class="text-xs font-bold text-emerald-700 hover:underline cursor-pointer">
+                          {{ job.job_id }}
+                        </button>
+                        <div class="text-[10px] text-slate-400 mt-0.5">{{ job.material }}</div>
+                      </td>
+                      <td class="py-3 pr-3 text-xs text-slate-700 font-medium">{{ job.client }}</td>
+                      <td class="py-3 pr-3">
+                        <span class="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold border border-orange-100">
+                          QC Rework
+                        </span>
+                        <div class="text-[10px] text-slate-400 mt-0.5">{{ job.status }}</div>
+                      </td>
+                      <td class="py-3 pr-3 text-xs font-semibold text-slate-800">
+                        {{ job.remaining_qty || '—' }} pcs
+                        <div class="text-[10px] text-slate-400">{{ job.material_source }}</div>
+                      </td>
+                      <td class="py-3 pr-3 text-xs text-slate-600 max-w-[220px]">
+                        <span class="line-clamp-2" [title]="job.reason">{{ job.reason || '—' }}</span>
+                      </td>
+                      <td class="py-3 text-right">
+                        <button type="button" (click)="openJobCard(job.id)"
+                                class="inline-flex items-center px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-bold shadow-sm transition-colors">
+                          Open Job Card
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+
         <!-- Paused Jobs (Admin view) -->
         @if (isAdmin() && (dashboardData()?.pausedJobsCount || 0) > 0) {
           <div class="bg-white border border-amber-200/80 rounded-2xl p-6 shadow-xs space-y-4">
@@ -413,7 +652,7 @@ interface DashboardData {
                 <p class="text-xs text-slate-400 mt-0.5">
                   {{ isBillingOnlyUser()
                     ? 'Jobs waiting for charges or invoice'
-                    : 'Click any stage to view matching job cards in the Job Cards screen' }}
+                    : 'Showing ' + periodLabel() + '. Click any stage to view matching job cards' }}
                 </p>
               </div>
 
@@ -428,7 +667,7 @@ interface DashboardData {
 
             <!-- Pipeline Stage Cards -->
             <div class="grid gap-2.5"
-                 [ngClass]="isBillingOnlyUser() ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-8'">
+                 [ngClass]="isBillingOnlyUser() ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-10'">
               @for (stage of visiblePipeline(); track stage.key) {
                 <div (click)="navigateToStageJobCards(stage)"
                      class="p-3 rounded-xl border border-slate-200/80 bg-slate-50/40 hover:bg-emerald-50/40 hover:border-emerald-300 hover:shadow-sm transition-all text-left flex flex-col justify-between cursor-pointer select-none relative group">
@@ -439,8 +678,9 @@ interface DashboardData {
                     </span>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-bold"
                           [ngClass]="{
-                            'bg-red-100 text-red-700 shadow-sm border border-red-200': stage.key === 'charges' && stage.count > 0,
-                            'bg-emerald-100 text-emerald-800': stage.count > 0 && stage.key !== 'charges',
+                            'bg-red-100 text-red-700 shadow-sm border border-red-200': (stage.key === 'charges' || stage.key === 'qc-blocked') && stage.count > 0,
+                            'bg-orange-100 text-orange-800 shadow-sm border border-orange-200': stage.key === 'qc-rework' && stage.count > 0,
+                            'bg-emerald-100 text-emerald-800': stage.count > 0 && stage.key !== 'charges' && stage.key !== 'qc-rework',
                             'bg-slate-200/70 text-slate-600': stage.count === 0
                           }">
                       {{ stage.count }}
@@ -932,6 +1172,30 @@ export class DashboardComponent implements OnInit {
   public pendingChargesCount = signal(0);
   public selectedStageKey = signal<string | null>(null);
   public unblockingJobId = signal<number | null>(null);
+  public dashboardLoading = signal(false);
+  public fromDate = signal(currentMonthRange().from);
+  public toDate = signal(currentMonthRange().to);
+  public appliedFromDate = signal(currentMonthRange().from);
+  public appliedToDate = signal(currentMonthRange().to);
+
+  public isCurrentMonthView = computed(() => {
+    const current = currentMonthRange();
+    return this.appliedFromDate() === current.from && this.appliedToDate() === current.to;
+  });
+
+  public isCurrentMonthSelection = computed(() => {
+    const current = currentMonthRange();
+    return this.fromDate() === current.from && this.toDate() === current.to;
+  });
+
+  public periodLabel = computed(() => {
+    const apiLabel = this.dashboardData()?.period?.label;
+    if (apiLabel) return apiLabel;
+    if (this.isCurrentMonthView()) {
+      return new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    }
+    return `${formatDisplayDate(this.appliedFromDate())} – ${formatDisplayDate(this.appliedToDate())}`;
+  });
 
   public selectedStage = computed(() => {
     const key = this.selectedStageKey();
@@ -1154,12 +1418,45 @@ export class DashboardComponent implements OnInit {
   }
 
   fetchAdminDashboard() {
-    this.api.get<DashboardData>('dashboard/admin').subscribe({
+    const from = this.fromDate();
+    const to = this.toDate();
+    if (!from || !to) {
+      this.notification.error('Please select both From and To dates.');
+      return;
+    }
+    if (from > to) {
+      this.notification.error('From date cannot be after To date.');
+      return;
+    }
+
+    this.dashboardLoading.set(true);
+    this.api.get<DashboardData>('dashboard/admin', {
+      from_date: from,
+      to_date: to,
+    }).subscribe({
       next: (data) => {
         this.dashboardData.set(data);
+        this.appliedFromDate.set(from);
+        this.appliedToDate.set(to);
+        this.dashboardLoading.set(false);
       },
-      error: (err) => console.error('Failed to load admin dashboard:', err)
+      error: (err) => {
+        this.dashboardLoading.set(false);
+        console.error('Failed to load admin dashboard:', err);
+        this.notification.error('Failed to load dashboard records.');
+      }
     });
+  }
+
+  applyDateFilter() {
+    this.fetchAdminDashboard();
+  }
+
+  resetToCurrentMonth() {
+    const current = currentMonthRange();
+    this.fromDate.set(current.from);
+    this.toDate.set(current.to);
+    this.fetchAdminDashboard();
   }
 
   activateBlockedJob(job: BlockedJobItem) {

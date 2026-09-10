@@ -103,7 +103,7 @@ export class CuttingQcInspectionComponent implements OnInit {
         // Fetch existing inspection or create new draft
         this.api.get<any[]>(`job-cards/${job.id}/qc-inspections`).subscribe({
           next: (inspections) => {
-            const draft = inspections.find(i => i.status === 'Draft');
+            const draft = inspections.find(i => i.status === 'Draft' && i.inspection_type === 'Cutting');
             if (draft) {
               this.populateDraft(draft);
               this.loading.set(false);
@@ -146,8 +146,10 @@ export class CuttingQcInspectionComponent implements OnInit {
       this.visualChecks.set(draft.visual_inspection);
     }
     
-    this.acceptedQty.set(draft.accepted_qty || 0);
-    this.rejectedQty.set(draft.rejected_qty || 0);
+    const job = this.jobCard();
+    const jobQty = Number(job?.cutting_qc_actual_qty ?? job?.job_qty) || 0;
+    this.acceptedQty.set(draft.accepted_qty > 0 ? Number(draft.accepted_qty) : jobQty);
+    this.rejectedQty.set(Number(draft.rejected_qty) || 0);
     this.reworkQty.set(draft.rework_qty || 0);
     this.remarks.set(draft.remarks || '');
   }
