@@ -77,7 +77,17 @@
           </div>
         }
 
-        @if (canEditReport() && showNewRoundForm()) {
+        @if (jobCard()?.is_qc_blocked && !hasPriorQualityCheck()) {
+          <section class="qc-deviation-box">
+            <p class="qc-field-label">QC blocked</p>
+            <p class="qc-helper-text">
+              This job is blocked{{ jobCard()?.qc_block_reason ? ': ' + jobCard()?.qc_block_reason : '.' }}
+              Admin must activate it before a quality report can be entered.
+            </p>
+          </section>
+        }
+
+        @if (showInspectionForm()) {
           <!-- 2. JOB SUMMARY -->
           <section class="qc-summary-card">
             <div class="qc-summary-col">

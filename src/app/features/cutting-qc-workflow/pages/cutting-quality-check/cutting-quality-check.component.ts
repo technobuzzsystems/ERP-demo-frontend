@@ -82,9 +82,24 @@ export class CuttingQualityCheckComponent implements OnInit {
 
   hasPriorQualityCheck = computed(() => Boolean(this.jobCard()?.cutting_qc_quality_check_at));
 
+  isFirstCuttingQc = computed(() => {
+    const job = this.jobCard();
+    if (!job || job.is_qc_blocked) return false;
+    return !this.hasPriorQualityCheck();
+  });
+
+  showInspectionForm = computed(() => {
+    const job = this.jobCard();
+    if (!job || job.is_qc_blocked) return false;
+    if (this.isFirstCuttingQc()) return true;
+    return this.canEditReport() && this.showNewRoundForm();
+  });
+
   isQcRework = computed(() => Boolean(this.jobCard()?.qc_rework) || this.remainingQty() > 0);
 
-  isPendingQc = computed(() => this.canEditReport() || isCuttingQcReportPending(this.jobCard()));
+  isPendingQc = computed(() =>
+    this.canEditReport() || this.isFirstCuttingQc() || isCuttingQcReportPending(this.jobCard())
+  );
 
   needsNewQcRound = computed(() => {
     const job = this.jobCard();
@@ -237,12 +252,21 @@ export class CuttingQualityCheckComponent implements OnInit {
     );
 
     const remaining = this.remainingFromJob(job);
+    const isFirstQc = !job.cutting_qc_quality_check_at && !job.is_qc_blocked;
     const stillPending = remaining > 0 || isCuttingQcReportPending(job) || Boolean(job.qc_rework) || this.forceNewRound();
 
-    if (this.forceNewRound() || (!job.is_qc_blocked && stillPending)) {
+    if (isFirstQc || this.forceNewRound() || (!job.is_qc_blocked && stillPending)) {
       this.completed.set(false);
       this.showNewRoundForm.set(true);
-      this.actualQty.set(remaining > 0 ? remaining : null);
+      if (remaining > 0) {
+        this.actualQty.set(remaining);
+      } else if (isFirstQc) {
+        const process = (job.processes || []).find((p) => p.particular === 'Job Qty');
+        const qty = Math.max(Number(process?.required_qty) || 0, Number(job.job_qty) || 0);
+        this.actualQty.set(qty > 0 ? qty : null);
+      } else {
+        this.actualQty.set(null);
+      }
       this.deviationReason.set('');
       return;
     }
@@ -280,7 +304,7 @@ export class CuttingQualityCheckComponent implements OnInit {
   }
 
   submitQualityCheck(): void {
-    if (!this.canEnrollRemaining() && this.isPendingQc()) {
+    if (!this.showInspectionForm() && this.isPendingQc()) {
       if (!this.deviationReason().trim()) {
         this.notification.error('Please enter a QC remark.');
         return;
