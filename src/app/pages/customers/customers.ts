@@ -596,7 +596,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
           this.showCreateModal.set(false);
           this.loadCustomers();
         },
-        error: () => this.notification.error('Error updating customer.')
+        error: (err) => this.notification.error(err?.error?.error || 'Error updating customer.')
       });
     } else {
       this.api.post<any>('customers', payload).subscribe({
@@ -605,7 +605,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
           this.showCreateModal.set(false);
           this.loadCustomers();
         },
-        error: () => this.notification.error('Error registering customer.')
+        error: (err) => this.notification.error(err?.error?.error || 'Error registering customer.')
       });
     }
   }
