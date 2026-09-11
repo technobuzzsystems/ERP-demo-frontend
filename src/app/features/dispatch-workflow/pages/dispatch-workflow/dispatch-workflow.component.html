@@ -25,6 +25,29 @@
           class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-teal-500/50"
         />
       </div>
+      @if (showDateFilter()) {
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="date" [(ngModel)]="filterStartDate" (ngModelChange)="onDateFilterChange()"
+                 class="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs font-medium text-gray-700 outline-none focus:border-teal-500" title="From date" />
+          <input type="date" [(ngModel)]="filterEndDate" (ngModelChange)="onDateFilterChange()"
+                 class="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs font-medium text-gray-700 outline-none focus:border-teal-500" title="To date" />
+          @if (!isCurrentMonthFilter()) {
+            <button type="button" (click)="resetToCurrentMonth()"
+                    class="px-3 py-2 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-[11px] font-bold whitespace-nowrap">
+              This Month
+            </button>
+          }
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border"
+                [class.bg-emerald-50]="isCurrentMonthFilter()"
+                [class.text-emerald-700]="isCurrentMonthFilter()"
+                [class.border-emerald-200]="isCurrentMonthFilter()"
+                [class.bg-blue-50]="!isCurrentMonthFilter()"
+                [class.text-blue-700]="!isCurrentMonthFilter()"
+                [class.border-blue-200]="!isCurrentMonthFilter()">
+            {{ isCurrentMonthFilter() ? 'Current month' : 'Custom date range' }}
+          </span>
+        </div>
+      }
     </div>
 
     @if (loading()) {

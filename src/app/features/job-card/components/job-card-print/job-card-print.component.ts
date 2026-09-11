@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { JobCardDetail } from '../../models/job-card.model';
+import { JobCardDetail, machineDisplayName } from '../../models/job-card.model';
 
 @Component({
   selector: 'app-job-card-print',
@@ -50,10 +50,8 @@ export class JobCardPrintComponent {
     if (this.resolvedMachineName) {
       return this.resolvedMachineName;
     }
-    if (this.jobCard.machine?.name) {
-      return `${this.jobCard.machine.name}${this.jobCard.machine.capacity ? ' (' + this.jobCard.machine.capacity + ')' : ''}`;
-    }
-    return this.jobCard.machine_no ? `M/C ${this.jobCard.machine_no}` : '—';
+    const label = machineDisplayName(this.jobCard);
+    return label === 'Unassigned' ? '—' : label;
   }
 
   drawingCheckedName(): string {

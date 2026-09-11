@@ -18,20 +18,30 @@ import { MatButtonModule } from '@angular/material/button';
     <mat-dialog-content class="!text-sm !flex !flex-col !gap-3">
       <p>Job Card #{{ data.job.job_id }} is blocked at {{ data.job.stage }}: {{ data.job.reason }}</p>
       <p class="text-xs text-gray-500">
-        Scrap / Fresh Sheet sends the job back for {{ isBending ? 'bending' : 'cutting' }} and QC again.
-        Short Close accepts the variance and continues to the next process.
+        @if (isBendingStrokeMismatch) {
+          Scrap / Fresh Sheet keeps the previous good strokes and sends remaining strokes back to Bending QC.
+          Short Close accepts the variance and continues to the next process.
+        } @else {
+          Scrap / Fresh Sheet sends the job back to cutting (Pending) for recut and Cutting QC again.
+          After Cutting QC pass, bending jobs return to bending. Short Close accepts the variance and continues to the next process.
+        }
       </p>
       
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-gray-700">Rework Quantity (remaining pieces):</label>
+        <label class="text-xs font-semibold text-gray-700">Rework Quantity (remaining {{ isBendingStrokeMismatch ? 'strokes' : 'pieces' }}):</label>
         <input type="number" min="1" [(ngModel)]="reworkQty" class="border rounded p-2 text-sm w-full" />
       </div>
 
       <div class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-gray-700">Admin Action:</label>
         <select [(ngModel)]="materialSource" class="border rounded p-2 text-sm w-full">
-          <option value="Scrap">Use Scrap Material — recut / rebending + QC</option>
-          <option value="Fresh Sheet">Use Fresh Sheet — recut / rebending + QC</option>
+          @if (isBendingStrokeMismatch) {
+            <option value="Scrap">Use Scrap Material — remaining stroke QC</option>
+            <option value="Fresh Sheet">Use Fresh Sheet — remaining stroke QC</option>
+          } @else {
+            <option value="Scrap">Use Scrap Material — recut + Cutting QC</option>
+            <option value="Fresh Sheet">Use Fresh Sheet — recut + Cutting QC</option>
+          }
           <option value="Short Close">Short Close (Accept Variance)</option>
         </select>
       </div>
@@ -48,13 +58,16 @@ export class VarianceReworkDialogComponent implements OnInit {
   materialSource = 'Scrap';
   reworkQty = 0;
 
-  get isBending(): boolean {
-    return this.data?.job?.stage === 'Bending QC';
+  get isBendingStrokeMismatch(): boolean {
+    const stage = this.data?.job?.stage;
+    const reason = String(this.data?.job?.reason || '');
+    return stage === 'Bending QC' && !reason.startsWith('Bending QC rejected');
   }
 
   ngOnInit() {
     const remaining = Number(this.data?.job?.remaining_qty);
-    this.reworkQty = remaining > 0 ? remaining : 1;
+    const jobQty = Number(this.data?.job?.job_qty);
+    this.reworkQty = remaining > 0 ? remaining : (jobQty > 0 ? jobQty : 1);
   }
 
   submit() {

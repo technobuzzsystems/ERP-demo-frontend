@@ -9,7 +9,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { extractListItems } from '../../core/utils/api-response.helper';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
-import { jobCardDisplayStatus } from '../../features/job-card/models/job-card.model';
+import { jobCardDisplayStatus, machineDisplayName, cuttingOperatorName } from '../../features/job-card/models/job-card.model';
 
 interface JobCardListResponse {
   total: number;
@@ -301,8 +301,8 @@ function currentMonthRange(): { from: string; to: string } {
                   </td>
                   <td class="py-2 px-3 align-middle">
                     <div class="flex flex-col">
-                      <span class="font-medium text-gray-900">{{ getMachineName(card.machine_no) }}</span>
-                      <span class="text-[11px] text-gray-500 truncate max-w-[150px]">{{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }}</span>
+                      <span class="font-medium text-gray-900">{{ getMachineName(card) }}</span>
+                      <span class="text-[11px] text-gray-500 truncate max-w-[150px]">{{ cuttingOperatorName(card) }}</span>
                     </div>
                   </td>
                   <td class="py-2 px-3 align-middle">
@@ -649,6 +649,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
   machines = signal<any[]>([]);
   machineOperators = signal<any[]>([]);
   bendingOperators = signal<any[]>([]);
+  readonly cuttingOperatorName = cuttingOperatorName;
 
   showCreateModal = signal<boolean>(false);
   showCreateCustomerModal = signal<boolean>(false);
@@ -908,10 +909,20 @@ export class JobCardsComponent implements OnInit, OnDestroy {
     });
   }
 
-  getMachineName(id: any): string {
-    if (!id) return 'N/A';
-    const m = this.machines().find(x => String(x.id) === String(id) || x.name === String(id));
-    return m ? m.name : `M/C No. ${id}`;
+  getMachineName(cardOrId: any): string {
+    if (cardOrId && typeof cardOrId === 'object') {
+      const fromApi = machineDisplayName(cardOrId);
+      if (fromApi !== 'Unassigned' && !/^M\/C No\.?\s/i.test(fromApi)) {
+        return fromApi;
+      }
+      const id = cardOrId.machine_no;
+      if (!id) return fromApi;
+      const m = this.machines().find((x) => String(x.id) === String(id) || x.name === String(id));
+      return m ? `${m.name}${m.capacity ? ' (' + m.capacity + ')' : ''}` : fromApi;
+    }
+    if (!cardOrId) return 'Unassigned';
+    const m = this.machines().find(x => String(x.id) === String(cardOrId) || x.name === String(cardOrId));
+    return m ? (m.capacity ? `${m.name} (${m.capacity})` : m.name) : `M/C No. ${cardOrId}`;
   }
 
   onCreateCustomer() {

@@ -73,8 +73,8 @@ export function customerLabel(job: { customer?: { company_name?: string; name?: 
   return job.customer?.company_name || job.customer?.name || 'N/A';
 }
 
-export function operatorLabel(job: { machineOperatorUser?: { full_name?: string } | null; machine_operator?: string | null }): string {
-  return job.machineOperatorUser?.full_name || job.machine_operator || 'Unassigned';
+export function operatorLabel(job: { machineOperatorUser?: { full_name?: string; username?: string } | null; machine_operator?: string | null }): string {
+  return job.machineOperatorUser?.full_name || job.machineOperatorUser?.username || job.machine_operator || 'Unassigned';
 }
 
 export function rejectReasonLabel(job: any): string {

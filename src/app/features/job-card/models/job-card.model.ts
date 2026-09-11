@@ -59,6 +59,7 @@ export interface JobCardDetail {
   gas_type: GasType;
   machine_no?: number | null;
   machine?: { id: number; name: string; capacity?: string } | null;
+  machine_label?: string | null;
   machine_operator?: string;
   machine_operator_id?: number | null;
   machineOperatorUser?: { id: number; full_name?: string; username?: string } | null;
@@ -71,6 +72,9 @@ export interface JobCardDetail {
   bending_operator?: string;
   bending_operator_id?: number | null;
   bendingOperatorUser?: { id: number; full_name?: string; username?: string } | null;
+  bending_machine_no?: number | null;
+  bendingMachine?: { id: number; name: string; capacity?: string } | null;
+  bending_machine_label?: string | null;
   job_qty?: number | null;
   bending_strokes?: number | null;
   actual_parts_bent?: number | null;
@@ -442,6 +446,31 @@ export function hasOpenRemainingCuttingQc(job: any): boolean {
   return cuttingQcRemainingQty(job) > 0;
 }
 
+function jobStrokesRequired(job: any): number {
+  if (!job) return 0;
+  if (job.bending_strokes != null) return Number(job.bending_strokes) || 0;
+  const process = (job.processes || []).find((item: { particular?: string }) => item.particular === 'Bending Stroke');
+  return Number(process?.required_qty) || 0;
+}
+
+export function bendingQcRemainingStrokes(job: any): number {
+  if (!job) return 0;
+  const reworkQty = Number(job?.qc_rework?.rework_qty) || 0;
+  if (job?.qc_rework?.stage === 'Bending' && reworkQty > 0) return reworkQty;
+  const required = jobStrokesRequired(job);
+  const actual = job.bending_qc_actual_strokes == null ? null : Number(job.bending_qc_actual_strokes);
+  if (actual == null || required <= 0) return 0;
+  return Math.max(required - actual, 0);
+}
+
+export function hasOpenRemainingBendingQc(job: any): boolean {
+  if (!job) return false;
+  const blocked = Boolean(job.is_qc_blocked) && (!job.qc_block_stage || job.qc_block_stage === 'Bending QC');
+  if (blocked) return false;
+  if (job.qc_rework?.stage === 'Bending') return true;
+  return Boolean(job.bending_qc_quality_check_at) && bendingQcRemainingStrokes(job) > 0;
+}
+
 export function needsNewCuttingQualityReport(job: any): boolean {
   if (!job?.cutting_qc_quality_check_at) return false;
   if (hasOpenRemainingCuttingQc(job) || job.qc_rework) return true;
@@ -474,9 +503,9 @@ export function qcReportState(job: any, kind: 'cutting' | 'bending' = 'cutting')
     return 'pending';
   }
 
-  if (job.qc_rework) return 'pending';
+  if (job.qc_rework?.stage === 'Bending' || hasOpenRemainingBendingQc(job)) return 'pending';
   if (status === 'passed') return 'done';
-  if (checkedAt && status !== 'rejected') return 'done';
+  if (checkedAt && status !== 'rejected' && bendingQcRemainingStrokes(job) <= 0) return 'done';
   return 'pending';
 }
 
@@ -545,4 +574,88 @@ export function resolveInvoiceSubtotal(job: {
   }
 
   return Math.round(Number(job.thickness_mm || 0) * 1200);
+}
+
+function padDatePart(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+export function currentMonthDateRange(): { from: string; to: string } {
+  const now = new Date();
+  const from = new Date(now.getFullYear(), now.getMonth(), 1);
+  const to = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  return {
+    from: `${from.getFullYear()}-${padDatePart(from.getMonth() + 1)}-${padDatePart(from.getDate())}`,
+    to: `${to.getFullYear()}-${padDatePart(to.getMonth() + 1)}-${padDatePart(to.getDate())}`,
+  };
+}
+
+export function isCurrentMonthDateRange(from?: string | null, to?: string | null): boolean {
+  const current = currentMonthDateRange();
+  return from === current.from && to === current.to;
+}
+
+export type MachineLabelJob = {
+  machine_label?: string | null;
+  machine?: { name?: string; capacity?: string | null } | null;
+  machine_no?: number | null;
+};
+
+export type OperatorLabelJob = {
+  machineOperatorUser?: { full_name?: string; username?: string } | null;
+  machine_operator?: string | null;
+};
+
+export type BendingMachineLabelJob = {
+  bending_machine_label?: string | null;
+  bendingMachine?: { name?: string; capacity?: string | null } | null;
+  bending_machine_no?: number | null;
+};
+
+export type BendingOperatorLabelJob = {
+  bendingOperatorUser?: { full_name?: string; username?: string } | null;
+  bending_operator?: string | null;
+};
+
+function namedMachineLabel(
+  label?: string | null,
+  machine?: { name?: string; capacity?: string | null } | null,
+): string | null {
+  if (label && !/^M\/C No\.?\s/i.test(label) && !/^Bending M\/C\s/i.test(label)) {
+    return label;
+  }
+  if (machine?.name) {
+    return machine.capacity ? `${machine.name} (${machine.capacity})` : machine.name;
+  }
+  return label || null;
+}
+
+export function machineDisplayName(job: MachineLabelJob | null | undefined): string {
+  if (!job) return 'Unassigned';
+  const named = namedMachineLabel(job.machine_label, job.machine);
+  if (named) return named;
+  return job.machine_no ? `M/C No. ${job.machine_no}` : 'Unassigned';
+}
+
+export function cuttingOperatorName(job: OperatorLabelJob | null | undefined): string {
+  if (!job) return 'Unassigned';
+  return job.machineOperatorUser?.full_name
+    || job.machineOperatorUser?.username
+    || job.machine_operator
+    || 'Unassigned';
+}
+
+export function bendingMachineDisplayName(job: BendingMachineLabelJob | null | undefined): string {
+  if (!job) return 'Unassigned';
+  const named = namedMachineLabel(job.bending_machine_label, job.bendingMachine);
+  if (named) return named;
+  return job.bending_machine_no ? `Bending M/C ${job.bending_machine_no}` : 'Unassigned';
+}
+
+export function bendingOperatorName(job: BendingOperatorLabelJob | null | undefined): string {
+  if (!job) return 'Unassigned';
+  return job.bendingOperatorUser?.full_name
+    || job.bendingOperatorUser?.username
+    || job.bending_operator
+    || 'Unassigned';
 }

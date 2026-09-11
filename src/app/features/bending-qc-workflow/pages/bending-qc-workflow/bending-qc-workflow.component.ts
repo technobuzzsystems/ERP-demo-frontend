@@ -19,7 +19,13 @@ import {
 } from '../../constants/bending-qc-workflow.config';
 import { bendingMachineLabel } from '../../../bending-workflow/constants/bending-workflow.config';
 import { drawingLabel } from '../../../cutting-workflow/constants/cutting-workflow.config';
-import { qcInspectionState, qcReportState, QcStepState } from '../../../job-card/models/job-card.model';
+import {
+  currentMonthDateRange,
+  isCurrentMonthDateRange,
+  qcInspectionState,
+  qcReportState,
+  QcStepState,
+} from '../../../job-card/models/job-card.model';
 
 @Component({
   selector: 'app-bending-qc-workflow',
@@ -67,6 +73,8 @@ export class BendingQcWorkflowComponent implements OnInit, OnDestroy {
   }
   totalPages = signal(1);
   searchQuery = '';
+  filterStartDate = currentMonthDateRange().from;
+  filterEndDate = currentMonthDateRange().to;
 
   showRejectDialog = signal(false);
   rejectTargetJob = signal<any | null>(null);
@@ -189,6 +197,27 @@ export class BendingQcWorkflowComponent implements OnInit, OnDestroy {
     this.search$.next();
   }
 
+  showDateFilter(): boolean {
+    return this.activeTab() === 'passed';
+  }
+
+  isCurrentMonthFilter(): boolean {
+    return isCurrentMonthDateRange(this.filterStartDate, this.filterEndDate);
+  }
+
+  onDateFilterChange(): void {
+    this.page.set(1);
+    this.reload$.next();
+  }
+
+  resetToCurrentMonth(): void {
+    const current = currentMonthDateRange();
+    this.filterStartDate = current.from;
+    this.filterEndDate = current.to;
+    this.page.set(1);
+    this.reload$.next();
+  }
+
   goToPage(nextPage: number): void {
     if (nextPage < 1 || nextPage > this.totalPages()) return;
     this.page.set(nextPage);
@@ -300,7 +329,7 @@ export class BendingQcWorkflowComponent implements OnInit, OnDestroy {
     this.runWorkflow(
       job,
       'reject_bending_qc',
-      'Job rejected and returned to bending pending jobs for rework.',
+      'Job rejected and sent to Cutting QC (rejected). Admin must approve recut.',
       {
         qc_reject_reason: this.rejectReason,
         qc_reject_note: this.rejectReason === 'Other' ? this.rejectReasonNote.trim() : null,
@@ -338,6 +367,10 @@ export class BendingQcWorkflowComponent implements OnInit, OnDestroy {
     };
     if (this.searchQuery.trim()) {
       params['search'] = this.searchQuery.trim();
+    }
+    if (this.showDateFilter()) {
+      if (this.filterStartDate) params['start_date'] = this.filterStartDate;
+      if (this.filterEndDate) params['end_date'] = this.filterEndDate;
     }
     return params;
   }

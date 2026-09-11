@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { ClipboardCheckIcon, RepeatIcon, PrinterIcon, ArrowLeftIcon } from 'lucide-angular';
@@ -22,6 +22,9 @@ export class BendingQualityCheckReportComponent implements OnInit {
   readonly ArrowLeftIcon = ArrowLeftIcon;
   readonly ClipboardCheckIcon = ClipboardCheckIcon;
   readonly RepeatIcon = RepeatIcon;
+
+  isEmbedded = input<boolean>(false);
+  jobCardIdInput = input<number | null>(null, { alias: 'jobCardId' });
 
   jobCard = signal<JobCardDetail | null>(null);
   loading = signal(true);
@@ -48,6 +51,11 @@ export class BendingQualityCheckReportComponent implements OnInit {
   reportDate = computed(() => this.jobCard()?.bending_qc_quality_check_at || null);
 
   ngOnInit(): void {
+    const fromInput = this.jobCardIdInput();
+    if (fromInput) {
+      this.loadJobCard(fromInput);
+      return;
+    }
     this.route.paramMap.subscribe((params) => {
       const id = params.get('jobCardId');
       if (id) this.loadJobCard(parseInt(id, 10));

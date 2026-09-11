@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../../../core/services/api.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { JobCardPrintComponent } from '../../../job-card/components/job-card-print/job-card-print.component';
-import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, getAttachmentTypeLabel } from '../../../job-card/models/job-card.model';
+import { ATTACHMENT_TYPE_OPTIONS, JobCardAttachment, cuttingOperatorName, getAttachmentTypeLabel, machineDisplayName } from '../../../job-card/models/job-card.model';
 import { resolveFileUrl } from '../../../../core/utils/file-url.util';
 
 @Component({
@@ -289,8 +289,12 @@ import { resolveFileUrl } from '../../../../core/utils/file-url.util';
                   <span class="text-[13px] font-bold text-gray-900">{{ card.gas_type }}</span>
                 </div>
                 <div class="px-4 py-3 flex justify-between items-center group hover:bg-gray-50/50 rounded-lg transition-colors">
+                  <span class="text-[12px] font-medium text-gray-500">Machine</span>
+                  <span class="text-[13px] font-bold text-gray-900">{{ machineDisplayName(card) }}</span>
+                </div>
+                <div class="px-4 py-3 flex justify-between items-center group hover:bg-gray-50/50 rounded-lg transition-colors">
                   <span class="text-[12px] font-medium text-gray-500">Machine Operator</span>
-                  <span class="text-[13px] font-bold text-gray-900">{{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }}</span>
+                  <span class="text-[13px] font-bold text-gray-900">{{ cuttingOperatorName(card) }}</span>
                 </div>
                 <div class="px-4 py-3 flex justify-between items-center group hover:bg-gray-50/50 rounded-lg transition-colors">
                   <span class="text-[12px] font-medium text-gray-500">Bending Operator</span>
@@ -378,6 +382,8 @@ export class JobCardManageComponent implements OnInit {
   productionReport = signal<any | null>(null);
   saving = signal(false);
   submittingReport = signal(false);
+  readonly machineDisplayName = machineDisplayName;
+  readonly cuttingOperatorName = cuttingOperatorName;
 
   workbenchStatus = 'Pending';
 

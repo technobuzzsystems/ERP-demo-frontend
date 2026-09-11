@@ -6,6 +6,7 @@ import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { ChargesWorkflowService } from '../../services/charges-workflow.service';
+import { cuttingOperatorName, machineDisplayName } from '../../../job-card/models/job-card.model';
 
 @Component({
   selector: 'app-charges-workflow',
@@ -84,12 +85,8 @@ export class ChargesWorkflowComponent implements OnInit, OnDestroy {
       || this.auth.hasPermission('production.invoicing.manage');
   }
 
-  machineOperatorLabel(job: {
-    machineOperatorUser?: { full_name?: string } | null;
-    machine_operator?: string | null;
-  }): string {
-    return job.machineOperatorUser?.full_name || job.machine_operator || 'Unassigned';
-  }
+  readonly machineDisplayName = machineDisplayName;
+  readonly cuttingOperatorName = cuttingOperatorName;
 
   openMarkCharges(job: { id: number }): void {
     this.router.navigate(['/job-cards', job.id], { queryParams: { returnTo: '/production/charges' } });

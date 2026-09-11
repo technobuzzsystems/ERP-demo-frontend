@@ -303,7 +303,7 @@ export class CuttingQualityCheckComponent implements OnInit {
     });
   }
 
-  submitQualityCheck(): void {
+  submitQualityCheck(goToDashboard = false): void {
     if (!this.showInspectionForm() && this.isPendingQc()) {
       if (!this.deviationReason().trim()) {
         this.notification.error('Please enter a QC remark.');
@@ -382,6 +382,9 @@ export class CuttingQualityCheckComponent implements OnInit {
             this.notification.success('Remaining quantity enrolled. Status stays QC Rework until inspection passes.');
           } else {
             this.notification.success(`QC report ready for client: ${this.jobQty()} of ${this.jobQty()} good.`);
+            if (goToDashboard) {
+              this.router.navigate(['/dashboard']);
+            }
           }
         },
         error: (err: { error?: { error?: string } }) => {
@@ -392,7 +395,7 @@ export class CuttingQualityCheckComponent implements OnInit {
 
   passRemaining(): void {
     this.actualQty.set(this.remainingQty());
-    this.submitQualityCheck();
+    this.submitQualityCheck(true);
   }
 
   rejectRemaining(): void {

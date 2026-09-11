@@ -91,8 +91,8 @@
                 </td>
                 <td class="py-2 px-3 align-middle">
                   <div class="flex flex-col">
-                    <span class="font-medium text-gray-900">M/C No. {{ job.machine_no || 'N/A' }}</span>
-                    <span class="text-[11px] text-gray-500 truncate max-w-[150px]">{{ machineOperatorLabel(job) }}</span>
+                    <span class="font-medium text-gray-900">{{ machineDisplayName(job) }}</span>
+                    <span class="text-[11px] text-gray-500 truncate max-w-[150px]">{{ cuttingOperatorName(job) }}</span>
                   </div>
                 </td>
                 <td class="py-2 px-3 align-middle">

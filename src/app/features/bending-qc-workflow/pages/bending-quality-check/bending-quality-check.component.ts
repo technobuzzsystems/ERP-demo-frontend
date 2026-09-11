@@ -6,15 +6,20 @@ import { finalize } from 'rxjs/operators';
 import { ArrowLeftIcon, ClipboardCheckIcon, PackageIcon, RepeatIcon } from 'lucide-angular';
 import { LucideAngularModule } from 'lucide-angular';
 import { JobCardService } from '../../../job-card/services/job-card.service';
-import { JobCardDetail } from '../../../job-card/models/job-card.model';
+import {
+  JobCardDetail,
+  bendingQcRemainingStrokes,
+  hasOpenRemainingBendingQc,
+} from '../../../job-card/models/job-card.model';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { ApiService } from '../../../../core/services/api.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { BendingQualityCheckReportComponent } from '../bending-quality-check-report/bending-quality-check-report.component';
 
 @Component({
   selector: 'app-bending-quality-check',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, BendingQualityCheckReportComponent],
   templateUrl: './bending-quality-check.component.html',
   styleUrl: './bending-quality-check.component.scss',
 })
@@ -48,10 +53,44 @@ export class BendingQualityCheckComponent implements OnInit {
     return process?.required_qty ?? 0;
   });
 
+  previousInspectedStrokes = computed(() => this.jobCard()?.bending_qc_actual_strokes ?? null);
+
+  remainingStrokes = computed(() => bendingQcRemainingStrokes(this.jobCard()));
+
+  hasPriorQualityCheck = computed(() => Boolean(this.jobCard()?.bending_qc_quality_check_at));
+
+  showRemainingForm = computed(() => {
+    const job = this.jobCard();
+    if (!job || job.is_qc_blocked) return false;
+    return this.hasPriorQualityCheck() && this.remainingStrokes() > 0;
+  });
+
+  showFirstInspectionForm = computed(() => {
+    const job = this.jobCard();
+    if (!job || job.is_qc_blocked) return false;
+    return !this.hasPriorQualityCheck();
+  });
+
+  expectedStrokes = computed(() => {
+    if (this.showRemainingForm() && this.remainingStrokes() > 0) return this.remainingStrokes();
+    return this.jobStrokes();
+  });
+
+  displayBadge = computed(() => {
+    const job = this.jobCard();
+    if (job?.is_qc_blocked) return 'BLOCKED';
+    if (this.showRemainingForm() || this.showFirstInspectionForm()) return 'PENDING';
+    if (this.completed()) return 'COMPLETED';
+    return 'DRAFT';
+  });
+
   strokeMismatch = computed(() => {
     const actual = this.actualStrokes();
     if (actual === null || Number.isNaN(actual)) return false;
-    return actual !== this.jobStrokes();
+    if (this.showRemainingForm() && this.remainingStrokes() > 0) {
+      return actual !== this.jobStrokes() && actual !== this.remainingStrokes();
+    }
+    return actual !== this.expectedStrokes();
   });
 
   inspectedByName = computed(() => {
@@ -82,16 +121,30 @@ export class BendingQualityCheckComponent implements OnInit {
   }
 
   private populateForm(job: JobCardDetail): void {
-    if (job.bending_qc_quality_check_at) {
+    const remaining = bendingQcRemainingStrokes(job);
+    const hasPrior = Boolean(job.bending_qc_quality_check_at);
+
+    if (!job.is_qc_blocked && hasPrior && remaining > 0) {
+      this.completed.set(false);
+      this.actualStrokes.set(remaining);
+      this.deviationReason.set('');
+      return;
+    }
+
+    if (hasPrior) {
       this.completed.set(true);
       this.actualStrokes.set(job.bending_qc_actual_strokes ?? null);
       this.deviationReason.set(job.bending_qc_stroke_deviation_reason || '');
       return;
     }
 
+    this.completed.set(false);
     if (job.bending_qc_actual_strokes != null) {
       this.actualStrokes.set(job.bending_qc_actual_strokes);
       this.deviationReason.set(job.bending_qc_stroke_deviation_reason || '');
+    } else {
+      this.actualStrokes.set(null);
+      this.deviationReason.set('');
     }
   }
 
@@ -110,7 +163,7 @@ export class BendingQualityCheckComponent implements OnInit {
     });
   }
 
-  submitQualityCheck(): void {
+  submitQualityCheck(goToDashboard = false, decision?: 'pass' | 'reject'): void {
     const actual = this.actualStrokes();
     if (actual === null || Number.isNaN(actual) || actual < 0) {
       this.notification.error('Please enter a valid actual stroke count.');
@@ -126,25 +179,46 @@ export class BendingQualityCheckComponent implements OnInit {
     this.api.post<JobCardDetail>(`job-cards/${this.jobCardId()}/bending-quality-check`, {
       actual_strokes: actual,
       deviation_reason: this.deviationReason().trim() || null,
+      decision: decision
+        || (this.showRemainingForm() && actual === this.remainingStrokes() ? 'pass' : undefined),
     })
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (job) => {
           this.jobCard.set(job);
           this.populateForm(job);
-          this.completed.set(true);
           if (job.is_qc_blocked) {
             this.notification.success(
-              'Bending quality check completed. Job is blocked due to mismatch — Admin must activate it before the next stage.'
+              'Bending quality check completed. Job is blocked due to mismatch — Admin must activate it before remaining QC.'
             );
-          } else {
-            this.notification.success('Bending quality check report completed.');
+            return;
           }
+          if (goToDashboard || (decision === 'pass' && !hasOpenRemainingBendingQc(job))) {
+            this.notification.success(
+              `QC report ready for client: ${this.jobStrokes()} of ${this.jobStrokes()} strokes good.`
+            );
+            this.router.navigate(['/dashboard']);
+            return;
+          }
+          this.notification.success('Bending quality check report completed.');
         },
         error: (err: { error?: { error?: string } }) => {
           this.notification.error(err?.error?.error || 'Failed to save quality check.');
         },
       });
+  }
+
+  passRemaining(): void {
+    this.actualStrokes.set(this.remainingStrokes());
+    this.submitQualityCheck(true, 'pass');
+  }
+
+  rejectRemaining(): void {
+    if (!this.deviationReason().trim()) {
+      this.notification.error('Please enter a reject reason for the remaining strokes.');
+      return;
+    }
+    this.submitQualityCheck(false, 'reject');
   }
 
   openBendingInspection(): void {

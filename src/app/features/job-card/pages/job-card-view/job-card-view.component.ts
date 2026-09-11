@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../../../core/services/api.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { JobCardPrintComponent } from '../../components/job-card-print/job-card-print.component';
-import { JobCardAttachment, getAttachmentTypeLabel } from '../../models/job-card.model';
+import { JobCardAttachment, cuttingOperatorName, getAttachmentTypeLabel, machineDisplayName } from '../../models/job-card.model';
 import { resolveFileUrl } from '../../../../core/utils/file-url.util';
 
 @Component({
@@ -112,8 +112,8 @@ import { resolveFileUrl } from '../../../../core/utils/file-url.util';
             <div class="flex justify-between gap-3">
               <span class="text-gray-500">Machine / Op</span>
               <span class="font-semibold text-gray-900 text-right">
-                M/C No. {{ card.machine_no || 'N/A' }}
-                ({{ card.machineOperatorUser?.full_name || card.machine_operator || 'Unassigned' }})
+                {{ machineDisplayName(card) }}
+                ({{ cuttingOperatorName(card) }})
               </span>
             </div>
             <div class="flex justify-between gap-3">
@@ -139,6 +139,8 @@ export class JobCardViewComponent implements OnInit {
   jobCard = signal<any | null>(null);
   loading = signal(true);
   loadFailed = signal(false);
+  readonly machineDisplayName = machineDisplayName;
+  readonly cuttingOperatorName = cuttingOperatorName;
 
   ngOnInit(): void {
     this.loadJobCard();

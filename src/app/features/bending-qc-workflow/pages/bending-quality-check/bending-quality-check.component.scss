@@ -13,6 +13,8 @@
   padding: 1.25rem 1.5rem 0.5rem;
 }
 
+.bqc-header-copy { flex: 1; }
+
 .bqc-back-btn {
   display: flex;
   align-items: center;
@@ -53,6 +55,10 @@
   max-width: 52rem;
   margin: 0 auto;
   padding: 1rem 1.5rem 7rem;
+
+  &--embedded {
+    padding: 0 0 0.5rem;
+  }
 }
 
 .bqc-report {
@@ -61,6 +67,8 @@
   border: 1px solid #e2e8f0;
   box-shadow: 0 12px 24px -8px rgb(16 185 129 / 12%);
   overflow: hidden;
+
+  &--remaining { margin-top: 1rem; }
 }
 
 .bqc-report-header {
@@ -239,6 +247,11 @@
   border-radius: 0.75rem;
   background: #fffbeb;
   border: 1px solid #fde68a;
+
+  &--plain {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+  }
 }
 
 .bqc-textarea {
@@ -295,6 +308,11 @@
   &--done {
     background: #d1fae5;
     color: #065f46;
+  }
+
+  &--pending {
+    background: #fef3c7;
+    color: #92400e;
   }
 
   &--blocked {

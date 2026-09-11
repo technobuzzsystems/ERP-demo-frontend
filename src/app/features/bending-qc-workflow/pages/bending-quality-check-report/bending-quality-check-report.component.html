@@ -1,3 +1,4 @@
+@if (!isEmbedded()) {
 <div class="print:hidden flex items-center justify-between p-4 bg-white border-b border-gray-200">
   <button type="button" (click)="goBack()" class="flex items-center gap-2 text-gray-600 hover:text-gray-900 font-medium px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors">
     <lucide-angular [img]="ArrowLeftIcon" size="18"></lucide-angular>
@@ -8,13 +9,14 @@
     Print Report
   </button>
 </div>
+}
 
-@if (loading()) {
+@if (loading() && !isEmbedded()) {
   <div class="flex items-center justify-center py-20 print:hidden">
     <div class="animate-spin rounded-full h-9 w-9 border-2 border-emerald-600 border-t-transparent"></div>
   </div>
 } @else if (jobCard()) {
-  <div class="bqc-report-wrap">
+  <div class="bqc-report-wrap" [class.bqc-report-wrap--embedded]="isEmbedded()">
     <article class="bqc-report">
       <header class="bqc-report-header">
         <div class="bqc-report-brand">

@@ -445,7 +445,7 @@ function formatDisplayDate(value: string): string {
                   </span>
                 </div>
                 <p class="text-xs text-slate-400 mt-0.5">
-                  Cutting or Bending QC rejected. Admin must approve before recut, rebending, or the next process.
+                  Cutting or Bending QC rejected. Admin must approve before recut and Cutting QC, or the next process.
                 </p>
               </div>
               <a routerLink="/qc-blocked-jobs"

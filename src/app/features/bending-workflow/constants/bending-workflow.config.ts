@@ -99,6 +99,18 @@ export function stopReasonLabel(job: { pause_reason?: string | null; pause_reaso
   return job.pause_reason;
 }
 
-export function bendingMachineLabel(job: { bending_machine_label?: string; bending_machine_no?: number | null }): string {
+export function bendingMachineLabel(job: {
+  bending_machine_label?: string;
+  bendingMachine?: { name?: string; capacity?: string | null } | null;
+  bending_machine_no?: number | null;
+}): string {
+  if (job.bending_machine_label && !/^Bending M\/C\s/i.test(job.bending_machine_label)) {
+    return job.bending_machine_label;
+  }
+  if (job.bendingMachine?.name) {
+    return job.bendingMachine.capacity
+      ? `${job.bendingMachine.name} (${job.bendingMachine.capacity})`
+      : job.bendingMachine.name;
+  }
   return job.bending_machine_label || (job.bending_machine_no ? `Bending M/C ${job.bending_machine_no}` : 'Unassigned');
 }

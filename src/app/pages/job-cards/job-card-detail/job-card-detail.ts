@@ -342,9 +342,17 @@ import { JobCostBreakdown, resolveChargeInputDimensions, resolveCuttingSizeDimen
               </div>
             </div>
             <p class="text-[10px] text-gray-500">
-              Cutting size (length × breadth){{ jobCard()?.bending_required ? ' and bending charges are' : ' is' }} used in cost calculation.
+              Cutting size (length × breadth){{ jobCard()?.bending_required ? ', cutting cost, and bending charges are' : ' and cutting cost are' }} used in cost calculation.
               Job Cost Breakdown updates only after you click Save Charge Inputs.
             </p>
+            <div>
+              <label class="block text-[10px] text-gray-600 mb-1">Cutting Cost (₹)</label>
+              <input type="number" min="0" step="0.01" [(ngModel)]="manualCuttingCost" name="manualCuttingCost"
+                     [disabled]="!canEditChargeInputs()"
+                     class="w-full px-2 py-1.5 rounded border border-gray-200 text-xs disabled:bg-gray-50"
+                     placeholder="0.12" />
+              <p class="text-[10px] text-gray-400 mt-1">Enter when auto cutting cost is ₹0 (e.g. 0.12).</p>
+            </div>
             <div *ngIf="jobCard()?.bending_required">
               <label class="block text-[10px] text-gray-600 mb-1">Bending Charges (₹)</label>
               <input type="number" min="0" step="0.01" [(ngModel)]="manualBendingCost" name="manualBendingCost"
@@ -494,7 +502,7 @@ import { JobCostBreakdown, resolveChargeInputDimensions, resolveCuttingSizeDimen
               Add Charges
             </h3>
             <p class="text-[10px] text-gray-500">
-              Review quantity and unit price before invoicing. Cutting size{{ jobCard()?.bending_required ? ' and bending charges are' : ' is' }} entered above.
+              Review quantity and unit price before invoicing. Cutting size and cutting cost{{ jobCard()?.bending_required ? ', and bending charges,' : '' }} are entered above.
             </p>
             <div>
               <label class="block text-gray-500 mb-1 text-[11px]">Quantity (parts) <span class="text-rose-500">*</span></label>
@@ -899,6 +907,7 @@ export class JobCardDetailComponent implements OnInit {
   chargeSheetLengthMm: number | null = null;
   chargeSheetBreadthMm: number | null = null;
   manualBendingCost: number | null = null;
+  manualCuttingCost: number | null = null;
   savingCharges = false;
   costBreakdown = signal<JobCostBreakdown | null>(null);
   costBreakdownErrors = signal<string[]>([]);
@@ -996,7 +1005,7 @@ export class JobCardDetailComponent implements OnInit {
     }
     if (stage === 'Bending QC') {
       if (!card.bending_required) return 'Not Required';
-      if (card.is_qc_blocked && blockedStage === 'Bending QC') return 'Blocked';
+      if (card.bending_qc_status === 'rejected' || (card.is_qc_blocked && blockedStage === 'Bending QC')) return 'Blocked';
       if (reworkStage === 'Bending') return 'Rework';
       if (currentIndex >= statuses.indexOf('Charges')) return 'Completed';
       if (currentIndex === statuses.indexOf('Bending QC')) return 'In Progress';
@@ -1223,6 +1232,7 @@ export class JobCardDetailComponent implements OnInit {
     this.chargeSheetLengthMm = null;
     this.chargeSheetBreadthMm = null;
     this.manualBendingCost = null;
+    this.manualCuttingCost = null;
     this.reportMetrics = {
       sheet_size: '',
       cut_length_m: '',
@@ -1282,6 +1292,14 @@ export class JobCardDetailComponent implements OnInit {
     return this.costBreakdown()?.bendingCost ?? 0;
   }
 
+  effectiveCuttingCost(): number {
+    const manual = this.manualCuttingCost;
+    if (manual != null && !Number.isNaN(manual) && manual >= 0) {
+      return manual;
+    }
+    return this.costBreakdown()?.cuttingCost ?? 0;
+  }
+
   canEditChargeInputs(): boolean {
     return this.canManageCharges();
   }
@@ -1304,6 +1322,9 @@ export class JobCardDetailComponent implements OnInit {
     this.manualBendingCost = card.bending_required && card.bending_cost != null
       ? Number(card.bending_cost)
       : null;
+    this.manualCuttingCost = card.cutting_cost != null && Number(card.cutting_cost) > 0
+      ? Number(card.cutting_cost)
+      : this.manualCuttingCost;
 
     if (card.productionReport) {
       const report = card.productionReport;
@@ -1354,6 +1375,10 @@ export class JobCardDetailComponent implements OnInit {
       params['part_width_mm'] = breadth;
     }
     params['bending_cost'] = bending >= 0 ? bending : 0;
+    const cutting = this.effectiveCuttingCost();
+    if (this.manualCuttingCost != null && !Number.isNaN(this.manualCuttingCost) && this.manualCuttingCost >= 0) {
+      params['cutting_cost'] = cutting;
+    }
     return params;
   }
 
@@ -1370,6 +1395,10 @@ export class JobCardDetailComponent implements OnInit {
 
     if (this.isBendingRequired() && this.manualBendingCost != null && (Number.isNaN(this.manualBendingCost) || this.manualBendingCost < 0)) {
       this.notification.error('Bending charges must be zero or a positive number.');
+      return;
+    }
+    if (this.manualCuttingCost != null && (Number.isNaN(this.manualCuttingCost) || this.manualCuttingCost < 0)) {
+      this.notification.error('Cutting cost must be zero or a positive number.');
       return;
     }
 
@@ -1391,6 +1420,9 @@ export class JobCardDetailComponent implements OnInit {
       part_length_mm: length,
       part_width_mm: breadth,
       bending_cost: this.effectiveBendingCost(),
+      cutting_cost: this.manualCuttingCost != null && !Number.isNaN(this.manualCuttingCost)
+        ? this.manualCuttingCost
+        : undefined,
     }).subscribe({
       next: (res) => {
         this.savingChargeInputs.set(false);
@@ -1468,12 +1500,17 @@ export class JobCardDetailComponent implements OnInit {
   canSubmitCharges(): boolean {
     const breakdown = this.costBreakdown();
     if (!breakdown) return false;
-    if (this.customerRateErrors().length > 0) return false;
+    const cutting = this.effectiveCuttingCost();
+    const rateErrors = this.customerRateErrors();
+    const blockingRateErrors = cutting > 0
+      ? rateErrors.filter((err) => /Material Rate/i.test(err))
+      : rateErrors;
+    if (blockingRateErrors.length > 0) return false;
     if (this.productionReportErrors().length > 0) return false;
     if (!this.chargeSheetLengthMm || this.chargeSheetLengthMm <= 0) return false;
     if (!this.chargeSheetBreadthMm || this.chargeSheetBreadthMm <= 0) return false;
-    const autoTotal = (breakdown.materialCost || 0) + (breakdown.cuttingCost || 0);
-    return autoTotal > 0;
+    const autoTotal = (breakdown.materialCost || 0) + cutting;
+    return autoTotal > 0 && cutting > 0;
   }
 
   showProductionReportForm(): boolean {
@@ -1657,6 +1694,7 @@ export class JobCardDetailComponent implements OnInit {
       charge_qty: this.chargeQty,
       unit_price: this.chargeUnitPrice,
       bending_cost: this.effectiveBendingCost(),
+      cutting_cost: this.effectiveCuttingCost(),
       part_length_mm: this.chargeSheetLengthMm,
       part_width_mm: this.chargeSheetBreadthMm,
     }).subscribe({

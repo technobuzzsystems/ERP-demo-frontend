@@ -8,6 +8,7 @@ import { NotificationService } from '../../../../core/services/notification.serv
 import { ProductionWorkflowService } from '../../services/production-workflow.service';
 import { ProductionStageConfig, ProductionStageAction, getProductionStageByKey } from '../../constants/production-stages.config';
 import { StockStartDialogComponent, CuttingStartConfirm } from '../../../../shared/components/stock-start-dialog/stock-start-dialog.component';
+import { cuttingOperatorName, machineDisplayName } from '../../../job-card/models/job-card.model';
 
 @Component({
   selector: 'app-production-stage-list',
@@ -65,7 +66,7 @@ import { StockStartDialogComponent, CuttingStartConfirm } from '../../../../shar
                   <th class="py-3 px-3">Job Card</th>
                   <th class="py-3 px-3">Customer</th>
                   <th class="py-3 px-3">Material</th>
-                  <th class="py-3 px-3">Operator</th>
+                  <th class="py-3 px-3">Machine & Operator</th>
                   <th class="py-3 px-3">Status</th>
                   <th class="py-3 px-3 text-right">Actions</th>
                 </tr>
@@ -79,7 +80,10 @@ import { StockStartDialogComponent, CuttingStartConfirm } from '../../../../shar
                     </td>
                     <td class="py-3 px-3 text-gray-900">{{ job.customer?.company_name || job.customer?.name || 'N/A' }}</td>
                     <td class="py-3 px-3 text-gray-900">{{ job.material_name }} / {{ job.thickness_mm }}mm</td>
-                    <td class="py-3 px-3 text-gray-900">{{ job.machineOperatorUser?.full_name || job.machine_operator || 'Unassigned' }}</td>
+                    <td class="py-3 px-3">
+                      <div class="font-medium text-gray-900">{{ machineDisplayName(job) }}</div>
+                      <div class="text-[10px] text-gray-500">{{ cuttingOperatorName(job) }}</div>
+                    </td>
                     <td class="py-3 px-3">
                       <span class="px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase border"
                             [ngClass]="statusClass(job)">
@@ -161,6 +165,8 @@ export class ProductionStageListComponent implements OnInit, OnDestroy {
   dialogJob = signal<any | null>(null);
   dialogMode = signal<'start' | 'rollback'>('start');
   actionLoading = signal(false);
+  readonly machineDisplayName = machineDisplayName;
+  readonly cuttingOperatorName = cuttingOperatorName;
 
   ngOnInit(): void {
     const stageKey = this.route.snapshot.data['stageKey'] as string;

@@ -73,8 +73,8 @@ export function customerLabel(job: { customer?: { company_name?: string; name?: 
   return job.customer?.company_name || job.customer?.name || 'N/A';
 }
 
-export function bendingOperatorLabel(job: { bendingOperatorUser?: { full_name?: string } | null; bending_operator?: string | null }): string {
-  return job.bendingOperatorUser?.full_name || job.bending_operator || 'N/A';
+export function bendingOperatorLabel(job: { bendingOperatorUser?: { full_name?: string; username?: string } | null; bending_operator?: string | null }): string {
+  return job.bendingOperatorUser?.full_name || job.bendingOperatorUser?.username || job.bending_operator || 'Unassigned';
 }
 
 export function rejectReasonLabel(job: any): string {

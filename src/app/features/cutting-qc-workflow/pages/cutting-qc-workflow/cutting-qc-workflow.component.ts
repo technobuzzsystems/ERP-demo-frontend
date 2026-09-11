@@ -15,7 +15,16 @@ import {
   rejectReasonLabel,
 } from '../../constants/cutting-qc-workflow.config';
 import { drawingLabel } from '../../../cutting-workflow/constants/cutting-workflow.config';
-import { qcInspectionState, qcReportState, needsNewCuttingQualityReport, QcStepState } from '../../../job-card/models/job-card.model';
+import {
+  currentMonthDateRange,
+  cuttingOperatorName,
+  isCurrentMonthDateRange,
+  machineDisplayName,
+  qcInspectionState,
+  qcReportState,
+  needsNewCuttingQualityReport,
+  QcStepState,
+} from '../../../job-card/models/job-card.model';
 
 @Component({
   selector: 'app-cutting-qc-workflow',
@@ -41,6 +50,8 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
   readonly drawingLabel = drawingLabel;
   readonly rejectReasonLabel = rejectReasonLabel;
   readonly passedStatusLabel = passedStatusLabel;
+  readonly machineDisplayName = machineDisplayName;
+  readonly cuttingOperatorName = cuttingOperatorName;
 
   activeTab = signal<CuttingQcTab>('pending');
   jobCards = signal<any[]>([]);
@@ -59,6 +70,8 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
   }
   totalPages = signal(1);
   searchQuery = '';
+  filterStartDate = currentMonthDateRange().from;
+  filterEndDate = currentMonthDateRange().to;
 
   showInspectionMenu = signal(false);
   selectedJob = signal<any | null>(null);
@@ -176,6 +189,27 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
     this.search$.next();
   }
 
+  showDateFilter(): boolean {
+    return this.activeTab() === 'passed';
+  }
+
+  isCurrentMonthFilter(): boolean {
+    return isCurrentMonthDateRange(this.filterStartDate, this.filterEndDate);
+  }
+
+  onDateFilterChange(): void {
+    this.page.set(1);
+    this.reload$.next();
+  }
+
+  resetToCurrentMonth(): void {
+    const current = currentMonthDateRange();
+    this.filterStartDate = current.from;
+    this.filterEndDate = current.to;
+    this.page.set(1);
+    this.reload$.next();
+  }
+
   goToPage(nextPage: number): void {
     if (nextPage < 1 || nextPage > this.totalPages()) return;
     this.page.set(nextPage);
@@ -288,6 +322,10 @@ export class CuttingQcWorkflowComponent implements OnInit, OnDestroy {
     };
     if (this.searchQuery.trim()) {
       params['search'] = this.searchQuery.trim();
+    }
+    if (this.showDateFilter()) {
+      if (this.filterStartDate) params['start_date'] = this.filterStartDate;
+      if (this.filterEndDate) params['end_date'] = this.filterEndDate;
     }
     return params;
   }
