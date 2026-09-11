@@ -153,7 +153,7 @@ import { JobCostBreakdown, resolveChargeInputDimensions, resolveCuttingSizeDimen
                 · {{ stageLogUser(latest) }}
               </p>
             </div>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
               <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3">
                 <p class="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">Cutting</p>
                 <p class="text-lg font-bold text-gray-900 leading-none mt-1">{{ processHistorySummary().cutting_attempts }}</p>
@@ -173,6 +173,33 @@ import { JobCostBreakdown, resolveChargeInputDimensions, resolveCuttingSizeDimen
                 <p class="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">Bending QC</p>
                 <p class="text-lg font-bold text-gray-900 leading-none mt-1">{{ processHistorySummary().bending_qc_attempts }}</p>
                 <p class="text-[10px] text-gray-400 mt-1">times done</p>
+              </div>
+              <div class="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
+                <p class="text-[10px] uppercase tracking-wider text-emerald-700 font-semibold">Sheets used</p>
+                <p class="text-lg font-bold text-emerald-800 leading-none mt-1">{{ sheetUsage()?.total_sheets || 0 }}</p>
+                <p class="text-[10px] text-emerald-700/80 mt-1">incl. rework</p>
+              </div>
+            </div>
+            <div *ngIf="sheetUsage()?.events?.length" class="rounded-xl border border-emerald-100 bg-white p-3 space-y-2">
+              <p class="text-[10px] uppercase tracking-wider text-emerald-700 font-semibold">Sheet usage for this job</p>
+              <div class="flex flex-wrap gap-2 text-[11px]">
+                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">Original {{ sheetUsage()?.original_sheets || 0 }}</span>
+                <span class="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 font-semibold">Rework {{ sheetUsage()?.rework_sheets || 0 }}</span>
+                <span *ngIf="(sheetUsage()?.scrap_rounds || 0) > 0" class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold">
+                  Scrap {{ sheetUsage()?.scrap_rounds }} round{{ (sheetUsage()?.scrap_rounds || 0) === 1 ? '' : 's' }}
+                </span>
+              </div>
+              <div class="space-y-1">
+                <div *ngFor="let event of sheetUsage()?.events" class="flex items-center justify-between text-[11px] text-gray-700">
+                  <span>
+                    {{ event.label }}
+                    <span *ngIf="event.rework_qty" class="text-gray-400">· {{ event.rework_qty }} pcs remaining</span>
+                  </span>
+                  <span class="font-bold font-mono">
+                    {{ event.source === 'scrap' ? '0 (scrap)' : event.sheets }}
+                    <span *ngIf="event.source !== 'scrap'" class="text-gray-400 font-medium">sheet{{ event.sheets === 1 ? '' : 's' }}</span>
+                  </span>
+                </div>
               </div>
             </div>
             <div class="overflow-x-auto" *ngIf="stageLogs().length > 0">
@@ -480,6 +507,15 @@ import { JobCostBreakdown, resolveChargeInputDimensions, resolveCuttingSizeDimen
               </div>
 
               <div class="flex justify-between"><span class="text-gray-500">Material Weight</span><span class="font-semibold">{{ breakdown.materialWeight | number:'1.3-3' }} Kg</span></div>
+              <div class="flex justify-between">
+                <span class="text-gray-500">Sheets used</span>
+                <span class="font-semibold">{{ sheetUsage()?.total_sheets || 0 }}</span>
+              </div>
+              <div *ngIf="sheetUsage()?.events?.length" class="text-[10px] text-gray-500 -mt-1">
+                Original {{ sheetUsage()?.original_sheets || 0 }}
+                <span *ngIf="(sheetUsage()?.rework_sheets || 0) > 0"> + rework {{ sheetUsage()?.rework_sheets }}</span>
+                <span *ngIf="(sheetUsage()?.scrap_rounds || 0) > 0"> + scrap {{ sheetUsage()?.scrap_rounds }}</span>
+              </div>
               <div class="flex justify-between"><span class="text-gray-500">Material Cost</span><span class="font-semibold">₹{{ breakdown.materialCost | number:'1.2-2' }}</span></div>
               <div class="flex justify-between"><span class="text-gray-500">Cutting Cost</span><span class="font-semibold">₹{{ breakdown.cuttingCost | number:'1.2-2' }}</span></div>
               <div class="flex justify-between"><span class="text-gray-500">Punch Cost</span><span class="font-semibold">₹{{ breakdown.punchCost | number:'1.2-2' }}</span></div>
@@ -878,6 +914,7 @@ export class JobCardDetailComponent implements OnInit {
     cutting_qc_attempts: number;
     bending_attempts: number;
     bending_qc_attempts: number;
+    sheet_usage?: any;
   } | null>(null);
   invoices = signal<any[]>([]);
   printTarget = signal<'job-card' | 'invoice' | 'challan' | null>(null);
@@ -1080,6 +1117,10 @@ export class JobCardDetailComponent implements OnInit {
     return [...this.stageLogs()].slice().reverse();
   }
 
+  sheetUsage(): any {
+    return this.jobCard()?.sheet_usage || this.stageLogSummary()?.sheet_usage || null;
+  }
+
   processHistorySummary(): {
     cutting_attempts: number;
     cutting_qc_attempts: number;
@@ -1110,6 +1151,18 @@ export class JobCardDetailComponent implements OnInit {
 
   stageLogQty(log: any): string {
     const meta = this.stageLogMeta(log);
+    if (log?.stage === 'Cutting' && log?.event === 'started') {
+      const usageEvent = (this.sheetUsage()?.events || []).find((event: any) =>
+        Number(event.attempt_no) === Number(log.attempt_no)
+      );
+      if (usageEvent) {
+        if (usageEvent.source === 'scrap') return 'Scrap (0 sheets)';
+        const label = usageEvent.kind === 'rework' ? 'rework' : 'original';
+        return `${usageEvent.sheets} sheet${usageEvent.sheets === 1 ? '' : 's'} (${label})`;
+      }
+      if (meta.use_scrap) return 'Scrap (0 sheets)';
+      if (meta.num_of_sheets != null) return `${meta.num_of_sheets} sheets`;
+    }
     if (meta.accepted_qty != null || meta.rejected_qty != null) {
       return `A ${meta.accepted_qty ?? 0} · R ${meta.rejected_qty ?? 0}`;
     }

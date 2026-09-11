@@ -1,9 +1,8 @@
-import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, switchMap, debounceTime, takeUntil } from 'rxjs';
-import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -58,13 +57,14 @@ interface CustomerListResponse {
   total: number;
   page: number;
   limit: number;
+  totalPages?: number;
   customers: CustomerItem[];
 }
 
 @Component({
   selector: 'app-customers',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatPaginatorModule, CustomerLedgerModalComponent, InvoiceDetailsModalComponent],
+  imports: [CommonModule, FormsModule, CustomerLedgerModalComponent, InvoiceDetailsModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -184,16 +184,29 @@ interface CustomerListResponse {
           </table>
         </div>
 
-        <mat-paginator
-          *ngIf="total() > 0"
-          class="bg-gray-50/50 border-t border-gray-200"
-          [length]="total()"
-          [pageIndex]="pageIndex()"
-          [pageSize]="pageSize()"
-          [pageSizeOptions]="pageSizeOptions"
-          (page)="onPageChange($event)"
-          showFirstLastButtons
-        />
+        <div *ngIf="total() > 0" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 text-xs text-gray-500">
+          <div class="flex flex-wrap items-center gap-3">
+            <span>Showing {{ pageRangeStart() }}–{{ pageRangeEnd() }} of {{ total() }} customers</span>
+            <label class="flex items-center gap-1.5">
+              <span>Per page</span>
+              <select [ngModel]="pageSize()" (ngModelChange)="onPageSizeChange($event)"
+                      class="px-2 py-1.5 rounded-lg bg-white border border-gray-200 text-xs outline-none">
+                <option *ngFor="let size of pageSizeOptions" [ngValue]="size">{{ size }}</option>
+              </select>
+            </label>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" [disabled]="pageIndex() === 0 || loading()" (click)="goToPage(0)"
+                    class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">First</button>
+            <button type="button" [disabled]="pageIndex() === 0 || loading()" (click)="goToPage(pageIndex() - 1)"
+                    class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">Prev</button>
+            <span class="font-medium text-gray-700">Page {{ pageIndex() + 1 }} / {{ totalPages() }}</span>
+            <button type="button" [disabled]="pageIndex() + 1 >= totalPages() || loading()" (click)="goToPage(pageIndex() + 1)"
+                    class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">Next</button>
+            <button type="button" [disabled]="pageIndex() + 1 >= totalPages() || loading()" (click)="goToPage(totalPages() - 1)"
+                    class="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-100">Last</button>
+          </div>
+        </div>
       </div>
 
       <!-- Create Customer Modal -->
@@ -349,6 +362,9 @@ export class CustomersComponent implements OnInit, OnDestroy {
   total = signal(0);
   pageIndex = signal(0);
   pageSize = signal(25);
+  totalPages = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize()) || 1));
+  pageRangeStart = computed(() => this.total() === 0 ? 0 : this.pageIndex() * this.pageSize() + 1);
+  pageRangeEnd = computed(() => Math.min(this.total(), (this.pageIndex() + 1) * this.pageSize()));
 
   // New customer form variables
   editCustomerId: number | null = null;
@@ -409,10 +425,22 @@ export class CustomersComponent implements OnInit, OnDestroy {
   private handleCustomerResponse() {
     return {
       next: (res: CustomerListResponse) => {
+        const total = res.total ?? 0;
+        const limit = res.limit ?? this.pageSize();
+        const page = Math.max(1, res.page ?? 1);
+        const lastPage = Math.max(1, res.totalPages ?? (Math.ceil(total / (limit || 1)) || 1));
+
+        if (total > 0 && page > lastPage) {
+          this.pageIndex.set(lastPage - 1);
+          this.pageSize.set(limit);
+          this.reload$.next();
+          return;
+        }
+
         this.customers.set(res.customers ?? []);
-        this.total.set(res.total ?? 0);
-        this.pageIndex.set(Math.max(0, (res.page ?? 1) - 1));
-        this.pageSize.set(res.limit ?? 25);
+        this.total.set(total);
+        this.pageIndex.set(page - 1);
+        this.pageSize.set(limit);
         this.loading.set(false);
       },
       error: () => {
@@ -451,9 +479,18 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.search$.next();
   }
 
-  onPageChange(event: PageEvent): void {
-    this.pageIndex.set(event.pageIndex);
-    this.pageSize.set(event.pageSize);
+  onPageSizeChange(size: number | string) {
+    const nextSize = Number(size);
+    if (!Number.isFinite(nextSize) || nextSize === this.pageSize()) return;
+    this.pageSize.set(nextSize);
+    this.pageIndex.set(0);
+    this.reload$.next();
+  }
+
+  goToPage(index: number) {
+    const next = Math.min(this.totalPages() - 1, Math.max(0, index));
+    if (next === this.pageIndex()) return;
+    this.pageIndex.set(next);
     this.reload$.next();
   }
 

@@ -10,6 +10,15 @@ interface CostBreakdown {
   punch_cost: number;
 }
 
+interface MoneyBag {
+  material: number;
+  cutting: number;
+  punch: number;
+  bending: number;
+  work: number;
+  total: number;
+}
+
 interface ProfitFormulas {
   revenue: string;
   cost: string;
@@ -25,6 +34,16 @@ interface ProfitSummary {
   invoiced_jobs?: number;
   unbilled_jobs?: number;
   jobs_with_cost?: number;
+  got?: { billed_revenue: number; material: number; work: number };
+  invested?: MoneyBag;
+  wip?: MoneyBag;
+  material?: {
+    invested: number;
+    got: number;
+    profit: number;
+    customer_supplied: number;
+    wip: number;
+  };
   cost_breakdown: CostBreakdown;
   formulas?: ProfitFormulas;
 }
@@ -35,9 +54,16 @@ interface JobAnalysis {
   status: string;
   job_date?: string;
   invoiced?: boolean;
+  material_source?: 'own' | 'customer';
   revenue: number;
+  got?: number;
+  invested?: number;
+  material_invested?: number;
+  work_invested?: number;
+  material_got?: number;
   cost: number;
   profit: number;
+  actual_profit?: number | null;
   margin_percentage: number;
 }
 
@@ -76,7 +102,7 @@ function currentMonthRange(): { from: string; to: string } {
         <div>
           <h2 class="text-xl font-bold">Profitability & Margin Analysis</h2>
           <p class="text-xs text-gray-500 mt-1">
-            Billed Tax Invoice value versus factory job cost for the selected period.
+            Actual profit = money you billed − money you invested on those same invoiced jobs.
           </p>
         </div>
         <div class="relative">
@@ -92,104 +118,132 @@ function currentMonthRange(): { from: string; to: string } {
       </div>
 
       <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-2">
-        <p class="font-bold text-slate-800 uppercase tracking-wider text-[11px]">How these numbers are calculated</p>
+        <p class="font-bold text-slate-800 uppercase tracking-wider text-[11px]">How to read actual profit</p>
         <ul class="space-y-1.5 leading-relaxed">
-          <li><span class="font-semibold text-slate-800">Revenue:</span> {{ data()?.summary?.formulas?.revenue || 'Sum of Tax Invoice taxable amounts (excluding GST) for jobs in this period.' }}</li>
-          <li><span class="font-semibold text-slate-800">Production cost:</span> {{ data()?.summary?.formulas?.cost || 'Material + cutting + punch + bending from job charges, or production-report prices if charges are not saved.' }}</li>
-          <li><span class="font-semibold text-slate-800">Profit / margin:</span> {{ data()?.summary?.formulas?.profit || 'Revenue − production cost.' }} {{ data()?.summary?.formulas?.margin || '' }}</li>
+          <li><span class="font-semibold text-slate-800">You got:</span> Tax Invoice amount (ex-GST) billed to the customer.</li>
+          <li><span class="font-semibold text-slate-800">You invested:</span> Own-sheet material (weight × material rate) + cutting + punch + bending on those billed jobs. Customer-supplied sheets are not your money.</li>
+          <li><span class="font-semibold text-slate-800">Actual profit:</span> You got − you invested. Unbilled jobs are not counted as loss — that money is still in production.</li>
         </ul>
-        <p class="text-[11px] text-slate-500">
-          Job cost formula:
-          <span class="font-mono text-slate-700">
-            Material kg = L × B × thickness × density / 1,000,000;
-            Material ₹ = kg × material rate;
-            Cutting ₹ = cut length (mm) × thickness × cutting rate;
-            Punch ₹ = punch count;
-            Total = material + cutting + punch + bending
-          </span>
-        </p>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-gray-900">
         <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-2">
-          <p class="text-xs text-gray-500 font-semibold uppercase tracking-wider">Billed Revenue (ex-GST)</p>
-          <h3 class="text-3xl font-extrabold text-emerald-600">₹{{ formatMoney(data()?.summary?.total_revenue) }}</h3>
+          <p class="text-xs text-gray-500 font-semibold uppercase tracking-wider">You got (billed)</p>
+          <h3 class="text-3xl font-extrabold text-emerald-600">₹{{ formatMoney(summary()?.total_revenue) }}</h3>
           <p class="text-[10px] text-gray-500">
-            {{ data()?.summary?.invoiced_jobs || 0 }} invoiced jobs in this period
+            {{ summary()?.invoiced_jobs || 0 }} invoiced jobs in this period
           </p>
         </div>
 
         <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-2">
-          <p class="text-xs text-gray-500 font-semibold uppercase tracking-wider">Production Cost</p>
-          <h3 class="text-3xl font-extrabold text-rose-500">₹{{ formatMoney(data()?.summary?.total_cost) }}</h3>
+          <p class="text-xs text-gray-500 font-semibold uppercase tracking-wider">You invested (on billed jobs)</p>
+          <h3 class="text-3xl font-extrabold text-rose-500">₹{{ formatMoney(summary()?.invested?.total ?? summary()?.total_cost) }}</h3>
           <p class="text-[10px] text-gray-500">
-            Material + cutting + punch + bending
-            @if ((data()?.summary?.unbilled_jobs || 0) > 0) {
-              <span> • {{ data()?.summary?.unbilled_jobs }} jobs not invoiced yet</span>
-            }
+            Material ₹{{ formatMoney(summary()?.invested?.material) }}
+            + work ₹{{ formatMoney(summary()?.invested?.work) }}
           </p>
         </div>
 
         <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-2">
-          <p class="text-xs text-gray-500 font-semibold uppercase tracking-wider">Gross Profit</p>
-          <h3 class="text-3xl font-extrabold" [class.text-teal-600]="(data()?.summary?.net_profit || 0) >= 0" [class.text-rose-600]="(data()?.summary?.net_profit || 0) < 0">
-            ₹{{ formatMoney(data()?.summary?.net_profit) }}
-            <span class="text-xs font-semibold text-gray-500">({{ (data()?.summary?.profit_margin_pct || 0).toFixed(1) }}% margin)</span>
+          <p class="text-xs text-gray-500 font-semibold uppercase tracking-wider">Actual profit</p>
+          <h3 class="text-3xl font-extrabold" [class.text-teal-600]="(summary()?.net_profit || 0) >= 0" [class.text-rose-600]="(summary()?.net_profit || 0) < 0">
+            ₹{{ formatMoney(summary()?.net_profit) }}
+            <span class="text-xs font-semibold text-gray-500">({{ (summary()?.profit_margin_pct || 0).toFixed(1) }}% margin)</span>
           </h3>
-          <p class="text-[10px] text-gray-500">Revenue minus production cost</p>
+          <p class="text-[10px] text-gray-500">Billed revenue minus your investment on those jobs</p>
         </div>
       </div>
 
+      @if ((summary()?.unbilled_jobs || 0) > 0) {
+        <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <p class="font-bold text-xs uppercase tracking-wider text-amber-800">Still in production (not billed)</p>
+            <p class="text-xs mt-1">
+              {{ summary()?.unbilled_jobs }} jobs have cost sitting with you. This is not a loss until you invoice them.
+            </p>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="text-lg font-extrabold">₹{{ formatMoney(summary()?.wip?.total) }}</p>
+            <p class="text-[11px] text-amber-800">
+              Material ₹{{ formatMoney(summary()?.wip?.material) }}
+              · Work ₹{{ formatMoney(summary()?.wip?.work) }}
+            </p>
+          </div>
+        </div>
+      }
+
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-5">
-          <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3">Cost Component Distribution</h3>
-          <p class="text-[11px] text-gray-500 -mt-2">These four lines add up to production cost.</p>
+          <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3">Material: you invest vs you get</h3>
+          <p class="text-[11px] text-gray-500 -mt-2">
+            Own sheets only. Customer-supplied material is not your investment.
+          </p>
 
+          <div class="space-y-3 text-xs">
+            <div class="flex justify-between font-semibold">
+              <span class="text-gray-500">Material you invested</span>
+              <span class="text-rose-600">₹{{ formatMoney(summary()?.material?.invested) }}</span>
+            </div>
+            <div class="flex justify-between font-semibold">
+              <span class="text-gray-500">Material you got back (from invoices)</span>
+              <span class="text-emerald-600">₹{{ formatMoney(summary()?.material?.got) }}</span>
+            </div>
+            <div class="flex justify-between font-bold border-t border-gray-100 pt-2">
+              <span>Material profit</span>
+              <span [class.text-teal-600]="(summary()?.material?.profit || 0) >= 0" [class.text-rose-600]="(summary()?.material?.profit || 0) < 0">
+                ₹{{ formatMoney(summary()?.material?.profit) }}
+              </span>
+            </div>
+            @if ((summary()?.material?.customer_supplied || 0) > 0) {
+              <p class="text-[11px] text-gray-500 pt-1">
+                Customer sheets (not your money): ₹{{ formatMoney(summary()?.material?.customer_supplied) }}
+              </p>
+            }
+            @if ((summary()?.material?.wip || 0) > 0) {
+              <p class="text-[11px] text-amber-700">
+                Own-sheet material still in unbilled jobs: ₹{{ formatMoney(summary()?.material?.wip) }}
+              </p>
+            }
+          </div>
+
+          <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3 pt-2">Work invested on billed jobs</h3>
           <div class="space-y-4 text-xs text-gray-500">
             <div class="space-y-1.5">
               <div class="flex justify-between font-semibold">
-                <span>Material / sheet cost</span>
-                <span class="text-gray-900">₹{{ formatMoney(data()?.summary?.cost_breakdown?.sheet_cost) }}</span>
+                <span>Cutting length</span>
+                <span class="text-gray-900">₹{{ formatMoney(summary()?.invested?.cutting) }}</span>
               </div>
               <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
-                <div class="bg-amber-500 h-full rounded-full" [style.width]="calcPct(data()?.summary?.cost_breakdown?.sheet_cost) + '%'"></div>
+                <div class="bg-cyan-500 h-full rounded-full" [style.width]="calcPct(summary()?.invested?.cutting) + '%'"></div>
               </div>
             </div>
-
             <div class="space-y-1.5">
               <div class="flex justify-between font-semibold">
-                <span>Cutting length cost</span>
-                <span class="text-gray-900">₹{{ formatMoney(data()?.summary?.cost_breakdown?.cutting_cost) }}</span>
+                <span>Bending / machine &amp; gas</span>
+                <span class="text-gray-900">₹{{ formatMoney(summary()?.invested?.bending) }}</span>
               </div>
               <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
-                <div class="bg-cyan-500 h-full rounded-full" [style.width]="calcPct(data()?.summary?.cost_breakdown?.cutting_cost) + '%'"></div>
+                <div class="bg-indigo-500 h-full rounded-full" [style.width]="calcPct(summary()?.invested?.bending) + '%'"></div>
               </div>
             </div>
-
-            <div class="space-y-1.5">
-              <div class="flex justify-between font-semibold">
-                <span>Bending / machine & gas</span>
-                <span class="text-gray-900">₹{{ formatMoney(data()?.summary?.cost_breakdown?.working_cost) }}</span>
-              </div>
-              <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
-                <div class="bg-indigo-500 h-full rounded-full" [style.width]="calcPct(data()?.summary?.cost_breakdown?.working_cost) + '%'"></div>
-              </div>
-            </div>
-
             <div class="space-y-1.5">
               <div class="flex justify-between font-semibold">
                 <span>Punch / piercing</span>
-                <span class="text-gray-900">₹{{ formatMoney(data()?.summary?.cost_breakdown?.punch_cost) }}</span>
+                <span class="text-gray-900">₹{{ formatMoney(summary()?.invested?.punch) }}</span>
               </div>
               <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
-                <div class="bg-purple-500 h-full rounded-full" [style.width]="calcPct(data()?.summary?.cost_breakdown?.punch_cost) + '%'"></div>
+                <div class="bg-purple-500 h-full rounded-full" [style.width]="calcPct(summary()?.invested?.punch) + '%'"></div>
               </div>
+            </div>
+            <div class="flex justify-between font-semibold pt-1 border-t border-gray-100">
+              <span>Work you got back</span>
+              <span class="text-emerald-600">₹{{ formatMoney(summary()?.got?.work) }}</span>
             </div>
           </div>
         </div>
 
         <div class="lg:col-span-2 p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-4">
-          <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3">Job Profitability Ledger</h3>
+          <h3 class="font-bold text-sm text-gray-900 border-b border-gray-200 pb-3">Job profitability ledger</h3>
 
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs border-collapse">
@@ -197,10 +251,10 @@ function currentMonthRange(): { from: string; to: string } {
                 <tr class="text-gray-500 border-b border-gray-200">
                   <th class="py-2.5">Job Card</th>
                   <th class="py-2.5">Customer</th>
-                  <th class="py-2.5">Billing</th>
-                  <th class="py-2.5 text-right">Revenue (₹)</th>
-                  <th class="py-2.5 text-right">Cost (₹)</th>
-                  <th class="py-2.5 text-right">Profit</th>
+                  <th class="py-2.5">Sheet</th>
+                  <th class="py-2.5 text-right">You got (₹)</th>
+                  <th class="py-2.5 text-right">You invested (₹)</th>
+                  <th class="py-2.5 text-right">Actual profit</th>
                 </tr>
               </thead>
               <tbody>
@@ -209,20 +263,29 @@ function currentMonthRange(): { from: string; to: string } {
                   <td class="py-3 font-semibold text-gray-900">{{ job.company_name }}</td>
                   <td class="py-3">
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
-                          [ngClass]="job.invoiced ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'">
-                      {{ job.invoiced ? 'Invoiced' : 'Not billed' }}
+                          [ngClass]="job.material_source === 'customer' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-700'">
+                      {{ job.material_source === 'customer' ? 'Customer' : 'Own' }}
                     </span>
                   </td>
-                  <td class="py-3 text-right">₹{{ job.revenue.toFixed(2) }}</td>
-                  <td class="py-3 text-right text-rose-500">₹{{ job.cost.toFixed(2) }}</td>
-                  <td class="py-3 text-right font-bold" [class.text-emerald-600]="job.profit >= 0" [class.text-rose-600]="job.profit < 0">
-                    ₹{{ job.profit.toFixed(2) }}
-                    <span class="text-[10px] text-gray-500 font-medium" *ngIf="job.invoiced">
-                      ({{ job.margin_percentage.toFixed(1) }}%)
-                    </span>
-                    <span class="text-[10px] text-gray-400 font-medium" *ngIf="!job.invoiced">
-                      (pending invoice)
-                    </span>
+                  <td class="py-3 text-right">₹{{ (job.got ?? job.revenue).toFixed(2) }}</td>
+                  <td class="py-3 text-right text-rose-500">
+                    ₹{{ (job.invested ?? job.cost).toFixed(2) }}
+                    <div class="text-[10px] text-gray-400 font-medium">
+                      Mat ₹{{ (job.material_invested || 0).toFixed(2) }}
+                    </div>
+                  </td>
+                  <td class="py-3 text-right font-bold">
+                    <ng-container *ngIf="job.invoiced; else pendingProfit">
+                      <span [class.text-emerald-600]="(job.actual_profit ?? job.profit) >= 0" [class.text-rose-600]="(job.actual_profit ?? job.profit) < 0">
+                        ₹{{ (job.actual_profit ?? job.profit).toFixed(2) }}
+                      </span>
+                      <span class="text-[10px] text-gray-500 font-medium">
+                        ({{ job.margin_percentage.toFixed(1) }}%)
+                      </span>
+                    </ng-container>
+                    <ng-template #pendingProfit>
+                      <span class="text-[10px] text-amber-700 font-semibold">Pending invoice</span>
+                    </ng-template>
                   </td>
                 </tr>
                 <tr *ngIf="!jobs().length && !loading()">
@@ -271,8 +334,14 @@ export class ProfitAnalysisComponent implements OnInit {
   startDate = currentMonthRange().from;
   endDate = currentMonthRange().to;
 
+  readonly summary = computed(() => this.data()?.summary ?? null);
+
   readonly breakdownTotal = computed(() => {
-    const breakdown = this.data()?.summary?.cost_breakdown;
+    const invested = this.summary()?.invested;
+    if (invested) {
+      return (invested.material || 0) + (invested.work || 0);
+    }
+    const breakdown = this.summary()?.cost_breakdown;
     if (!breakdown) return 0;
     return (breakdown.sheet_cost || 0)
       + (breakdown.cutting_cost || 0)
@@ -346,7 +415,7 @@ export class ProfitAnalysisComponent implements OnInit {
   }
 
   calcPct(val?: number): number {
-    const total = this.breakdownTotal() || this.data()?.summary?.total_cost || 0;
+    const total = this.breakdownTotal() || this.summary()?.total_cost || 0;
     if (total === 0 || !val) return 0;
     return Math.min(100, (val / total) * 100);
   }
