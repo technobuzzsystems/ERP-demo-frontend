@@ -2299,6 +2299,13 @@ export class JobCardDetailComponent implements OnInit {
   }
 
   viewInvoice(invoice: any) {
+    if (this.isChallan(invoice)) {
+      this.router.navigate(['/print-challan', this.jobCard()?.id], {
+        queryParams: { invoice: invoice.invoice_number }
+      });
+      return;
+    }
+
     if (invoice?.id && !invoice.customer) {
       this.api.get<any>(`invoices/${invoice.id}`).subscribe({
         next: (full) => {
@@ -2320,18 +2327,29 @@ export class JobCardDetailComponent implements OnInit {
 
   printSelectedDocument(): void {
     const invoice = this.selectedInvoice();
-    this.printTarget.set(this.isChallan(invoice) ? 'challan' : 'invoice');
+    if (this.isChallan(invoice)) {
+      this.router.navigate(['/print-challan', this.jobCard()?.id], {
+        queryParams: { invoice: invoice?.invoice_number }
+      });
+      return;
+    }
+    this.printTarget.set('invoice');
     setTimeout(() => window.print(), 150);
   }
 
   printDocument(invoice?: any): void {
     if (invoice) {
+      if (this.isChallan(invoice)) {
+        this.router.navigate(['/print-challan', this.jobCard()?.id], {
+          queryParams: { invoice: invoice.invoice_number }
+        });
+        return;
+      }
       this.selectedInvoice.set(invoice);
-      this.printTarget.set(this.isChallan(invoice) ? 'challan' : 'invoice');
+      this.printTarget.set('invoice');
       setTimeout(() => window.print(), 150);
       return;
     }
-
     this.printTarget.set('job-card');
     setTimeout(() => window.print(), 150);
   }

@@ -1,26 +1,24 @@
 /* ================================================================
-   Delivery Challan — Professional UI Styles
-   UI presentation only. No business logic modified.
+   Delivery Challan - Exact A4 Template Match
    ================================================================ */
 
-/* Screen wrapper — centres and constrains the doc card */
 :host {
-  display: block;
-  font-family: "Segoe UI", Arial, Helvetica, sans-serif;
-  color: #111;
+  display: flex;
+  justify-content: center;
+  font-family: Arial, sans-serif;
+  color: #333;
   font-size: 13px;
 }
 
-/* ===== DOCUMENT CARD ===== */
 .challan-doc {
-  width: 100%;
-  max-width: 100%;
-  margin: 0 auto;
+  width: 210mm;
+  min-height: 297mm;
   background: #fff;
-  border: 2px solid #222;
-  border-radius: 2px;
+  border: 1px solid #333;
   box-sizing: border-box;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  margin: 0 auto;
 }
 
 /* ===== HEADER ===== */
@@ -28,9 +26,8 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  padding: 16px 20px 14px;
-  border-bottom: 2px solid #222;
-  gap: 16px;
+  padding: 15px;
+  border-bottom: 1px solid #333;
 }
 
 .company-block {
@@ -38,238 +35,184 @@
 }
 
 .company-name {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0.3px;
-  margin-bottom: 4px;
-  color: #111;
+  font-size: 22px;
+  font-weight: normal;
+  color: #444;
+  margin-bottom: 6px;
 }
 
 .company-addr {
-  font-size: 11.5px;
-  line-height: 1.6;
-  color: #333;
+  font-size: 12px;
+  color: #444;
+  line-height: 1.5;
 }
 
 .challan-title-block {
-  display: flex;
-  align-items: center;
-  padding-top: 4px;
+  padding-top: 10px;
+  padding-right: 15px;
 }
 
 .challan-title {
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: 2px;
+  font-size: 18px;
   text-transform: uppercase;
-  border: 2px solid #222;
-  padding: 6px 14px;
+  color: #444;
   white-space: nowrap;
-  color: #111;
 }
 
-/* ===== CUSTOMER + INFO TABLE SECTION ===== */
+/* ===== CUSTOMER + INFO TABLE ===== */
 .info-section {
   display: flex;
-  border-bottom: 2px solid #222;
-  min-height: 140px;
+  border-bottom: 1px solid #333;
 }
 
 .customer-block {
   flex: 1;
-  padding: 12px 16px;
-  border-right: 2px solid #222;
+  padding: 15px;
+  border-right: 1px solid #333;
 }
 
 .customer-ms-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: #555;
-  margin-bottom: 3px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  font-size: 12px;
+  color: #333;
+  margin-bottom: 4px;
 }
 
 .customer-name {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #111;
+  font-size: 13px;
+  color: #333;
   margin-bottom: 4px;
-  line-height: 1.4;
+  text-transform: uppercase;
 }
 
 .customer-addr {
-  font-size: 11.5px;
-  line-height: 1.6;
+  font-size: 13px;
   color: #333;
+  line-height: 1.5;
+  text-transform: uppercase;
 }
 
-/* ===== INFO TABLE (right side) ===== */
+.info-table-wrapper {
+  width: 280px;
+  min-width: 280px;
+}
+
 .info-table {
-  width: 300px;
-  min-width: 300px;
-  border-collapse: collapse;
-  font-size: 11.5px;
-  align-self: stretch;
-}
-
-.info-table tbody tr {
-  border-bottom: 1px solid #bbb;
-}
-
-.info-table tbody tr.last-info-row {
-  border-bottom: none;
-}
-
-.info-label {
-  padding: 6px 10px 6px 8px;
-  border-right: 1px solid #bbb;
-  font-weight: 600;
-  white-space: nowrap;
-  background: #f7f7f7;
-  width: 110px;
-  text-align: right;
-  color: #333;
-  font-size: 11px;
-}
-
-.info-value {
-  padding: 6px 10px;
-  color: #111;
-  font-size: 12px;
-}
-
-.bold-value {
-  font-weight: 700;
-  font-size: 12.5px;
-  color: #000;
-}
-
-/* ===== ITEM TABLE ===== */
-.item-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 12px;
 }
 
-.item-table thead {
-  background: #f0f0f0;
+.info-table tbody tr {
+  border-bottom: 1px solid #333;
 }
-
-.item-table thead tr {
-  border-top: 1px solid #bbb;
-  border-bottom: 2px solid #222;
-}
-
-.item-table thead th {
-  padding: 8px 10px;
-  font-weight: 700;
-  font-size: 11.5px;
-  letter-spacing: 0.3px;
-  text-align: center;
-  border-right: 1px solid #bbb;
-  text-transform: uppercase;
-}
-
-.item-table thead th:last-child,
-.item-table tbody td:last-child {
-  border-right: none;
-}
-
-.col-sr    { width: 52px;  }
-.col-desc  { }
-.col-qty   { width: 100px; }
-.col-price { width: 100px; }
-.col-amt   { width: 110px; }
-
-/* Item row */
-.item-row td {
-  padding: 10px 10px;
-  border-right: 1px solid #ccc;
-  border-bottom: 1px solid #e0e0e0;
-  vertical-align: top;
-}
-
-/* Spacer row — natural padding below items */
-.spacer-row td {
-  height: 60px;
+.info-table tbody tr:last-child {
   border-bottom: none;
 }
 
+.info-label {
+  padding: 6px 8px;
+  border-right: 1px solid #333;
+  white-space: nowrap;
+  text-align: right;
+  width: 120px;
+  text-transform: uppercase;
+  color: #555;
+}
+
+.info-value {
+  padding: 6px 8px;
+  color: #333;
+}
+
+/* ===== ITEM TABLE ===== */
+.items-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.item-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  height: 100%;
+}
+
+.item-table thead tr {
+  border-bottom: 1px solid #333;
+}
+
+.item-table th, .item-table td {
+  padding: 8px 10px;
+  border-right: 1px solid #333;
+  vertical-align: top;
+}
+.item-table th:last-child, .item-table td:last-child {
+  border-right: none;
+}
+
+.item-table th {
+  font-weight: normal;
+  color: #444;
+  text-align: center;
+}
+
+.col-sr { width: 50px; text-align: center; }
+.col-desc { }
+.col-qty { width: 80px; text-align: center; }
+.col-price { width: 80px; text-align: center; }
+.col-amt { width: 100px; text-align: center; }
+
 .td-center { text-align: center; }
-.td-right  { text-align: right; }
+.td-right { text-align: right; }
 
 .desc-main {
-  font-weight: 600;
-  margin-bottom: 3px;
-  line-height: 1.4;
+  font-weight: normal;
+  margin-bottom: 4px;
+  line-height: 1.5;
 }
 
 .desc-sub {
   font-size: 11px;
-  color: #444;
+  color: #555;
   line-height: 1.5;
   white-space: pre-wrap;
 }
 
+/* Spacer row forces vertical lines down */
+.spacer-row td {
+  height: 100%; /* Important: takes remaining vertical space */
+  border-bottom: none !important;
+}
+
 /* ===== FOOTER ===== */
 .challan-footer {
-  border-top: 2px solid #222;
+  border-top: 1px solid #333;
 }
 
 .footer-sig-row {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  padding: 14px 20px 12px;
-  border-bottom: 1px solid #bbb;
+  padding: 25px 15px 5px;
 }
 
-.receiver-block,
-.company-block-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.sig-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
+.sig-left, .sig-right {
+  font-size: 12px;
   text-transform: uppercase;
   color: #333;
 }
 
-.sig-line {
-  width: 180px;
-  border-bottom: 1.5px solid #555;
-}
-
-.company-sig {
-  font-size: 11.5px;
-  font-weight: 700;
-  text-align: right;
-  color: #111;
-}
-
-.auth-sig-line {
-  width: 200px;
-  border-bottom: 1.5px solid #555;
-  align-self: flex-end;
-}
-
 .footer-thankyou {
   text-align: center;
-  font-weight: 700;
-  font-size: 12.5px;
-  letter-spacing: 1px;
-  padding: 8px 16px;
-  color: #111;
-  background: #f7f7f7;
+  font-size: 12px;
+  padding: 8px;
+  border-top: 1px solid #333;
+  text-transform: uppercase;
+  color: #333;
 }
 
 /* ================================================================
-   PRINT STYLES — Only the challan document prints, nothing else
+   PRINT STYLES
    ================================================================ */
 @media print {
   :host {
@@ -280,38 +223,12 @@
   .challan-doc {
     max-width: 100% !important;
     width: 100% !important;
+    min-height: 100vh !important; /* Let print CSS handle height natively */
     margin: 0 !important;
     padding: 0 !important;
-    border: 1.5px solid #000 !important;
+    border: 1px solid #000 !important;
     box-shadow: none !important;
     border-radius: 0 !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-
-  .challan-header-row {
-    padding: 12px 16px 10px;
-  }
-
-  .company-name {
-    font-size: 16pt;
-  }
-
-  .challan-title {
-    font-size: 13pt;
-  }
-
-  .info-table {
-    width: 260px;
-    min-width: 260px;
-  }
-
-  .spacer-row td {
-    height: 40px;
-  }
-
-  .footer-thankyou {
-    background: #f0f0f0 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

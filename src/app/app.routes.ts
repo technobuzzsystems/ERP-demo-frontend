@@ -482,6 +482,13 @@ export const routes: Routes = [
           import('./features/email/pages/email-history/email-history.component').then(
             m => m.EmailHistoryComponent
           )
+      },
+      {
+        path: 'print-challan/:id',
+        loadComponent: () =>
+          import('./features/dispatch-workflow/pages/challan-print-page/challan-print-page.component').then(
+            m => m.ChallanPrintPageComponent
+          )
       }
     ]
   },

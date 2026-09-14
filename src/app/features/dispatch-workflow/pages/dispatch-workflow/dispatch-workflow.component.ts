@@ -302,9 +302,10 @@ export class DispatchWorkflowComponent implements OnInit, OnDestroy {
   }
 
   openChallanPrintDialog(job: any): void {
-    this.challanPrintTargetJob.set(job);
-    this.showChallanPrintDialog.set(true);
-    setTimeout(() => this.printActiveDialog('challan-print-area'), 300);
+    const challanInvoice = job?.invoices?.find((i: any) => i.invoice_type === 'Delivery Challan');
+    this.router.navigate(['/print-challan', job.id], {
+      queryParams: challanInvoice ? { invoice: challanInvoice.invoice_number } : {}
+    });
   }
 
   closeChallanPrintDialog(): void {
