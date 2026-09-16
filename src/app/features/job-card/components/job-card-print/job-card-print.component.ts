@@ -40,6 +40,13 @@ export class JobCardPrintComponent {
     return value ? 'Yes' : 'No';
   }
 
+  withMaterialDisplay(): string {
+    // with_material = true means customer provided material → display as 'No' (company NOT providing)
+    // with_material = false means company provides material → display as 'Yes'
+    return this.jobCard.with_material ? 'No' : 'Yes';
+  }
+
+
   thicknessDisplay(): string {
     const n = Number(this.jobCard.thickness_mm);
     if (!Number.isFinite(n)) return '—';

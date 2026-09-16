@@ -23,7 +23,7 @@
     <span class="jc-titlebar-meta">
       {{ jobCard.with_po ? 'With PO' : 'Without PO' }}
       <span class="jc-dot">·</span>
-      {{ jobCard.with_material ? 'With Material' : 'Without Material' }}
+      {{ withMaterialDisplay() === 'Yes' ? 'With Material' : 'Without Material' }}
     </span>
   </div>
 
@@ -80,7 +80,7 @@
         </div>
         <div class="jc-row">
           <span>With Material</span>
-          <strong>{{ yesNo(jobCard.with_material) }}</strong>
+          <strong>{{ withMaterialDisplay() }}</strong>
         </div>
       </div>
     </section>
