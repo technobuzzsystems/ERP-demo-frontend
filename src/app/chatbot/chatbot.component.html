@@ -9,13 +9,26 @@
         <div class="flex items-center gap-2">
           <span class="material-symbols-outlined text-emerald-400">robot_2</span>
           <div>
-            <h3 class="font-semibold text-sm">ERP Assistant</h3>
-            <p class="text-[10px] text-slate-300">Admin Mode</p>
+            <h3 class="font-semibold text-sm">{{ t().assistantName }}</h3>
+            <p class="text-[10px] text-slate-300">{{ t().adminMode }}</p>
           </div>
         </div>
-        <button (click)="toggleChat()" class="text-slate-300 hover:text-white transition-colors rounded-full p-1 hover:bg-white/10">
-          <span class="material-symbols-outlined text-lg">close</span>
-        </button>
+        
+        <div class="flex items-center gap-2">
+          <!-- Language Selector -->
+          <select 
+            [(ngModel)]="chatService.selectedLanguage" 
+            class="bg-slate-700 text-white text-xs rounded border border-slate-600 px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-emerald-400 cursor-pointer"
+          >
+            @for (lang of supportedLanguages; track lang.code) {
+              <option [value]="lang.code">{{ lang.nativeName }}</option>
+            }
+          </select>
+
+          <button (click)="toggleChat()" class="text-slate-300 hover:text-white transition-colors rounded-full p-1 hover:bg-white/10">
+            <span class="material-symbols-outlined text-lg">close</span>
+          </button>
+        </div>
       </div>
 
       <!-- Messages Area -->
@@ -40,17 +53,64 @@
         }
       </div>
 
+      <!-- Voice Status Area -->
+      @if (voiceState() !== 'idle') {
+        <div class="px-4 py-2 bg-slate-50 text-xs font-medium flex items-center justify-between border-t border-slate-200"
+             [ngClass]="{'text-red-500': voiceState() === 'error', 'text-blue-600': voiceState() === 'listening' || voiceState() === 'speaking', 'text-slate-500': voiceState() === 'processing'}">
+          
+          <div class="flex items-center gap-2">
+            @if (voiceState() === 'listening') {
+              <span class="relative flex h-2 w-2">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
+              </span>
+              <span>{{ t().listening }}</span>
+            }
+            @if (voiceState() === 'processing') {
+              <span class="material-symbols-outlined text-[14px] animate-spin">sync</span>
+              <span>{{ t().thinking }}</span>
+            }
+            @if (voiceState() === 'speaking') {
+              <span class="material-symbols-outlined text-[14px] animate-pulse">volume_up</span>
+              <span>{{ t().speaking }}</span>
+            }
+            @if (voiceState() === 'error') {
+              <span class="material-symbols-outlined text-[14px]">error</span>
+              <span>{{ voiceError() }}</span>
+            }
+          </div>
+
+          @if (voiceState() === 'speaking') {
+            <button (click)="stopSpeaking()" class="text-slate-400 hover:text-red-500 flex items-center gap-1 transition-colors">
+              <span class="material-symbols-outlined text-[14px]">stop_circle</span> {{ t().stop }}
+            </button>
+          }
+        </div>
+      }
+
       <!-- Input Area -->
       <div class="p-3 bg-white border-t border-slate-100">
         <form (ngSubmit)="sendMessage()" class="relative flex items-center">
+          
+          <!-- Voice Toggle Button -->
+          <button 
+            type="button"
+            (click)="toggleVoice()"
+            class="absolute left-1 w-8 h-8 flex items-center justify-center rounded-full transition-colors z-10"
+            [ngClass]="voiceState() === 'speaking' ? 'text-red-500 hover:bg-red-50' : (voiceState() === 'listening' ? 'bg-blue-100 text-blue-600 animate-pulse' : 'text-slate-400 hover:text-blue-600 hover:bg-slate-100')">
+            <span class="material-symbols-outlined text-[18px]">
+              {{ voiceState() === 'speaking' ? 'stop' : (voiceState() === 'listening' ? 'mic' : 'mic_none') }}
+            </span>
+          </button>
+
           <input 
             type="text" 
             name="message"
             [(ngModel)]="newMessage" 
-            placeholder="Ask about job cards, clients..." 
-            class="w-full bg-slate-50 border border-slate-200 text-sm rounded-full pl-4 pr-12 py-2.5 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder:text-slate-400"
+            [placeholder]="t().askPlaceholder" 
+            class="w-full bg-slate-50 border border-slate-200 text-sm rounded-full pl-10 pr-10 py-2.5 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder:text-slate-400"
             autocomplete="off"
-            [disabled]="isTyping()"
+            [disabled]="isTyping() || voiceState() === 'listening'"
           >
           <button 
             type="submit" 
