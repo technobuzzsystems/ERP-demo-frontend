@@ -8,6 +8,7 @@ import { isDesignerRole, hasOperationalPermissions, canViewJobCharges } from '..
 import { Router, RouterLink } from '@angular/router';
 import { DesignerDashboardComponent } from './designer-dashboard';
 import { OperatorDashboardComponent } from './operator-dashboard';
+import { ChatbotComponent } from '../../chatbot/chatbot.component';
 
 interface JobCardItem {
   id: number;
@@ -167,7 +168,7 @@ function formatDisplayDate(value: string): string {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, DesignerDashboardComponent, OperatorDashboardComponent],
+  imports: [CommonModule, FormsModule, RouterLink, DesignerDashboardComponent, OperatorDashboardComponent, ChatbotComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (isDesigner()) {
@@ -1158,6 +1159,10 @@ function formatDisplayDate(value: string): string {
           </div>
         </div>
 
+        <!-- Chatbot Widget -->
+        @if (isAdmin()) {
+          <app-chatbot></app-chatbot>
+        }
       </div>
     }
   `
