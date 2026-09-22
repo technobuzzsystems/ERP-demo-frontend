@@ -169,7 +169,7 @@ interface POLineItem {
                 </span>
               </div>
               <div class="text-[12px] text-slate-500">
-                123 Industrial Estate, Pune · GSTIN: 27AAAAA0000A1Z5 · {{ selectedPODetails().po_date | date:'dd MMM yyyy' }}
+                Sr. No. 24, Pasalkar Ind. Estate, Nanded, Pune &ndash; 411068 &middot; GSTIN: 27AAAAA0000A1Z5 &middot; {{ selectedPODetails().po_date | date:'dd MMM yyyy' }}
               </div>
             </div>
             <div class="flex items-center gap-2 no-print">
@@ -193,18 +193,27 @@ interface POLineItem {
               <!-- Buyer -->
               <div>
                 <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Buyer</div>
-                <div class="font-semibold text-slate-900">Hindustan Laser</div>
-                <div class="text-slate-600 mt-0.5">Pune, Maharashtra</div>
+                <div class="font-semibold text-slate-900">HINDUSTAN LASER</div>
+                <div class="text-slate-600 mt-0.5">Sr. No. 24, Pasalkar Ind. Estate, Near Nanded City Technical Office,</div>
+                <div class="text-slate-600">Nanded, Pune &ndash; 411068</div>
+                <div class="text-slate-600">Design: 9588428696 &middot; hindustanlaser7&#64;gmail.com</div>
                 <div class="text-slate-600">GSTIN: <span class="font-medium text-slate-800">27AAAAA0000A1Z5</span></div>
               </div>
               <!-- Supplier -->
               <div>
                 <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Supplier</div>
-                <div class="font-semibold text-slate-900">{{ selectedPODetails().vendor?.vendor_name }} <span class="text-slate-400 font-normal">· {{ selectedPODetails().vendor?.vendor_code }}</span></div>
+                <div class="font-semibold text-slate-900">{{ selectedPODetails().vendor?.vendor_name }} <span class="text-slate-400 font-normal">&middot; {{ selectedPODetails().vendor?.vendor_code }}</span></div>
+                <div class="text-slate-600 mt-0.5" *ngIf="selectedPODetails().vendor?.address">
+                  {{ selectedPODetails().vendor?.address }}
+                  <span *ngIf="selectedPODetails().vendor?.city || selectedPODetails().vendor?.state">
+                    <br>{{ selectedPODetails().vendor?.city }}<span *ngIf="selectedPODetails().vendor?.city && selectedPODetails().vendor?.state">, </span>{{ selectedPODetails().vendor?.state }}
+                  </span>
+                </div>
+                <div class="text-slate-600 mt-0.5" *ngIf="selectedPODetails().vendor?.gst_number">GSTIN: <span class="font-medium text-slate-800">{{ selectedPODetails().vendor?.gst_number }}</span></div>
                 <div class="text-slate-600 mt-0.5" *ngIf="selectedPODetails().vendor?.contact_person">Attn: {{ selectedPODetails().vendor?.contact_person }}</div>
                 <div class="text-slate-600">
                   <span *ngIf="selectedPODetails().vendor?.mobile">{{ selectedPODetails().vendor?.mobile }}</span>
-                  <span *ngIf="selectedPODetails().vendor?.mobile && selectedPODetails().vendor?.email"> · </span>
+                  <span *ngIf="selectedPODetails().vendor?.mobile && selectedPODetails().vendor?.email"> &middot; </span>
                   <a *ngIf="selectedPODetails().vendor?.email" href="mailto:{{ selectedPODetails().vendor?.email }}" class="text-blue-600 hover:underline">{{ selectedPODetails().vendor?.email }}</a>
                 </div>
               </div>
