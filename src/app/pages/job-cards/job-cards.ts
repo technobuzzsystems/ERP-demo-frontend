@@ -1365,7 +1365,7 @@ export class JobCardsComponent implements OnInit, OnDestroy {
             autoTable(doc, {
               head: [
                 [
-                  { content: 'HINDUSTAN LASER', colSpan: 3, styles: { halign: 'center', fontStyle: 'bold' } },
+                  { content: 'LASER ERP', colSpan: 3, styles: { halign: 'center', fontStyle: 'bold' } },
                   { content: 'DATE', styles: { halign: 'center', fontStyle: 'bold' } },
                   { content: formattedDate, colSpan: 2, styles: { halign: 'center', fontStyle: 'bold' } },
                   { content: 'DAILY PRODUCTION REPORT', colSpan: 9, styles: { halign: 'center', fontStyle: 'bold' } }
