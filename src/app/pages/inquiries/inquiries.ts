@@ -298,7 +298,6 @@ interface InquiryListResponse {
         </div>
 
         <div class="flex-1 overflow-y-auto p-6 space-y-6">
-          
           <!-- Inquiry Details -->
           <div>
             <h3 class="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest border-b border-slate-200 pb-1 mb-3">Inquiry Details</h3>

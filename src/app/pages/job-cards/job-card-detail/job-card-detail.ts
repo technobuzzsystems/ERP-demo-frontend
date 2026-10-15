@@ -1870,7 +1870,7 @@ export class JobCardDetailComponent implements OnInit {
     }
 
     this.uploadingAttachment = true;
-    if (uploadType === 'PRODUCTION_REPORT') {
+    if (uploadType === 'PRODUCTION_REPORT' || valid.some((f) => f.name.toLowerCase().endsWith('.lst'))) {
       this.parsingProductionReport.set(true);
       this.costBreakdownErrors.set([]);
     }
@@ -1885,7 +1885,7 @@ export class JobCardDetailComponent implements OnInit {
         input.value = '';
         this.uploadingAttachment = false;
 
-        if (uploadType === 'PRODUCTION_REPORT') {
+        if (uploadType === 'PRODUCTION_REPORT' || valid.some((f) => f.name.toLowerCase().endsWith('.lst'))) {
           this.parseUploadedProductionReport(job.id);
         }
       },

@@ -26,10 +26,10 @@
   >
     <div class="mx-auto max-w-md space-y-3">
       <div class="text-base font-semibold text-gray-800">Drag & Drop Production Report</div>
-      <p class="text-sm text-gray-500">PDF, JPG or PNG · Max 25MB</p>
+      <p class="text-sm text-gray-500">PDF, LST, JPG or PNG · Max 25MB</p>
       <label class="erp-btn-primary cursor-pointer inline-flex">
         Choose File
-        <input type="file" class="hidden" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+        <input type="file" class="hidden" accept=".pdf,.png,.jpg,.jpeg,.lst,.txt,application/pdf,image/png,image/jpeg,text/plain"
                (change)="onFileSelected($event)" />
       </label>
       <p *ngIf="selectedFile()" class="text-xs text-gray-600 pt-1">{{ selectedFile()?.name }}</p>
