@@ -405,7 +405,7 @@ interface InquiryListResponse {
       </div>
 
       <!-- Hidden File Input for Drawing Uploads -->
-      <input type="file" id="drawingFileInput" class="hidden" (change)="onFileSelected($event)" accept=".dxf,.pdf,.dwg" />
+      <input type="file" id="drawingFileInput" class="hidden" (change)="onFileSelected($event)" accept=".dxf,.pdf,.dwg,.lst,.txt" />
 
       <!-- Create Inquiry Modal (Retained existing design) -->
       <div *ngIf="showCreateInquiryModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">

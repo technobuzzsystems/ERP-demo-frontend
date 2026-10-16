@@ -106,7 +106,7 @@ export class ProductionReportUploadComponent implements OnInit, OnDestroy {
 
   private handleFile(file: File): void {
     const ext = file.name.split('.').pop()?.toLowerCase() || '';
-    const allowed = ['pdf', 'png', 'jpg', 'jpeg'];
+    const allowed = ['pdf', 'png', 'jpg', 'jpeg', 'lst', 'txt'];
     if (!allowed.includes(ext)) {
       this.notification.error(PARSE_ERROR_MESSAGES['INVALID_FILE_TYPE']);
       return;

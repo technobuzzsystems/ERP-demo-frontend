@@ -195,11 +195,13 @@ export const CUTTING_RELEASE_ATTACHMENT_TYPES: JobCardAttachmentType[] = ['NCE',
 export const PRODUCTION_REPORT_ATTACHMENT_TYPES: JobCardAttachmentType[] = ['PRODUCTION_REPORT'];
 
 export function hasCuttingProgramFiles(
-  attachments: Array<{ attachment_type?: string }> = [],
+  attachments: Array<{ attachment_type?: string; filename?: string }> = [],
 ): boolean {
-  return attachments.some((attachment) =>
-    CUTTING_RELEASE_ATTACHMENT_TYPES.includes(attachment.attachment_type as JobCardAttachmentType),
-  );
+  return attachments.some((attachment) => {
+    const type = String(attachment.attachment_type || '').toUpperCase();
+    const filename = String(attachment.filename || '').toLowerCase();
+    return CUTTING_RELEASE_ATTACHMENT_TYPES.includes(type as JobCardAttachmentType) || filename.endsWith('.lst');
+  });
 }
 
 export function hasProductionReport(
@@ -212,7 +214,7 @@ export function hasProductionReport(
 }
 
 export function meetsCuttingReleaseRequirements(
-  attachments: Array<{ attachment_type?: string }> = [],
+  attachments: Array<{ attachment_type?: string; filename?: string }> = [],
 ): boolean {
   return hasCuttingProgramFiles(attachments);
 }
@@ -223,13 +225,13 @@ export const ATTACHMENT_TYPE_EXTENSIONS: Record<JobCardAttachmentType, string[]>
   NCE: ['.nce'],
   NCEX: ['.ncex'],
   PRODUCTION_REPORT: ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.lst', '.txt'],
-  CUSTOMER_DRAWING: ['.pdf', '.dxf', '.dwg', '.png', '.jpg', '.jpeg'],
+  CUSTOMER_DRAWING: ['.pdf', '.dxf', '.dwg', '.png', '.jpg', '.jpeg', '.lst', '.txt'],
   CUSTOMER_PO: ['.pdf'],
   PART_QUANTITY_PDF: ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif'],
   BENDING_DRAWING: ['.pdf', '.dxf', '.dwg', '.png', '.jpg', '.jpeg'],
 };
 
-export const AUTOCAD_DRAWING_EXTENSIONS = ['.dxf', '.dwg', '.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.nce', '.ncex'];
+export const AUTOCAD_DRAWING_EXTENSIONS = ['.dxf', '.dwg', '.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.nce', '.ncex', '.lst', '.txt'];
 
 export function getFileExtension(filename: string): string {
   if (!filename) return '';
@@ -259,7 +261,7 @@ export const ATTACHMENT_TYPE_OPTIONS: { value: JobCardAttachmentType; label: str
   { value: 'NCE', label: 'NCE File', accept: '' },
   { value: 'NCEX', label: 'NCEX File', accept: '' },
   { value: 'PRODUCTION_REPORT', label: 'Production Report', accept: '.pdf,.png,.jpg,.jpeg,.webp,.gif,.lst,.txt,text/plain,application/pdf,image/*' },
-  { value: 'CUSTOMER_DRAWING', label: 'Customer Drawing', accept: '.pdf,.png,.jpg,.jpeg,application/pdf,image/*' },
+  { value: 'CUSTOMER_DRAWING', label: 'Customer Drawing', accept: '.pdf,.png,.jpg,.jpeg,.lst,.txt,text/plain,application/pdf,image/*' },
   { value: 'CUSTOMER_PO', label: 'Customer PO (PDF)', accept: '.pdf,application/pdf' },
   { value: 'PART_QUANTITY_PDF', label: 'Attach Part Quantity PDF', accept: '.pdf,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/*' },
   { value: 'BENDING_DRAWING', label: 'Bending (Drawing)', accept: '.pdf,.png,.jpg,.jpeg,application/pdf,image/*' },
