@@ -133,8 +133,37 @@ export class BendingQcInspectionComponent implements OnInit {
 
   populateDraft(draft: any) {
     this.inspectionId.set(draft.id);
-    if (draft.dimensional_inspection) {
+    const job = this.jobCard();
+    const lstParts: any[] = job?.productionReport?.parsed_payload?.parts || [];
+
+    if (Array.isArray(draft.dimensional_inspection) && draft.dimensional_inspection.length > 0) {
       this.dimensionalRows.set(draft.dimensional_inspection);
+    } else if (lstParts.length > 0) {
+      const autoRows: DimensionRow[] = [];
+      for (const part of lstParts) {
+        const labelPrefix = part.partNo ? `${part.partNo}` : 'Part';
+        if (part.length != null) {
+          autoRows.push({
+            dimension: `${labelPrefix} Length: ${part.length} mm`,
+            tolerance: '±0.2',
+            instrument: 'Vernier Caliper',
+            samples: ['', '', '', '', '', '', '', '']
+          });
+        }
+        if (part.width != null) {
+          autoRows.push({
+            dimension: `${labelPrefix} Width: ${part.width} mm`,
+            tolerance: '±0.2',
+            instrument: 'Vernier Caliper',
+            samples: ['', '', '', '', '', '', '', '']
+          });
+        }
+      }
+      if (autoRows.length > 0) {
+        this.dimensionalRows.set(autoRows);
+      } else {
+        this.addDimensionRow();
+      }
     } else {
       this.addDimensionRow(); // add empty row initially
     }
@@ -143,14 +172,17 @@ export class BendingQcInspectionComponent implements OnInit {
       this.visualChecks.set(draft.visual_inspection);
     }
     
-    this.acceptedQty.set(draft.accepted_qty || 0);
+    const lstTotalParts = Number(job?.productionReport?.parsed_payload?.totalParts) || 0;
+    const expectedQty = Number(job?.job_qty) || lstTotalParts || 0;
+
+    this.acceptedQty.set(draft.accepted_qty > 0 ? Number(draft.accepted_qty) : expectedQty);
     this.rejectedQty.set(draft.rejected_qty || 0);
     this.reworkQty.set(draft.rework_qty || 0);
     
     // Default actuals to expected if not set
-    if (this.jobCard()) {
-      this.actualPartsBent.set(this.jobCard().job_qty || 0);
-      this.actualBendsPerPart.set(this.jobCard().bending_strokes || 0);
+    if (job) {
+      this.actualPartsBent.set(expectedQty);
+      this.actualBendsPerPart.set(job.bending_strokes || 0);
     }
     
     this.remarks.set(draft.remarks || '');

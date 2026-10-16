@@ -27,6 +27,91 @@
       </div>
     }
 
+    @if (jobCard()?.productionReport; as report) {
+      <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 overflow-hidden">
+        <div class="px-6 py-3.5 border-b border-emerald-100 bg-emerald-50/60 flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-emerald-950">Manufacturing Report Reference</h2>
+            <p class="text-xs text-emerald-700">{{ report.original_filename || 'Uploaded Production / .lst Report' }}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            @if (report.source_file_path) {
+              <a [href]="'/' + report.source_file_path" target="_blank"
+                 class="inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 transition-colors shadow-sm">
+                View / Download Report
+              </a>
+            }
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
+              {{ report.parsed_payload?.parts?.length ? 'Manufacturing Order / .LST' : 'Production Report' }}
+            </span>
+          </div>
+        </div>
+        <div class="p-5 space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 text-xs">
+            <div class="p-2.5 rounded-xl bg-gray-50 border border-gray-100">
+              <span class="text-gray-500 block">Material</span>
+              <span class="font-bold text-gray-900">{{ report.material_name || jobCard()?.material_name || jobCard()?.material || '—' }}</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-gray-50 border border-gray-100">
+              <span class="text-gray-500 block">Thickness</span>
+              <span class="font-bold text-gray-900">{{ report.thickness || (jobCard()?.thickness_mm ? jobCard()?.thickness_mm + 'mm' : '—') }}</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-gray-50 border border-gray-100">
+              <span class="text-gray-500 block">Sheet Dimensions</span>
+              <span class="font-bold text-gray-900">{{ report.sheet_size || report.cutting_size || jobCard()?.sheet_size || '—' }}</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-gray-50 border border-gray-100">
+              <span class="text-gray-500 block">Sheets Cut</span>
+              <span class="font-bold text-gray-900">{{ report.num_of_sheets ?? '—' }}</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-gray-50 border border-gray-100">
+              <span class="text-gray-500 block">Total Parts</span>
+              <span class="font-bold text-emerald-700">{{ report.parsed_payload?.totalParts ?? jobCard()?.job_qty ?? '—' }}</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-gray-50 border border-gray-100">
+              <span class="text-gray-500 block">Cut Length / Pierces</span>
+              <span class="font-bold text-gray-900">{{ report.cut_length_m != null ? report.cut_length_m + ' m' : '—' }} / {{ report.punch_num ?? '—' }}</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-gray-50 border border-gray-100">
+              <span class="text-gray-500 block">Scrap Rate</span>
+              <span class="font-bold text-gray-900">{{ report.scrap_rate != null ? report.scrap_rate + ' %' : '—' }}</span>
+            </div>
+          </div>
+
+          @if (report.parsed_payload?.parts?.length) {
+            <div class="overflow-x-auto border border-gray-100 rounded-xl">
+              <table class="w-full text-left text-xs whitespace-nowrap">
+                <thead class="bg-gray-50 text-gray-500 font-semibold border-b border-gray-100">
+                  <tr>
+                    <th class="px-3 py-2">Part No</th>
+                    <th class="px-3 py-2">Order No</th>
+                    <th class="px-3 py-2">Expected Qty</th>
+                    <th class="px-3 py-2">Length (mm)</th>
+                    <th class="px-3 py-2">Width (mm)</th>
+                    <th class="px-3 py-2">Weight (kg)</th>
+                    <th class="px-3 py-2">Pierces</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  @for (part of report.parsed_payload.parts; track $index) {
+                    <tr>
+                      <td class="px-3 py-2 font-semibold text-gray-900">{{ part.partNo || ('Part #' + ($index + 1)) }}</td>
+                      <td class="px-3 py-2 text-gray-600">{{ part.orderNo || '—' }}</td>
+                      <td class="px-3 py-2 font-bold text-emerald-700">{{ part.qty }}</td>
+                      <td class="px-3 py-2 text-gray-800">{{ part.length ?? '—' }}</td>
+                      <td class="px-3 py-2 text-gray-800">{{ part.width ?? '—' }}</td>
+                      <td class="px-3 py-2 text-gray-600">{{ part.weight ?? '—' }}</td>
+                      <td class="px-3 py-2 text-gray-600">{{ part.pierces ?? '—' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
     <!-- Dimensional Inspection -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
       <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50/50">
