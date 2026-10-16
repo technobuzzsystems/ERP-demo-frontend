@@ -36,7 +36,7 @@
           </div>
           <div class="flex items-center gap-2">
             @if (report.source_file_path) {
-              <a [href]="'/' + report.source_file_path" target="_blank"
+              <a [href]="fileUrl(report.source_file_path)" target="_blank"
                  class="inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 transition-colors shadow-sm">
                 View / Download Report
               </a>

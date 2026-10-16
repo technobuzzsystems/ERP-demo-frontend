@@ -8,6 +8,7 @@ import { ApiService } from '../../../../core/services/api.service';
 import { finalize } from 'rxjs/operators';
 import { ArrowLeftIcon } from 'lucide-angular';
 import { LucideAngularModule } from 'lucide-angular';
+import { resolveFileUrl } from '../../../../core/utils/file-url.util';
 
 interface DimensionRow {
   dimension: string;
@@ -43,6 +44,7 @@ export class CuttingQcInspectionComponent implements OnInit {
   private notification = inject(NotificationService);
 
   readonly ArrowLeftIcon = ArrowLeftIcon;
+  readonly fileUrl = resolveFileUrl;
 
   jobCardId = signal<number | null>(null);
   inspectionId = signal<number | null>(null);

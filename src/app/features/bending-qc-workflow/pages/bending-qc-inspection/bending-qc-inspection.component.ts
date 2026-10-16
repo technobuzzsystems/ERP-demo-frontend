@@ -9,6 +9,7 @@ import { finalize } from 'rxjs/operators';
 import { ArrowLeftIcon } from 'lucide-angular';
 import { LucideAngularModule } from 'lucide-angular';
 import { BENDING_QC_REJECT_REASONS } from '../../constants/bending-qc-workflow.config';
+import { resolveFileUrl } from '../../../../core/utils/file-url.util';
 
 interface DimensionRow {
   dimension: string;
@@ -44,6 +45,7 @@ export class BendingQcInspectionComponent implements OnInit {
   private notification = inject(NotificationService);
 
   readonly ArrowLeftIcon = ArrowLeftIcon;
+  readonly fileUrl = resolveFileUrl;
 
   jobCardId = signal<number | null>(null);
   inspectionId = signal<number | null>(null);
