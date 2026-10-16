@@ -6,6 +6,7 @@ import { Subject, debounceTime, switchMap, takeUntil } from 'rxjs';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { ApiService } from '../../../../core/services/api.service';
 import { CuttingWorkflowService } from '../../services/cutting-workflow.service';
 import { StockStartDialogComponent, CuttingStartConfirm } from '../../../../shared/components/stock-start-dialog/stock-start-dialog.component';
 import {
@@ -36,6 +37,7 @@ export class CuttingWorkflowComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly workflowService = inject(CuttingWorkflowService);
+  private readonly api = inject(ApiService);
   private readonly notification = inject(NotificationService);
   private readonly dialogs = inject(DialogService);
   private readonly auth = inject(AuthService);
@@ -78,6 +80,9 @@ export class CuttingWorkflowComponent implements OnInit, OnDestroy {
   stopReasonNote = '';
   startTargetJob = signal<any | null>(null);
   rollbackTargetJob = signal<any | null>(null);
+  showCompleteCuttingModal = signal(false);
+  completeTargetJob = signal<any | null>(null);
+  completeReportFile = signal<File | null>(null);
 
   canRollbackCutting(): boolean {
     return this.auth.hasAnyPermission('jobcards.view_all', 'production.pending.manage', 'sheet_inventory.manage', 'customer_inventory.manage');
@@ -308,15 +313,59 @@ export class CuttingWorkflowComponent implements OnInit, OnDestroy {
   }
 
   confirmComplete(job: any): void {
-    this.dialogs.confirm({
-      title: 'Complete cutting',
-      message: `Mark job ${job.job_number} as cutting complete and send to QC?`,
-      confirmText: 'Send to QC',
-      tone: 'success',
-      icon: 'task_alt',
-    }).subscribe((ok) => {
-      if (!ok) return;
-      this.runWorkflow(job, 'complete_cutting', 'Job sent to Cutting QC for inspection.');
+    this.completeTargetJob.set(job);
+    this.completeReportFile.set(null);
+    this.showCompleteCuttingModal.set(true);
+  }
+
+  closeCompleteCuttingModal(): void {
+    if (this.actionLoading()) return;
+    this.showCompleteCuttingModal.set(false);
+    this.completeTargetJob.set(null);
+    this.completeReportFile.set(null);
+  }
+
+  onCompleteReportFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.completeReportFile.set(input.files?.[0] || null);
+  }
+
+  submitCompleteCuttingWithReport(): void {
+    const job = this.completeTargetJob();
+    if (!job || this.actionLoading()) return;
+
+    const file = this.completeReportFile();
+    if (!file) {
+      this.runWorkflow(job, 'complete_cutting', 'Job sent to Cutting QC for inspection.', {}, () => {
+        this.closeCompleteCuttingModal();
+      });
+      return;
+    }
+
+    this.actionLoading.set(true);
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('attachment_type', 'PRODUCTION_REPORT');
+
+    this.api.post(`job-cards/${job.id}/attachments`, formData).subscribe({
+      next: () => {
+        this.api.post(`job-cards/${job.id}/sync-production-report`, { force_reparse: true }).subscribe({
+          next: () => {
+            this.runWorkflow(job, 'complete_cutting', 'Manufacturing report uploaded and job sent to Cutting QC.', {}, () => {
+              this.closeCompleteCuttingModal();
+            });
+          },
+          error: () => {
+            this.runWorkflow(job, 'complete_cutting', 'Manufacturing report uploaded and job sent to Cutting QC.', {}, () => {
+              this.closeCompleteCuttingModal();
+            });
+          },
+        });
+      },
+      error: (err: any) => {
+        this.actionLoading.set(false);
+        this.notification.error(err?.error?.error || 'Failed to upload Manufacturing Report.');
+      },
     });
   }
 

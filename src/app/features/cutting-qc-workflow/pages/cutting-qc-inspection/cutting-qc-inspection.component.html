@@ -34,9 +34,17 @@
             <h2 class="text-sm font-bold text-emerald-950">Manufacturing Report Reference</h2>
             <p class="text-xs text-emerald-700">{{ report.original_filename || 'Uploaded Production / .lst Report' }}</p>
           </div>
-          <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
-            {{ report.parsed_payload?.parts?.length ? '.LST Setup Plan' : 'Production Report' }}
-          </span>
+          <div class="flex items-center gap-2">
+            @if (report.source_file_path) {
+              <a [href]="'/' + report.source_file_path" target="_blank"
+                 class="inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 transition-colors shadow-sm">
+                View / Download Report
+              </a>
+            }
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
+              {{ report.parsed_payload?.parts?.length ? 'Manufacturing Order / .LST' : 'Production Report' }}
+            </span>
+          </div>
         </div>
         <div class="p-5 space-y-4">
           <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 text-xs">

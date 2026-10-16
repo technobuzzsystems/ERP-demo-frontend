@@ -398,6 +398,58 @@ interface WorkflowStats {
       (confirmed)="acceptRollback()"
       (cancelled)="closeRollbackDialog()">
     </app-stock-start-dialog>
+
+    @if (showCompleteCuttingModal() && completeTargetJob(); as targetJob) {
+      <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" (click)="closeCompleteCuttingModal()">
+        <div class="w-full max-w-md rounded-2xl bg-white border border-gray-200 shadow-2xl p-6 space-y-5" (click)="$event.stopPropagation()">
+          <div>
+            <h3 class="text-lg font-bold text-gray-900">Complete Cutting & Upload Report</h3>
+            <p class="text-xs text-gray-500 mt-1">
+              Job <span class="font-bold text-emerald-700">{{ targetJob.job_number }}</span> — Upload the post-cutting Manufacturing Order Report before sending to Cutting QC.
+            </p>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+              Manufacturing Order Report (PDF / Image / .LST)
+            </label>
+            <label class="flex flex-col items-center justify-center w-full p-5 border-2 border-dashed rounded-xl cursor-pointer transition-colors"
+                   [class.border-emerald-400]="completeReportFile()"
+                   [class.bg-emerald-50/40]="completeReportFile()"
+                   [class.border-gray-300]="!completeReportFile()"
+                   [class.hover:border-emerald-400]="!completeReportFile()">
+              <span class="material-symbols-outlined text-3xl text-emerald-600 mb-1">upload_file</span>
+              @if (completeReportFile(); as file) {
+                <span class="text-xs font-bold text-emerald-800 truncate max-w-full px-2">{{ file.name }}</span>
+                <span class="text-[11px] text-emerald-600 mt-0.5">Click to change file</span>
+              } @else {
+                <span class="text-xs font-semibold text-gray-700">Click to select Manufacturing Report</span>
+                <span class="text-[11px] text-gray-400 mt-0.5">Supports .pdf, .png, .jpg, .jpeg, .lst</span>
+              }
+              <input type="file"
+                     class="hidden"
+                     accept=".pdf,.png,.jpg,.jpeg,.lst,.txt"
+                     (change)="onCompleteReportFileSelected($event)" />
+            </label>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2 pt-2">
+            <button type="button"
+                    [disabled]="completeSubmitting()"
+                    (click)="submitCompleteCuttingWithReport()"
+                    class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold disabled:opacity-50 transition-colors">
+              {{ completeSubmitting() ? 'Uploading & Completing...' : (completeReportFile() ? 'Upload & Send to QC' : 'Complete & Send to QC') }}
+            </button>
+            <button type="button"
+                    [disabled]="completeSubmitting()"
+                    (click)="closeCompleteCuttingModal()"
+                    class="py-2.5 px-4 rounded-xl border border-gray-200 hover:bg-gray-100 text-sm font-semibold text-gray-700">
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    }
   `
 })
 export class OperatorDashboardComponent implements OnInit {
@@ -423,6 +475,11 @@ export class OperatorDashboardComponent implements OnInit {
   startTargetJob = signal<JobCard | null>(null);
   rollbackTargetJob = signal<JobCard | null>(null);
   startLoading = signal(false);
+
+  showCompleteCuttingModal = signal(false);
+  completeTargetJob = signal<JobCard | null>(null);
+  completeReportFile = signal<File | null>(null);
+  completeSubmitting = signal(false);
 
   ngOnInit() {
     const user = this.auth.currentUser();
@@ -741,6 +798,13 @@ export class OperatorDashboardComponent implements OnInit {
     const action = actionMap[this.activeWorkflow() || ''];
     if (!action) return;
 
+    if (action === 'complete_cutting') {
+      this.completeTargetJob.set(job);
+      this.completeReportFile.set(null);
+      this.showCompleteCuttingModal.set(true);
+      return;
+    }
+
     this.dialogs.confirm({
       title: 'Complete job',
       message: `Mark ${job.job_number} as completed?`,
@@ -760,6 +824,62 @@ export class OperatorDashboardComponent implements OnInit {
         }
       });
     });
+  }
+
+  closeCompleteCuttingModal(): void {
+    if (this.completeSubmitting()) return;
+    this.showCompleteCuttingModal.set(false);
+    this.completeTargetJob.set(null);
+    this.completeReportFile.set(null);
+  }
+
+  onCompleteReportFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] || null;
+    this.completeReportFile.set(file);
+  }
+
+  submitCompleteCuttingWithReport(): void {
+    const job = this.completeTargetJob();
+    if (!job || this.completeSubmitting()) return;
+
+    this.completeSubmitting.set(true);
+    const file = this.completeReportFile();
+
+    const finishCutting = () => {
+      this.api.put(`job-cards/${job.id}/workflow`, { action: 'complete_cutting' }).subscribe({
+        next: () => {
+          this.completeSubmitting.set(false);
+          this.closeCompleteCuttingModal();
+          this.notification.success('Manufacturing report saved and job sent to Cutting QC');
+          this.loadDashboardData();
+        },
+        error: (err) => {
+          this.completeSubmitting.set(false);
+          this.notification.error(err.error?.error || 'Failed to complete cutting');
+        }
+      });
+    };
+
+    if (file) {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('attachment_type', 'PRODUCTION_REPORT');
+      this.api.post(`job-cards/${job.id}/attachments`, formData).subscribe({
+        next: () => {
+          this.api.post(`job-cards/${job.id}/sync-production-report`, { force_reparse: true }).subscribe({
+            next: () => finishCutting(),
+            error: () => finishCutting(),
+          });
+        },
+        error: (err) => {
+          this.completeSubmitting.set(false);
+          this.notification.error(err.error?.error || 'Failed to upload Manufacturing Report');
+        }
+      });
+    } else {
+      finishCutting();
+    }
   }
 
   openInspectionMenu(job: JobCard): void {

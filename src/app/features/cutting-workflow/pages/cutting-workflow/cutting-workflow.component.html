@@ -309,3 +309,54 @@
   (cancelled)="closeRollbackDialog()">
 </app-stock-start-dialog>
 
+@if (showCompleteCuttingModal() && completeTargetJob(); as targetJob) {
+  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" (click)="closeCompleteCuttingModal()">
+    <div class="w-full max-w-md rounded-2xl bg-white border border-gray-200 shadow-2xl p-6 space-y-5" (click)="$event.stopPropagation()">
+      <div>
+        <h3 class="text-lg font-bold text-gray-900">Complete Cutting & Upload Report</h3>
+        <p class="text-xs text-gray-500 mt-1">
+          Job <span class="font-bold text-emerald-700">{{ targetJob.job_number }}</span> — Upload the post-cutting Manufacturing Order Report before sending to Cutting QC.
+        </p>
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+          Manufacturing Order Report (PDF / Image / .LST)
+        </label>
+        <label class="flex flex-col items-center justify-center w-full p-5 border-2 border-dashed rounded-xl cursor-pointer transition-colors"
+               [class.border-emerald-400]="completeReportFile()"
+               [class.bg-emerald-50/40]="completeReportFile()"
+               [class.border-gray-300]="!completeReportFile()"
+               [class.hover:border-emerald-400]="!completeReportFile()">
+          <span class="material-symbols-outlined text-3xl text-emerald-600 mb-1">upload_file</span>
+          @if (completeReportFile(); as file) {
+            <span class="text-xs font-bold text-emerald-800 truncate max-w-full px-2">{{ file.name }}</span>
+            <span class="text-[11px] text-emerald-600 mt-0.5">Click to change file</span>
+          } @else {
+            <span class="text-xs font-semibold text-gray-700">Click to select Manufacturing Report</span>
+            <span class="text-[11px] text-gray-400 mt-0.5">Supports .pdf, .png, .jpg, .jpeg, .lst</span>
+          }
+          <input type="file"
+                 class="hidden"
+                 accept=".pdf,.png,.jpg,.jpeg,.lst,.txt"
+                 (change)="onCompleteReportFileSelected($event)" />
+        </label>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2 pt-2">
+        <button type="button"
+                [disabled]="actionLoading()"
+                (click)="submitCompleteCuttingWithReport()"
+                class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold disabled:opacity-50 transition-colors">
+          {{ actionLoading() ? 'Uploading & Completing...' : (completeReportFile() ? 'Upload & Send to QC' : 'Complete & Send to QC') }}
+        </button>
+        <button type="button"
+                [disabled]="actionLoading()"
+                (click)="closeCompleteCuttingModal()"
+                class="py-2.5 px-4 rounded-xl border border-gray-200 hover:bg-gray-100 text-sm font-semibold text-gray-700">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+}
