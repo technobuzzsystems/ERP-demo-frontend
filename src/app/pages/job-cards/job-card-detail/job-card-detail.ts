@@ -276,7 +276,7 @@ import { JobCostBreakdown, resolveChargeInputDimensions, resolveCuttingSizeDimen
               <div class="space-y-2 pb-2 border-b border-gray-100">
                 <p class="text-[10px] text-gray-500">
                   @if (canUploadFiles()) {
-                    Upload files for this job. <span class="font-semibold text-amber-700">NCE or NCEX and Production Report are required</span> before releasing to the cutting operator.
+                    Upload files for this job. <span class="font-semibold text-amber-700">NCE, NCEX, or .LST file is required</span> before releasing to the cutting operator.
                   } @else {
                     Upload or replace the Production Report PDF used for job cost calculation.
                   }
@@ -663,7 +663,7 @@ import { JobCostBreakdown, resolveChargeInputDimensions, resolveCuttingSizeDimen
                   </li>
                 }
                 <li [class.text-emerald-600]="hasCuttingProgramFiles(jobCard()?.attachments)" [class.text-amber-600]="!hasCuttingProgramFiles(jobCard()?.attachments)">
-                  {{ hasCuttingProgramFiles(jobCard()?.attachments) ? '✓' : '○' }} NCE or NCEX file uploaded (required)
+                  {{ hasCuttingProgramFiles(jobCard()?.attachments) ? '✓' : '○' }} NCE, NCEX, or .LST file uploaded (required)
                 </li>
               </ul>
               <button type="button" (click)="releaseToCutting()" [disabled]="releasingToCutting || !canReleaseToCutting()"
