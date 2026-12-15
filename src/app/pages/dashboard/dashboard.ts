@@ -237,22 +237,27 @@ function formatDisplayDate(value: string): string {
           <!-- Card 1: Active Job Cards (shop floor) -->
           @if ((hasPermission('jobcards.view') || isAdmin()) && !isBillingOnlyUser()) {
             <a [routerLink]="jobRegisterLink()"
-               class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-emerald-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
+               class="bg-gradient-to-br from-emerald-50/70 via-white to-white border border-emerald-200/70 rounded-2xl p-5 shadow-xs hover:border-emerald-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Job Cards</span>
-                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-100 group-hover:bg-emerald-100 transition-colors">
+                <span class="text-xs font-semibold text-slate-600 uppercase tracking-wider">Active Job Cards</span>
+                <div class="w-9 h-9 rounded-xl bg-emerald-100/80 text-emerald-700 flex items-center justify-center border border-emerald-200/70 group-hover:bg-emerald-200/70 transition-colors">
                   <span class="material-symbols-outlined text-[20px]">receipt_long</span>
                 </div>
               </div>
 
-              <div class="mt-3">
-                <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                  {{ dashboardData()?.activeJobCards || 0 }}
+              <div class="mt-3 flex items-end justify-between gap-2">
+                <div>
+                  <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                    {{ dashboardData()?.activeJobCards || 0 }}
+                  </div>
+                  <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500">
+                    <span class="font-bold text-emerald-700">{{ dashboardData()?.jobsInCutting || 0 }}</span> Cutting •
+                    <span class="font-bold text-blue-700">{{ dashboardData()?.jobsInBending || 0 }}</span> Bending
+                  </div>
                 </div>
-                <div class="flex items-center gap-2 mt-1.5 text-[11px] text-slate-500">
-                  <span class="font-semibold text-emerald-700">{{ dashboardData()?.jobsInCutting || 0 }}</span> in Cutting •
-                  <span class="font-semibold text-blue-700">{{ dashboardData()?.jobsInBending || 0 }}</span> in Bending
-                </div>
+                <svg viewBox="0 0 48 20" class="w-14 h-6 shrink-0 text-emerald-500" fill="none">
+                  <path d="M2 17 L12 13 L22 15 L34 7 L46 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
               </div>
             </a>
           }
@@ -320,23 +325,28 @@ function formatDisplayDate(value: string): string {
           <!-- Card 2: Customer Outstanding Remaining Balance -->
           @if (hasPermission('invoices.view') || isAdmin()) {
             <a routerLink="/customers"
-               class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-blue-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
+               class="bg-gradient-to-br from-blue-50/70 via-white to-white border border-blue-200/70 rounded-2xl p-5 shadow-xs hover:border-blue-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Customer Outstanding</span>
-                <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center border border-blue-100 group-hover:bg-blue-100 transition-colors">
+                <span class="text-xs font-semibold text-slate-600 uppercase tracking-wider">Customer Outstanding</span>
+                <div class="w-9 h-9 rounded-xl bg-blue-100/80 text-blue-700 flex items-center justify-center border border-blue-200/70 group-hover:bg-blue-200/70 transition-colors">
                   <span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
                 </div>
               </div>
 
-              <div class="mt-3">
-                <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                  ₹{{ ((dashboardData()?.totalOutstanding ?? ((dashboardData()?.totalRevenue || 0) - (dashboardData()?.paidRevenue || 0)))) | number:'1.0-0' }}
+              <div class="mt-3 flex items-end justify-between gap-2">
+                <div>
+                  <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                    ₹{{ ((dashboardData()?.totalOutstanding ?? ((dashboardData()?.totalRevenue || 0) - (dashboardData()?.paidRevenue || 0)))) | number:'1.0-0' }}
+                  </div>
+                  <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500 flex-wrap">
+                    <span>₹{{ (dashboardData()?.totalRevenue || 0) | number:'1.0-0' }} invoiced</span>
+                    <span>•</span>
+                    <span class="text-emerald-700 font-bold">₹{{ (dashboardData()?.paidRevenue || 0) | number:'1.0-0' }} collected</span>
+                  </div>
                 </div>
-                <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500 flex-wrap">
-                  <span>₹{{ (dashboardData()?.totalRevenue || 0) | number:'1.0-0' }} invoiced</span>
-                  <span>•</span>
-                  <span class="text-emerald-700 font-semibold">₹{{ (dashboardData()?.paidRevenue || 0) | number:'1.0-0' }} collected</span>
-                </div>
+                <svg viewBox="0 0 48 20" class="w-14 h-6 shrink-0 text-blue-500" fill="none">
+                  <path d="M2 15 L14 11 L24 13 L36 6 L46 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
               </div>
             </a>
           }
@@ -344,21 +354,26 @@ function formatDisplayDate(value: string): string {
           <!-- Card 3: Pending Inquiries -->
           @if (hasPermission('inquiries.view') || isAdmin()) {
             <a routerLink="/inquiries"
-               class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-purple-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
+               class="bg-gradient-to-br from-purple-50/70 via-white to-white border border-purple-200/70 rounded-2xl p-5 shadow-xs hover:border-purple-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pending Inquiries</span>
-                <div class="w-9 h-9 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center border border-purple-100 group-hover:bg-purple-100 transition-colors">
+                <span class="text-xs font-semibold text-slate-600 uppercase tracking-wider">Pending Inquiries</span>
+                <div class="w-9 h-9 rounded-xl bg-purple-100/80 text-purple-700 flex items-center justify-center border border-purple-200/70 group-hover:bg-purple-200/70 transition-colors">
                   <span class="material-symbols-outlined text-[20px]">contact_support</span>
                 </div>
               </div>
 
-              <div class="mt-3">
-                <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                  {{ dashboardData()?.pendingInquiries || 0 }}
+              <div class="mt-3 flex items-end justify-between gap-2">
+                <div>
+                  <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                    {{ dashboardData()?.pendingInquiries || 0 }}
+                  </div>
+                  <div class="mt-1.5 text-[11px] text-slate-500 font-medium">
+                    Awaiting review &amp; estimation
+                  </div>
                 </div>
-                <div class="mt-1.5 text-[11px] text-slate-500 font-medium">
-                  Awaiting review & estimation
-                </div>
+                <svg viewBox="0 0 48 20" class="w-14 h-6 shrink-0 text-purple-500" fill="none">
+                  <path d="M2 14 L14 16 L26 10 L36 12 L46 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
               </div>
             </a>
           }
@@ -366,22 +381,27 @@ function formatDisplayDate(value: string): string {
           <!-- Card 4: Jobs Ready / Dispatch -->
           @if (hasPermission('production.view') || isAdmin()) {
             <a routerLink="/job-cards" [queryParams]="{ status: 'Dispatch' }"
-               class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-teal-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
+               class="bg-gradient-to-br from-teal-50/70 via-white to-white border border-teal-200/70 rounded-2xl p-5 shadow-xs hover:border-teal-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Ready for Dispatch</span>
-                <div class="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center border border-teal-100 group-hover:bg-teal-100 transition-colors">
+                <span class="text-xs font-semibold text-slate-600 uppercase tracking-wider">Ready for Dispatch</span>
+                <div class="w-9 h-9 rounded-xl bg-teal-100/80 text-teal-700 flex items-center justify-center border border-teal-200/70 group-hover:bg-teal-200/70 transition-colors">
                   <span class="material-symbols-outlined text-[20px]">local_shipping</span>
                 </div>
               </div>
 
-              <div class="mt-3">
-                <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                  {{ dashboardData()?.jobsReadyDispatch || 0 }}
+              <div class="mt-3 flex items-end justify-between gap-2">
+                <div>
+                  <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                    {{ dashboardData()?.jobsReadyDispatch || 0 }}
+                  </div>
+                  <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500">
+                    <span>Facility Efficiency:</span>
+                    <span class="font-bold text-emerald-700">{{ dashboardData()?.oeePercentage || 92 }}%</span>
+                  </div>
                 </div>
-                <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500">
-                  <span>Facility Efficiency:</span>
-                  <span class="font-bold text-emerald-700">{{ dashboardData()?.oeePercentage || 92 }}%</span>
-                </div>
+                <svg viewBox="0 0 48 20" class="w-14 h-6 shrink-0 text-teal-500" fill="none">
+                  <path d="M2 16 L14 14 L24 9 L36 10 L46 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
               </div>
             </a>
           }
@@ -389,21 +409,26 @@ function formatDisplayDate(value: string): string {
           <!-- Card 5: Blocked Customers -->
           @if (hasPermission('customers.view') || isAdmin()) {
             <a routerLink="/customers" [queryParams]="{ is_blocked: 'true' }"
-               class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-red-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
+               class="bg-gradient-to-br from-amber-50/70 via-white to-white border border-amber-200/70 rounded-2xl p-5 shadow-xs hover:border-amber-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Blocked Customers</span>
-                <div class="w-9 h-9 rounded-xl bg-red-50 text-red-700 flex items-center justify-center border border-red-100 group-hover:bg-red-100 transition-colors">
+                <span class="text-xs font-semibold text-slate-600 uppercase tracking-wider">Blocked Customers</span>
+                <div class="w-9 h-9 rounded-xl bg-amber-100/80 text-amber-700 flex items-center justify-center border border-amber-200/70 group-hover:bg-amber-200/70 transition-colors">
                   <span class="material-symbols-outlined text-[20px]">block</span>
                 </div>
               </div>
 
-              <div class="mt-3">
-                <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                  {{ dashboardData()?.blockedCustomersCount || 0 }}
+              <div class="mt-3 flex items-end justify-between gap-2">
+                <div>
+                  <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                    {{ dashboardData()?.blockedCustomersCount || 0 }}
+                  </div>
+                  <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500">
+                    <span>Out of {{ dashboardData()?.totalCustomers || 0 }} total</span>
+                  </div>
                 </div>
-                <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500">
-                  <span>Out of {{ dashboardData()?.totalCustomers || 0 }} total</span>
-                </div>
+                <svg viewBox="0 0 48 20" class="w-14 h-6 shrink-0 text-amber-500" fill="none">
+                  <path d="M2 6 L14 9 L24 8 L36 14 L46 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
               </div>
             </a>
           }
@@ -411,21 +436,26 @@ function formatDisplayDate(value: string): string {
           <!-- Card 6: QC Blocked Jobs -->
           @if (isAdmin()) {
             <a routerLink="/qc-blocked-jobs"
-               class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-rose-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
+               class="bg-gradient-to-br from-rose-50/70 via-white to-white border border-rose-200/70 rounded-2xl p-5 shadow-xs hover:border-rose-300 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">QC Blocked</span>
-                <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center border border-rose-100 group-hover:bg-rose-100 transition-colors">
+                <span class="text-xs font-semibold text-slate-600 uppercase tracking-wider">QC Blocked</span>
+                <div class="w-9 h-9 rounded-xl bg-rose-100/80 text-rose-700 flex items-center justify-center border border-rose-200/70 group-hover:bg-rose-200/70 transition-colors">
                   <span class="material-symbols-outlined text-[20px]">gpp_bad</span>
                 </div>
               </div>
 
-              <div class="mt-3">
-                <div class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                  {{ dashboardData()?.blockedJobsCount || 0 }}
+              <div class="mt-3 flex items-end justify-between gap-2">
+                <div>
+                  <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                    {{ dashboardData()?.blockedJobsCount || 0 }}
+                  </div>
+                  <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500">
+                    <span class="font-bold text-rose-700">Requires Admin Action</span>
+                  </div>
                 </div>
-                <div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500">
-                  <span class="font-semibold text-rose-700">Requires Admin Action</span>
-                </div>
+                <svg viewBox="0 0 48 20" class="w-14 h-6 shrink-0 text-rose-500" fill="none">
+                  <path d="M2 5 L14 8 L24 12 L36 11 L46 17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
               </div>
             </a>
           }
@@ -638,6 +668,141 @@ function formatDisplayDate(value: string): string {
                   }
                 </tbody>
               </table>
+            </div>
+          </div>
+        }
+
+        <!-- Analytics Overview (Job Status Distribution, Material Utilization, Revenue & Key Insights) -->
+        @if (dashboardData(); as d) {
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <!-- Job Status Distribution (SVG Donut / Pie Chart) -->
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Job Status Distribution</h3>
+                  <p class="text-[11px] text-slate-400">Real-time breakdown across stages</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700">
+                  {{ (d.activeJobCards || 0) + (d.totalCompletedJobs || 0) }} Total
+                </span>
+              </div>
+              <div class="flex items-center gap-5 my-auto">
+                <div class="relative w-28 h-28 shrink-0">
+                  <svg viewBox="0 0 36 36" class="w-full h-full -rotate-90">
+                    <circle cx="18" cy="18" r="14" fill="none" stroke="#f1f5f9" stroke-width="4.5" />
+                    @if (((d.activeJobCards || 0) + (d.totalCompletedJobs || 0)) > 0) {
+                      <circle cx="18" cy="18" r="14" fill="none" stroke="#10b981" stroke-width="4.5"
+                              [attr.stroke-dasharray]="(((d.totalCompletedJobs || 0) / ((d.activeJobCards || 0) + (d.totalCompletedJobs || 0))) * 87.96) + ' 87.96'"
+                              stroke-dashoffset="0" />
+                      <circle cx="18" cy="18" r="14" fill="none" stroke="#3b82f6" stroke-width="4.5"
+                              [attr.stroke-dasharray]="(((d.activeJobCards || 0) / ((d.activeJobCards || 0) + (d.totalCompletedJobs || 0))) * 87.96) + ' 87.96'"
+                              [attr.stroke-dashoffset]="-(((d.totalCompletedJobs || 0) / ((d.activeJobCards || 0) + (d.totalCompletedJobs || 0))) * 87.96)" />
+                    }
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span class="text-lg font-extrabold text-slate-900 leading-none">
+                      {{ (d.activeJobCards || 0) + (d.totalCompletedJobs || 0) }}
+                    </span>
+                    <span class="text-[9px] font-medium text-slate-400 mt-0.5">Total Jobs</span>
+                  </div>
+                </div>
+                <div class="flex-1 space-y-2 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-1.5 text-slate-600 font-medium">
+                      <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span> Completed
+                    </span>
+                    <span class="font-bold text-slate-900">{{ d.totalCompletedJobs || 0 }}</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-1.5 text-slate-600 font-medium">
+                      <span class="w-2.5 h-2.5 rounded-sm bg-blue-500"></span> In Progress
+                    </span>
+                    <span class="font-bold text-slate-900">{{ d.activeJobCards || 0 }}</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-1.5 text-slate-600 font-medium">
+                      <span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span> Rework
+                    </span>
+                    <span class="font-bold text-slate-900">{{ d.reworkJobsCount || 0 }}</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-1.5 text-slate-600 font-medium">
+                      <span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span> QC Blocked
+                    </span>
+                    <span class="font-bold text-slate-900">{{ d.blockedJobsCount || 0 }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Revenue & Collection Analysis -->
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Revenue &amp; Collection</h3>
+                  <p class="text-[11px] text-slate-400">Invoiced vs Collected vs Outstanding</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700">
+                  {{ d.oeePercentage || 92 }}% Efficiency
+                </span>
+              </div>
+              <div class="space-y-4">
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-600 font-medium">Total Invoiced</span>
+                    <span class="font-bold text-slate-900">₹{{ (d.totalRevenue || 0) | number:'1.0-0' }}</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full bg-indigo-500 rounded-full" style="width: 100%"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-600 font-medium">Collected</span>
+                    <span class="font-bold text-emerald-600">₹{{ (d.paidRevenue || 0) | number:'1.0-0' }}</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full bg-emerald-500 rounded-full"
+                         [style.width.%]="((d.paidRevenue || 0) / ((d.totalRevenue || 0) || 1)) * 100"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-600 font-medium">Outstanding</span>
+                    <span class="font-bold text-rose-600">₹{{ (d.totalOutstanding || 0) | number:'1.0-0' }}</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full bg-rose-500 rounded-full"
+                         [style.width.%]="((d.totalOutstanding || 0) / (((d.totalRevenue || 0) + (d.totalOutstanding || 0)) || 1)) * 100"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Key Insights -->
+            <div class="bg-gradient-to-br from-emerald-50 to-teal-50/60 border border-emerald-200/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-emerald-950">Key Insights</h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Live</span>
+              </div>
+              <ul class="space-y-2.5 text-xs text-emerald-900">
+                <li class="flex items-start gap-2">
+                  <span class="text-emerald-600 font-bold">✓</span>
+                  <span><strong>{{ d.activeJobCards || 0 }}</strong> active jobs in production ({{ d.jobsInCutting || 0 }} cutting, {{ d.jobsInBending || 0 }} bending).</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-emerald-600 font-bold">✓</span>
+                  <span>Facility efficiency is at <strong>{{ d.oeePercentage || 92 }}%</strong> across <strong>{{ d.activeMachines || 0 }}</strong> active machines.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-emerald-600 font-bold">✓</span>
+                  <span><strong>{{ d.pendingInquiries || 0 }}</strong> pending inquiries awaiting review &amp; estimation.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-emerald-600 font-bold">✓</span>
+                  <span>Customer accounts: <strong>{{ d.totalCustomers || 0 }}</strong> total, <strong>{{ d.blockedCustomersCount || 0 }}</strong> blocked.</span>
+                </li>
+              </ul>
             </div>
           </div>
         }
