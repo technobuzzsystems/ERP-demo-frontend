@@ -7,12 +7,19 @@ import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { DialogService } from '../../core/services/dialog.service';
 
+interface MaterialSubCategory {
+  id?: number | null;
+  name: string;
+  is_active?: boolean;
+}
+
 interface MaterialItem {
   id: number;
   material_code: string;
   material_name: string;
   material_rate: number;
   density: number;
+  sub_categories?: MaterialSubCategory[];
 }
 
 @Component({
@@ -55,7 +62,15 @@ interface MaterialItem {
             <tbody>
               <tr *ngFor="let m of materials()" class="border-b border-gray-200 hover:bg-gray-50/50 transition-all">
                 <td class="py-4 px-3 font-mono text-emerald-600">{{ m.material_code }}</td>
-                <td class="py-4 px-3 font-semibold text-gray-900">{{ m.material_name }}</td>
+                <td class="py-4 px-3 font-semibold text-gray-900">
+                  <div>{{ m.material_name }}</div>
+                  <div *ngIf="activeSubCategories(m).length" class="flex flex-wrap gap-1 mt-1">
+                    <span *ngFor="let sub of activeSubCategories(m)"
+                          class="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
+                      {{ sub.name }}
+                    </span>
+                  </div>
+                </td>
                 <td class="py-4 px-3 text-gray-700">
                   <ng-container *ngIf="m.material_rate != null">₹{{ m.material_rate | number:'1.2-2' }}</ng-container>
                 </td>
@@ -94,7 +109,7 @@ interface MaterialItem {
       </div>
 
       <div *ngIf="showModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="w-full max-w-md p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-4">
+        <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-4">
           <h3 class="font-bold text-lg border-b border-gray-200 pb-3">
             {{ isEditMode() ? 'Edit Material' : 'Add Material' }}
           </h3>
@@ -133,6 +148,30 @@ interface MaterialItem {
                      class="w-full p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500 text-gray-900" />
             </div>
 
+            <div class="space-y-2 pt-1">
+              <div class="flex items-center justify-between">
+                <label class="block text-gray-500">Sub-Categories</label>
+                <span class="text-[10px] text-gray-400">Optional finishes for this material only</span>
+              </div>
+              <div *ngFor="let sub of subCategories; let i = index; trackBy: trackSubCategory" class="flex items-center gap-2">
+                <input type="text"
+                       [(ngModel)]="sub.name"
+                       [name]="'subCategory' + i"
+                       placeholder="e.g. Mirror"
+                       class="flex-1 p-2.5 rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500 text-gray-900" />
+                <button type="button"
+                        (click)="removeSubCategory(i)"
+                        class="px-3 py-2 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white rounded-lg font-semibold transition-all">
+                  Remove
+                </button>
+              </div>
+              <button type="button"
+                      (click)="addSubCategory()"
+                      class="px-3 py-2 border border-dashed border-gray-300 hover:border-emerald-500 hover:text-emerald-600 rounded-lg font-semibold transition-colors">
+                + Add Sub-Category
+              </button>
+            </div>
+
             <div class="flex justify-end gap-3 pt-3 border-t border-gray-200">
               <button type="button" (click)="closeModal()" class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 font-semibold transition-colors">Cancel</button>
               <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white transition-colors">Save</button>
@@ -165,6 +204,7 @@ export class MaterialsComponent implements OnInit {
   materialName = '';
   materialRate: number | null = null;
   density: number | null = null;
+  subCategories: MaterialSubCategory[] = [];
 
   canCreate(): boolean {
     return this.auth.hasPermission('materials.create');
@@ -180,6 +220,10 @@ export class MaterialsComponent implements OnInit {
 
   canManage(): boolean {
     return this.canEdit() || this.canDelete();
+  }
+
+  activeSubCategories(material: MaterialItem): MaterialSubCategory[] {
+    return (material.sub_categories || []).filter((sub) => sub.is_active !== false);
   }
 
   ngOnInit(): void {
@@ -228,6 +272,7 @@ export class MaterialsComponent implements OnInit {
     this.materialName = '';
     this.materialRate = null;
     this.density = null;
+    this.subCategories = [];
     this.showModal.set(true);
   }
 
@@ -237,7 +282,22 @@ export class MaterialsComponent implements OnInit {
     this.materialName = material.material_name;
     this.materialRate = material.material_rate != null ? Number(material.material_rate) : null;
     this.density = Number(material.density);
+    this.subCategories = (material.sub_categories || [])
+      .filter((sub) => sub.is_active !== false)
+      .map((sub) => ({ id: sub.id, name: sub.name }));
     this.showModal.set(true);
+  }
+
+  addSubCategory(): void {
+    this.subCategories = [...this.subCategories, { id: null, name: '' }];
+  }
+
+  removeSubCategory(index: number): void {
+    this.subCategories = this.subCategories.filter((_, i) => i !== index);
+  }
+
+  trackSubCategory(index: number, item: MaterialSubCategory): string {
+    return String(item.id ?? `new-${index}`);
   }
 
   closeModal(): void {
@@ -254,6 +314,9 @@ export class MaterialsComponent implements OnInit {
       material_name: this.materialName.trim(),
       material_rate: this.materialRate != null && this.materialRate !== '' as any ? Number(this.materialRate) : null,
       density: Number(this.density),
+      sub_categories: this.subCategories
+        .map((sub) => ({ id: sub.id || undefined, name: String(sub.name || '').trim() }))
+        .filter((sub) => sub.name),
     };
 
     if (this.isEditMode() && this.selectedMaterialId) {

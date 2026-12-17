@@ -4,6 +4,7 @@ import {
   inject,
   signal,
   computed,
+  HostListener,
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -191,7 +192,25 @@ export class JobCardFormComponent implements OnInit {
     const lasers = list.filter((m: any) => !m.type || m.type === 'Laser');
     return lasers.length ? lasers : list;
   });
-  readonly materials = signal<{ id: number; material_name: string; material_rate?: number; density?: number }[]>([]);
+  readonly materials = signal<{
+    id: number;
+    material_name: string;
+    material_rate?: number;
+    density?: number;
+    sub_categories?: { id: number; name: string; is_active?: boolean }[];
+  }[]>([]);
+  readonly selectedMaterialName = signal('');
+  readonly subCategoryIds = signal<number[]>([]);
+  readonly subDropdownOpen = signal(false);
+  readonly selectedSubCategories = computed(() =>
+    this.subCategoriesFor(this.selectedMaterialName(), this.subCategoryIds())
+  );
+  readonly selectedSubCategoryNames = computed(() => {
+    const ids = this.subCategoryIds();
+    return this.selectedSubCategories()
+      .filter((sub) => ids.includes(Number(sub.id)))
+      .map((sub) => sub.name);
+  });
   readonly attachments = signal<JobCardAttachment[]>([]);
   readonly pendingUploadType = signal<JobCardAttachmentType>('DXF');
   readonly fileInputKey = signal(0);
@@ -228,6 +247,7 @@ export class JobCardFormComponent implements OnInit {
     auto_card_drawing: new FormControl(false, { nonNullable: true }),
     with_material: new FormControl(false, { nonNullable: true }),
     material_name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    sub_category_ids: new FormControl<number[]>([], { nonNullable: true }),
     thickness_mm: new FormControl<number | null>(1.5, { validators: [Validators.required, Validators.min(0.01)] }),
     gas_type: new FormControl<'Oxygen' | 'Nitrogen' | 'Air'>('Nitrogen', { nonNullable: true }),
     bending_required: new FormControl(false, { nonNullable: true }),
@@ -246,6 +266,68 @@ export class JobCardFormComponent implements OnInit {
     customer_po_no: new FormControl('', { nonNullable: true }),
     billing_date: new FormControl('', { nonNullable: true }),
   });
+
+  subCategoriesFor(
+    materialName?: string | null,
+    selectedIds: number[] = this.subCategoryIds(),
+  ): { id: number; name: string }[] {
+    const rawTarget = (materialName || this.form.controls.material_name.value || '').trim();
+    if (!rawTarget) return [];
+    const targetLower = rawTarget.toLowerCase();
+    const targetNormalized = targetLower.replace(/[\s\-_]+/g, '');
+    const material = this.materials().find((m) => {
+      const name = (m.material_name || '').trim().toLowerCase();
+      return name === targetLower || name.replace(/[\s\-_]+/g, '') === targetNormalized;
+    });
+    return (material?.sub_categories || [])
+      .filter((sub) => sub.is_active !== false || selectedIds.includes(Number(sub.id)))
+      .map((sub) => ({ id: Number(sub.id), name: sub.name }));
+  }
+
+  isSubCategorySelected(id: number): boolean {
+    return this.subCategoryIds().includes(Number(id));
+  }
+
+  private canEditSubCategories(): boolean {
+    return !this.isLocked() && this.form.controls.sub_category_ids.enabled;
+  }
+
+  private setSubCategoryIds(ids: number[]): void {
+    this.form.controls.sub_category_ids.setValue(ids);
+    this.form.controls.sub_category_ids.markAsDirty();
+    this.subCategoryIds.set(ids);
+  }
+
+  toggleSubCategoryDropdown(): void {
+    if (!this.canEditSubCategories()) return;
+    this.subDropdownOpen.update((open) => !open);
+  }
+
+  toggleSubCategory(id: number): void {
+    if (!this.canEditSubCategories()) return;
+    const current = this.subCategoryIds();
+    const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+    this.setSubCategoryIds(next);
+  }
+
+  removeSubCategory(id: number): void {
+    if (!this.canEditSubCategories()) return;
+    this.setSubCategoryIds(this.subCategoryIds().filter((x) => x !== id));
+  }
+
+  clearSubCategories(): void {
+    if (!this.canEditSubCategories()) return;
+    this.setSubCategoryIds([]);
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: Event): void {
+    if (!this.subDropdownOpen()) return;
+    const target = event.target as HTMLElement | null;
+    if (!target?.closest('[data-subcat-root]')) {
+      this.subDropdownOpen.set(false);
+    }
+  }
 
   getAttachmentLabel(type: string): string {
     return getAttachmentTypeLabel(type);
@@ -271,6 +353,14 @@ export class JobCardFormComponent implements OnInit {
         });
       }
     }
+
+    this.form.controls.material_name.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((matName) => {
+        this.selectedMaterialName.set(matName || '');
+        this.form.controls.sub_category_ids.setValue([]);
+        this.subCategoryIds.set([]);
+      });
 
     this.form.controls.bending_required.valueChanges
       .pipe(takeUntil(this.destroy$))
@@ -539,7 +629,10 @@ export class JobCardFormComponent implements OnInit {
         this.jobCardId.set(job.id);
         this.isLocked.set(Boolean(job.is_locked));
         this.attachments.set(job.attachments || []);
-        this.form.patchValue(jobCardToFormPayload(job));
+        const formPayload = jobCardToFormPayload(job);
+        this.form.patchValue(formPayload);
+        this.selectedMaterialName.set(job.material_name || '');
+        this.subCategoryIds.set([...(formPayload.sub_category_ids || [])]);
         if (job.material_name && !this.materialOptionExists(job.material_name)) {
           this.materials.update((list) => [
             ...list,
@@ -608,6 +701,14 @@ export class JobCardFormComponent implements OnInit {
       customer_id: customerId === null ? '' : customerId,
       programmer_user_id: values.programmer_user_id ?? '',
     };
+
+    const chosenIds = (values.sub_category_ids || []).map((id) => Number(id));
+    const validSubs = this.subCategoriesFor(values.material_name, chosenIds).filter((sub) =>
+      chosenIds.includes(sub.id),
+    );
+    raw.sub_category_ids = validSubs.map((sub) => sub.id);
+    raw.sub_material_id = validSubs[0]?.id ?? null;
+    raw.sub_material_name = validSubs[0]?.name ?? null;
 
     const selectedDesigner = this.designers().find(
       (d) => d.id === Number(this.form.controls.programmer_user_id.value),
@@ -1012,6 +1113,8 @@ export class JobCardFormComponent implements OnInit {
       auto_card_drawing: values.auto_card_drawing,
       with_material: values.with_material,
       material_name: values.material_name,
+      sub_material_name: this.selectedSubCategoryNames().join(', ') || null,
+      sub_material_id: this.subCategoryIds()[0] ?? null,
       thickness_mm: Number(values.thickness_mm),
       gas_type: values.gas_type,
       machine_no: values.machine_no,

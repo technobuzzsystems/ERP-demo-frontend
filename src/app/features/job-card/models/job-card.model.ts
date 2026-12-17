@@ -55,6 +55,10 @@ export interface JobCardDetail {
   with_material: boolean;
   with_po: boolean;
   material_name: string;
+  sub_material_name?: string | null;
+  sub_material_id?: number | null;
+  sub_categories?: { id: number; name: string }[];
+  sub_category_ids?: number[];
   thickness_mm: number;
   gas_type: GasType;
   machine_no?: number | null;
@@ -170,6 +174,9 @@ export interface JobCardFormPayload {
   with_material: boolean;
   with_po: boolean;
   material_name: string;
+  sub_material_name?: string | null;
+  sub_material_id?: number | null;
+  sub_category_ids: number[];
   thickness_mm: number | null;
   gas_type: GasType;
   bending_required: boolean;
@@ -286,6 +293,9 @@ export function createEmptyJobCardPayload(): JobCardFormPayload {
     with_material: false,
     with_po: false,
     material_name: '',
+    sub_material_name: null,
+    sub_material_id: null,
+    sub_category_ids: [],
     thickness_mm: 1.5,
     gas_type: 'Nitrogen',
     bending_required: false,
@@ -323,6 +333,13 @@ export function jobCardToFormPayload(job: JobCardDetail): JobCardFormPayload {
     with_material: job.with_material,
     with_po: job.with_po ?? Boolean(job.customer_po_no || job.billing_date),
     material_name: job.material_name,
+    sub_material_name: job.sub_material_name ?? null,
+    sub_material_id: job.sub_material_id ?? null,
+    sub_category_ids: Array.isArray(job.sub_category_ids) && job.sub_category_ids.length
+      ? [...job.sub_category_ids]
+      : Array.isArray(job.sub_categories) && job.sub_categories.length
+        ? job.sub_categories.map((sub) => Number(sub.id)).filter((id) => Number.isFinite(id) && id > 0)
+        : (job.sub_material_id ? [job.sub_material_id] : []),
     thickness_mm: Number(job.thickness_mm),
     gas_type: job.gas_type,
     bending_required: job.bending_required,
@@ -359,6 +376,7 @@ export function formPayloadToApi(payload: JobCardFormPayload) {
     auto_card_drawing: payload.auto_card_drawing,
     with_material: payload.with_material,
     material_name: payload.material_name,
+    sub_category_ids: payload.sub_category_ids ?? [],
     thickness_mm: payload.thickness_mm,
     gas_type: payload.gas_type,
     bending_required: payload.bending_required,

@@ -7,11 +7,12 @@
   <!-- ===== HEADER ===== -->
   <div class="challan-header-row">
     <div class="company-block">
-      <div class="company-name">LASER ERP</div>
-      <div class="company-addr">Demo Address, Industrial Area, Phase 1</div>
-      <div class="company-addr">Demo City – 000000</div>
-      <div class="company-addr">demo@lasererp.com &middot; www.lasererp.com</div>
-      <div class="company-addr">GSTIN: 27AAAAA0000A1Z5</div>
+      <div class="company-name">JM LASER</div>
+      <div class="company-name" style="font-weight: 700; margin-top: 2px;">JM Engineering</div>
+      <div class="company-addr">Factory/Office: Sr. No.44/20, Gala no.7</div>
+      <div class="company-addr">Renuka Inds Estate, Darshana Properties, Narhe, Pune</div>
+      <div class="company-addr">E-Mail: amoldoundaj&#64;gmail.com</div>
+      <div class="company-addr">GSTIN/UIN: 27BLIPS3860G1ZR &middot; State: Maharashtra, Code: 27</div>
     </div>
     <div class="challan-title-block">
       <div class="challan-title">DELIVERY CHALLAN</div>
@@ -82,30 +83,42 @@
           <th class="col-sr">Sr. No.</th>
           <th class="col-desc">DESCRIPTION</th>
           <th class="col-qty">Quantity</th>
-          <th class="col-price">U. PRICE</th>
-          <th class="col-amt">AMOUNT</th>
         </tr>
       </thead>
       <tbody>
-        <tr class="item-row">
-          <td class="col-sr td-center">1</td>
-          <td class="col-desc">
-            <div class="desc-main">{{ displayDescription() }}</div>
-            @if (job.challan_remarks) {
-              <div class="desc-sub">{{ job.challan_remarks }}</div>
-            }
-          </td>
-          <td class="col-qty td-center">{{ displayQuantity() }}</td>
-          <td class="col-price td-center">{{ displayUnitPrice() }}</td>
-          <td class="col-amt td-center">{{ displayAmount() }}</td>
-        </tr>
+        @if (job.items?.length) {
+          @for (item of job.items!; track $index) {
+            <tr class="item-row">
+              <td class="col-sr td-center">{{ $index + 1 }}</td>
+              <td class="col-desc">
+                <div class="desc-main">{{ item.description }}</div>
+                @if (item.material_details) {
+                  <div class="desc-sub">{{ item.material_details }}</div>
+                }
+                @if ($last && job.challan_remarks) {
+                  <div class="desc-sub">{{ job.challan_remarks }}</div>
+                }
+              </td>
+              <td class="col-qty td-center">{{ item.quantity }} {{ item.unit || 'NOS' }}</td>
+            </tr>
+          }
+        } @else {
+          <tr class="item-row">
+            <td class="col-sr td-center">1</td>
+            <td class="col-desc">
+              <div class="desc-main">{{ displayDescription() }}</div>
+              @if (job.challan_remarks) {
+                <div class="desc-sub">{{ job.challan_remarks }}</div>
+              }
+            </td>
+            <td class="col-qty td-center">{{ displayQuantity() }}</td>
+          </tr>
+        }
         <!-- Spacer row to push footer down and draw vertical lines all the way to bottom -->
         <tr class="spacer-row">
           <td class="col-sr"></td>
           <td class="col-desc"></td>
           <td class="col-qty"></td>
-          <td class="col-price"></td>
-          <td class="col-amt"></td>
         </tr>
       </tbody>
     </table>
@@ -115,7 +128,7 @@
   <div class="challan-footer">
     <div class="footer-sig-row">
       <div class="sig-left">RECEIVER'S SIGNATURE</div>
-      <div class="sig-right">for LASER ERP</div>
+      <div class="sig-right">for JM LASER</div>
     </div>
     <div class="footer-thankyou">
       THANK YOU FOR YOUR BUSINESS

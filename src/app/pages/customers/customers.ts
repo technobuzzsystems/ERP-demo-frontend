@@ -6,8 +6,39 @@ import { Subject, switchMap, debounceTime, takeUntil } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { CustomerPrivacyService } from '../../core/services/customer-privacy.service';
+import { CustomerNamePipe } from '../../core/pipes/customer-name.pipe';
+import { isAdminRole } from '../../core/constants/role.constants';
 import { CustomerLedgerModalComponent } from '../../shared/components/customer-ledger-modal/customer-ledger-modal.component';
 import { InvoiceDetailsModalComponent } from '../../shared/components/invoice-details-modal/invoice-details-modal.component';
+
+export interface CustomerMaterialRateItem {
+  id?: number;
+  material_id: number | '';
+  material_name?: string;
+  sub_category_id?: number | null | '';
+  sub_category_name?: string;
+  thickness_mm?: number | string | null;
+  material_rate?: number | string | null;
+  cutting_rate?: number | string | null;
+  waterjet_cutting_rate?: number | string | null;
+}
+
+export interface MaterialSubCategoryOption {
+  id: number;
+  material_id: number;
+  name: string;
+  is_active: boolean;
+}
+
+export interface MaterialOptionItem {
+  id: number;
+  material_code: string;
+  material_name: string;
+  material_rate?: number | null;
+  density: number;
+  sub_categories?: MaterialSubCategoryOption[];
+}
 
 interface CustomerItem {
   id: number;
@@ -21,6 +52,7 @@ interface CustomerItem {
   address?: string;
   outstanding_amount: number;
   cutting_rate?: string | null;
+  material_rates?: CustomerMaterialRateItem[];
   is_blocked?: boolean;
   blocked_reason?: string | null;
 }
@@ -64,7 +96,7 @@ interface CustomerListResponse {
 @Component({
   selector: 'app-customers',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomerLedgerModalComponent, InvoiceDetailsModalComponent],
+  imports: [CommonModule, FormsModule, CustomerLedgerModalComponent, InvoiceDetailsModalComponent, CustomerNamePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -118,6 +150,11 @@ interface CustomerListResponse {
             <option value="outstanding_amount">Sort: Outstanding</option>
             <option value="name">Sort: Contact</option>
           </select>
+          <button *ngIf="isAdminUser()" type="button" (click)="toggleCustomerNames()"
+                  [disabled]="privacy.saving()"
+                  class="px-4 py-3 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 font-bold text-xs text-gray-700 disabled:opacity-60 shrink-0">
+            {{ privacy.hideCustomerNames() ? 'Show customer names' : 'Hide customer names' }}
+          </button>
           <button (click)="openAddModal()" 
                   class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shadow-lg shadow-emerald-950/20 flex items-center justify-center gap-2 shrink-0">
             <span>➕</span> Add Customer
@@ -144,13 +181,13 @@ interface CustomerListResponse {
                 </td>
                 <td class="py-4 px-3">
                   <div class="font-semibold text-gray-900 flex items-center gap-2">
-                    <span>{{ c.company_name }}</span>
+                    <span>{{ c.company_name | customerName }}</span>
                     <span *ngIf="c.is_blocked"
                           class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold uppercase">
                       Blocked
                     </span>
                   </div>
-                  <div class="text-[10px] text-gray-500">{{ c.name }}</div>
+                  <div class="text-[10px] text-gray-500">{{ c.name | customerName }}</div>
                 </td>
                 <td class="py-4 px-3">{{ c.mobile }}</td>
                 <td class="py-4 px-3 font-semibold" [ngClass]="c.outstanding_amount > 0 ? 'text-amber-500' : 'text-gray-500'">
@@ -292,6 +329,93 @@ interface CustomerListResponse {
                 }
                 <p class="text-[10px] text-gray-500">Cutting rate pre-fills job cost at Add Charges for jobs without a PO. Material rate is set in Material Master.</p>
               </div>
+
+              <div class="space-y-3 pt-3 border-t border-gray-100">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-bold text-gray-800">Customer Material & Rate Configuration</p>
+                    <p class="text-[11px] text-gray-500">Set material-specific rates and cutting rates for this customer.</p>
+                  </div>
+                  <button type="button" (click)="addMaterialRateRow()"
+                          class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold flex items-center gap-1 border border-emerald-200 transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    Add Material
+                  </button>
+                </div>
+
+                @if (customerMaterialRates.length === 0) {
+                  <div class="p-3 bg-gray-50 border border-dashed border-gray-200 rounded-xl text-center text-gray-400 text-xs">
+                    No customer-specific materials configured. Click "+ Add Material" to configure.
+                  </div>
+                } @else {
+                  <div class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                    @for (row of customerMaterialRates; track $index) {
+                      <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                        <div class="grid grid-cols-12 gap-2 items-center">
+                          <div class="col-span-12 sm:col-span-4">
+                            <label class="block text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Material <span class="text-rose-500">*</span></label>
+                            <select [(ngModel)]="row.material_id" [name]="'mat_' + $index" (ngModelChange)="onMaterialChanged(row)"
+                                    class="w-full p-2 text-xs rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500">
+                              <option value="">Select Material</option>
+                              @for (mat of availableMaterials(); track mat.id) {
+                                <option [value]="mat.id">{{ mat.material_name }}</option>
+                              }
+                            </select>
+                          </div>
+
+                          <div class="col-span-6 sm:col-span-4">
+                            <label class="block text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Sub-Category</label>
+                            <select [(ngModel)]="row.sub_category_id" [name]="'sub_' + $index"
+                                    [disabled]="getSubCategoriesForMaterial(row.material_id).length === 0"
+                                    class="w-full p-2 text-xs rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500 disabled:bg-gray-100 disabled:text-gray-400">
+                              <option [ngValue]="null">All / None</option>
+                              @for (sub of getSubCategoriesForMaterial(row.material_id); track sub.id) {
+                                <option [ngValue]="sub.id">{{ sub.name }}</option>
+                              }
+                            </select>
+                          </div>
+
+                          <div class="col-span-6 sm:col-span-4">
+                            <label class="block text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Thk (mm)</label>
+                            <input type="number" step="0.1" min="0.1" [(ngModel)]="row.thickness_mm" [name]="'thk_' + $index"
+                                    placeholder="All / 2"
+                                    class="w-full p-2 text-xs rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500" />
+                          </div>
+
+                          <div class="col-span-4 sm:col-span-4">
+                            <label class="block text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Mat Rate (₹/kg)</label>
+                            <input type="number" step="0.01" min="0" [(ngModel)]="row.material_rate" [name]="'mat_rate_' + $index"
+                                    placeholder="e.g. 450"
+                                    class="w-full p-2 text-xs rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500" />
+                          </div>
+
+                          <div class="col-span-4 sm:col-span-4">
+                            <label class="block text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Cut Rate (Laser)</label>
+                            <input type="number" step="0.001" min="0" [(ngModel)]="row.cutting_rate" [name]="'cut_rate_' + $index"
+                                    placeholder="e.g. 0.015"
+                                    class="w-full p-2 text-xs rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500" />
+                          </div>
+
+                          <div class="col-span-4 sm:col-span-4">
+                            <label class="block text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Cut Rate (Waterjet)</label>
+                            <input type="number" step="0.001" min="0" [(ngModel)]="row.waterjet_cutting_rate" [name]="'wj_cut_rate_' + $index"
+                                    placeholder="e.g. 0.05"
+                                    class="w-full p-2 text-xs rounded-lg bg-white border border-gray-200 outline-none focus:border-emerald-500" />
+                          </div>
+
+                          <div class="col-span-12 flex justify-end">
+                            <button type="button" (click)="removeMaterialRateRow($index)"
+                                    class="text-rose-500 hover:text-rose-700 p-1 rounded hover:bg-rose-50 text-xs flex items-center gap-1">
+                              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                              <span>Remove</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
             }
 
             <div class="flex justify-end gap-3 pt-3">
@@ -343,6 +467,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly notification = inject(NotificationService);
+  readonly privacy = inject(CustomerPrivacyService);
   private readonly destroy$ = new Subject<void>();
   private readonly search$ = new Subject<void>();
   private readonly reload$ = new Subject<void>();
@@ -382,6 +507,47 @@ export class CustomersComponent implements OnInit, OnDestroy {
     { key: 'cutting_rate' as const, label: 'Cutting Rate (₹ per mm × thickness)', placeholder: 'e.g. 0.015' },
   ];
 
+  availableMaterials = signal<MaterialOptionItem[]>([]);
+  customerMaterialRates: CustomerMaterialRateItem[] = [];
+
+  loadMaterials() {
+    this.api.get<{ materials: MaterialOptionItem[] }>('materials?limit=1000').subscribe({
+      next: (res) => {
+        this.availableMaterials.set(res?.materials || []);
+      },
+      error: (err) => console.error('Failed to load materials:', err)
+    });
+  }
+
+  getSubCategoriesForMaterial(materialId: number | ''): MaterialSubCategoryOption[] {
+    if (!materialId) return [];
+    const mat = this.availableMaterials().find(m => m.id === Number(materialId));
+    return mat?.sub_categories?.filter(s => s.is_active !== false) || [];
+  }
+
+  addMaterialRateRow() {
+    this.customerMaterialRates.push({
+      material_id: '',
+      sub_category_id: null,
+      thickness_mm: '',
+      material_rate: '',
+      cutting_rate: '',
+      waterjet_cutting_rate: '',
+    });
+  }
+
+  removeMaterialRateRow(index: number) {
+    this.customerMaterialRates.splice(index, 1);
+  }
+
+  onMaterialChanged(row: CustomerMaterialRateItem) {
+    row.sub_category_id = null;
+    const mat = this.availableMaterials().find(m => m.id === Number(row.material_id));
+    if (mat && mat.material_rate != null && (!row.material_rate || row.material_rate === '')) {
+      row.material_rate = mat.material_rate;
+    }
+  }
+
   canManageCustomerRate(): boolean {
     return this.auth.hasPermission('customers.rate.manage');
   }
@@ -404,6 +570,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
       .subscribe(this.handleCustomerResponse());
 
     this.loadCustomers();
+    this.loadMaterials();
 
     const isBlocked = this.route.snapshot.queryParamMap.get('is_blocked');
     if (isBlocked === 'true') {
@@ -526,6 +693,24 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.reload$.next();
   }
 
+  isAdminUser(): boolean {
+    return isAdminRole(this.auth.currentUser());
+  }
+
+  toggleCustomerNames(): void {
+    const next = !this.privacy.hideCustomerNames();
+    this.privacy.setHidden(next).subscribe({
+      next: () => {
+        this.notification.success(
+          next
+            ? 'Customer names are hidden. Initials are shown instead.'
+            : 'Customer names are visible again.'
+        );
+      },
+      error: () => this.notification.error('Could not update customer name visibility.'),
+    });
+  }
+
   openAddModal() {
     this.editCustomerId = null;
     this.newCompany = '';
@@ -538,6 +723,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.newRates = {
       cutting_rate: '',
     };
+    this.customerMaterialRates = [];
     this.showCreateModal.set(true);
   }
 
@@ -553,7 +739,30 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.newRates = {
       cutting_rate: c.cutting_rate ?? '',
     };
+    this.customerMaterialRates = [];
     this.showCreateModal.set(true);
+
+    if (this.canManageCustomerRate()) {
+      this.api.get<any>(`customers/${c.id}`).subscribe({
+        next: (res) => {
+          const cust = res?.customer || res;
+          if (cust?.material_rates && Array.isArray(cust.material_rates)) {
+            this.customerMaterialRates = cust.material_rates.map((mr: any) => ({
+              id: mr.id,
+              material_id: mr.material_id,
+              material_name: mr.material_name,
+              sub_category_id: mr.sub_category_id ?? null,
+              sub_category_name: mr.sub_category_name,
+              thickness_mm: mr.thickness_mm ?? '',
+              material_rate: mr.material_rate ?? '',
+              cutting_rate: mr.cutting_rate ?? '',
+              waterjet_cutting_rate: mr.waterjet_cutting_rate ?? '',
+            }));
+          }
+        },
+        error: () => {}
+      });
+    }
   }
 
   promptDeleteCustomer(id: number) {
@@ -578,6 +787,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
         this.closeDeleteModals();
         this.notification.success('Customer deleted successfully!');
         this.loadCustomers();
+    this.loadMaterials();
       },
       error: (err: any) => {
         this.deleting.set(false);
@@ -624,6 +834,16 @@ export class CustomersComponent implements OnInit, OnDestroy {
         const value = this.newRates[key].trim();
         payload[key] = value || null;
       });
+      payload['material_rates'] = this.customerMaterialRates
+        .filter(r => r.material_id !== '' && r.material_id != null)
+        .map(r => ({
+          material_id: Number(r.material_id),
+          sub_category_id: (r.sub_category_id !== null && r.sub_category_id !== '') ? Number(r.sub_category_id) : null,
+          thickness_mm: (r.thickness_mm !== '' && r.thickness_mm != null) ? Number(r.thickness_mm) : null,
+          material_rate: (r.material_rate !== '' && r.material_rate != null) ? Number(r.material_rate) : null,
+          cutting_rate: (r.cutting_rate !== '' && r.cutting_rate != null) ? Number(r.cutting_rate) : null,
+          waterjet_cutting_rate: (r.waterjet_cutting_rate !== '' && r.waterjet_cutting_rate != null) ? Number(r.waterjet_cutting_rate) : null,
+        }));
     }
 
     if (this.editCustomerId) {
@@ -632,6 +852,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
           this.notification.success('Customer updated successfully!');
           this.showCreateModal.set(false);
           this.loadCustomers();
+    this.loadMaterials();
         },
         error: (err) => this.notification.error(err?.error?.error || 'Error updating customer.')
       });
@@ -641,6 +862,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
           this.notification.success('Customer registered successfully!');
           this.showCreateModal.set(false);
           this.loadCustomers();
+    this.loadMaterials();
         },
         error: (err) => this.notification.error(err?.error?.error || 'Error registering customer.')
       });

@@ -327,6 +327,14 @@ export const routes: Routes = [
         data: { invoicingTab: 'invoices' },
       },
       {
+        path: 'production/invoicing/delivery-challans',
+        canActivate: [permissionGuard('challan.independent.manage')],
+        loadComponent: () =>
+          import('./features/invoicing-workflow/pages/independent-challan/independent-challan.component').then(
+            (m) => m.IndependentChallanComponent
+          ),
+      },
+      {
         path: 'production/dispatch',
         redirectTo: 'production/dispatch/ready-for-dispatch',
         pathMatch: 'full',
@@ -518,6 +526,13 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/dispatch-workflow/pages/challan-print-page/challan-print-page.component').then(
             m => m.ChallanPrintPageComponent
+          )
+      },
+      {
+        path: 'invoices/:id',
+        loadComponent: () =>
+          import('./pages/invoice-view/invoice-view.component').then(
+            m => m.InvoiceViewComponent
           )
       }
     ]

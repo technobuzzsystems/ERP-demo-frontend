@@ -299,7 +299,7 @@ function currentMonthRange(): { from: string; to: string } {
                   </td>
                   <td class="py-2 px-3 align-middle">
                     <div class="flex flex-col">
-                      <span class="font-medium text-gray-900">{{ card.material_name }}</span>
+                      <span class="font-medium text-gray-900">{{ card.material_name }}<span *ngIf="card.sub_material_name" class="text-emerald-700 font-semibold text-xs ml-1">({{ card.sub_material_name }})</span></span>
                       <span class="text-[11px] text-gray-500">{{ card.thickness_mm }}mm • {{ card.gas_type }}</span>
                     </div>
                   </td>

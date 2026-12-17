@@ -2306,18 +2306,24 @@ export class JobCardDetailComponent implements OnInit {
       return;
     }
 
+    const jobCardId = this.jobCard()?.id;
+    const returnTo = jobCardId ? `/job-cards/${jobCardId}` : null;
+
     if (invoice?.id && !invoice.customer) {
       this.api.get<any>(`invoices/${invoice.id}`).subscribe({
         next: (full) => {
-          this.selectedInvoice.set(full);
-          this.showInvoiceView.set(true);
+          this.router.navigate(['/invoices', full.id], {
+            queryParams: returnTo ? { returnTo } : {}
+          });
         },
         error: () => this.notification.error('Failed to load invoice.'),
       });
       return;
     }
-    this.selectedInvoice.set(invoice);
-    this.showInvoiceView.set(true);
+
+    this.router.navigate(['/invoices', invoice.id], {
+      queryParams: returnTo ? { returnTo } : {}
+    });
   }
 
   closeInvoiceView() {

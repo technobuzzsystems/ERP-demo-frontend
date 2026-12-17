@@ -20,6 +20,7 @@ import { JOB_CARD_REGISTER_PERMISSION, isDesignerRole, isAdminRole, isDispatchSu
 import { DesignerDashboardService } from '../../../core/services/designer-dashboard.service';
 import { AdminNotificationService, AdminNotification } from '../../../core/services/admin-notification.service';
 import { presentAlertNotification, relativeTimeLabel } from '../../../core/utils/alert-notification';
+import { CustomerPrivacyService } from '../../../core/services/customer-privacy.service';
 
 import {
   LucideLayoutDashboard, LucideInbox, LucideUsers, LucideClipboardList, LucideSettings, LucideTrendingUp, LucideUserCog, LucideShield, LucideLock, 
@@ -487,6 +488,7 @@ export class SidebarIconComponent {
 export class LayoutComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   readonly theme = inject(ThemeService);
+  private readonly privacy = inject(CustomerPrivacyService);
   private readonly pageTitleService = inject(PageTitleService);
   private readonly router = inject(Router);
   private readonly designerDashboard = inject(DesignerDashboardService);
@@ -565,6 +567,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this.privacy.load().subscribe();
     this.restoreSidebarCollapsed();
     this.autoExpandActiveGroup(this.router.url);
     this.routerSub = this.router.events
@@ -979,7 +982,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
     const adminItems: MenuItem[] = [];
 
     for (const item of flatItems) {
-      if (['Dashboard', 'Inquiries', 'Customers'].includes(item.label)) {
+      if (['Dashboard', 'Inquiries', 'Quotations', 'Customers'].includes(item.label)) {
         if (this.canShowMenuItem(item)) mainItems.push(item);
       } else if (['Job Cards', 'Machines', 'Material Master', 'Sheet Inventory', 'Customer Inventory'].includes(item.label)) {
         if (this.canShowMenuItem(item)) prodItems.push(item);
@@ -998,6 +1001,18 @@ export class LayoutComponent implements OnInit, OnDestroy {
     const procurementGroup = this.procurementGroup();
     if (procurementGroup) {
       prodItems.push(procurementGroup);
+    }
+
+    const deliveryChallanItem: MenuItem = {
+      label: 'Delivery Challans',
+      path: '/production/invoicing/delivery-challans',
+      icon: '🚚',
+      iconClass: '',
+      exact: false,
+      permission: 'challan.independent.manage',
+    };
+    if (this.canShowMenuItem(deliveryChallanItem)) {
+      prodItems.push(deliveryChallanItem);
     }
 
     const sections: MenuSection[] = [];
