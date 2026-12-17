@@ -21,6 +21,18 @@ export const routes: Routes = [
     children: []
   },
   {
+    path: 'quotations/print/combined',
+    canActivate: [authGuard, permissionGuard('quotation.view')],
+    loadComponent: () =>
+      import('./features/quotation/pages/quotation-print/quotation-combined-print.component').then(m => m.QuotationCombinedPrintComponent)
+  },
+  {
+    path: 'quotations/:id/print',
+    canActivate: [authGuard, permissionGuard('quotation.view')],
+    loadComponent: () =>
+      import('./features/quotation/pages/quotation-print/quotation-print.component').then(m => m.QuotationPrintComponent)
+  },
+  {
     path: '',
     loadComponent: () => import('./shared/components/layout/layout').then(m => m.LayoutComponent),
     canActivate: [authGuard],
@@ -52,6 +64,24 @@ export const routes: Routes = [
         path: 'inquiries',
         canActivate: [permissionGuard('inquiries.view')],
         loadComponent: () => import('./pages/inquiries/inquiries').then(m => m.InquiriesComponent)
+      },
+      {
+        path: 'quotations',
+        canActivate: [permissionGuard('quotation.view')],
+        loadComponent: () =>
+          import('./features/quotation/pages/quotation-list/quotation-list.component').then(m => m.QuotationListComponent)
+      },
+      {
+        path: 'quotations/new',
+        canActivate: [permissionGuard('quotation.create')],
+        loadComponent: () =>
+          import('./features/quotation/pages/quotation-form/quotation-form.component').then(m => m.QuotationFormComponent)
+      },
+      {
+        path: 'quotations/:id/edit',
+        canActivate: [permissionGuard('quotation.edit')],
+        loadComponent: () =>
+          import('./features/quotation/pages/quotation-form/quotation-form.component').then(m => m.QuotationFormComponent)
       },
       {
         path: 'job-cards',

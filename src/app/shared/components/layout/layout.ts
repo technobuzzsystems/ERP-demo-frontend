@@ -959,6 +959,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
     const flatItems: MenuItem[] = [
       { label: 'Dashboard', path: '/dashboard', icon: '📊', iconClass: '', exact: true },
       { label: 'Inquiries', path: '/inquiries', icon: '📩', iconClass: '', exact: false, permission: 'inquiries.view' },
+      { label: 'Quotations', path: '/quotations', icon: '📄', iconClass: '', exact: false, permission: 'quotation.view' },
       { label: 'Customers', path: '/customers', icon: '👥', iconClass: '', exact: false, permission: 'customers.view' },
       { label: 'Job Cards', path: '/job-cards', icon: '📋', iconClass: '', exact: false, permission: JOB_CARD_REGISTER_PERMISSION },
       { label: 'Machines', path: '/machines', icon: '⚙️', iconClass: '', exact: false, permission: 'machines.view' },
